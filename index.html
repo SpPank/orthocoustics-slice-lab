@@ -24986,6 +24986,7 @@ function objectInsp() {
         </div>
         <div class="note">${isFill ? `Filling makes the chamber act bigger at low frequencies (the fibres take up the heat of compression; up to +40% when full) and damps it around the changeover. ${r ? `Chamber ${fmtV(r.Vnet || r.V)}.` : ''}` : 'A lining soaks up sound travelling past it (more at higher frequencies), and takes its thickness out of the airway.'}
           At ${kg} kg/m³: heat-exchange changeover ${(fp.wt / 2 / Math.PI).toFixed(0)} Hz, flow resistivity ${Math.round(fp.sigma / 100) * 100} Pa·s/m². Loose batts are about 10–16 kg/m³, rigid board (OC 703) about 48.</div>
+        <div class="row"><button id="fbDel" title="Take this fiberglass out (Del)">Delete</button></div>
 `;
     el.innerHTML = h;
     const upd = (fn) => (e) => {
@@ -25012,6 +25013,7 @@ function objectInsp() {
       const n = parseFloat(v);
       return n >= 2 && n <= 200 ? { dens: n } : null;
     });
+    $('fbDel').onclick = deleteSel; // (the selection is this fiberglass)
     return;
   }
   if (sel.length > 1) {
