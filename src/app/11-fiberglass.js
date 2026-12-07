@@ -12,8 +12,9 @@ function regionAtPt(x, y) {
     j = Math.floor((y - g.y0) / g.c);
   return i < 0 || j < 0 || i >= g.nx || j >= g.ny ? -1 : g.lab[j * g.nx + i];
 }
-/** the board face under a point: {p, side} when within the board or a few px outside it */
-function faceAt(x, y) {
+/** the board face under a point: {p, side} when within the board or a few px outside it (not faceAt: that name is
+ *  the flat views' board seen face-on) */
+function boardFaceAt(x, y) {
   let best = null,
     bd = Infinity;
   for (const p of design.panels) {
@@ -35,7 +36,7 @@ function faceAt(x, y) {
 function placeFiber(x, y) {
   design.fills = design.fills || [];
   design.linings = design.linings || [];
-  const f = faceAt(x, y);
+  const f = boardFaceAt(x, y);
   if (f) {
     // a board face: line it (or pick the lining already there). The face with air behind it wins; the click side only when both have air
     const p = f.p,

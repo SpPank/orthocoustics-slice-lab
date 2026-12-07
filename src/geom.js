@@ -369,7 +369,12 @@
               M2 = face(U.p, fu, -sU),
               hit = (L, M) => lineHit(L.x, L.y, L.dx, L.dy, M),
               pts = [hit(L1, M1), hit(L1, M2), hit(L2, M2), hit(L2, M1)];
-            if (pts.every(Boolean)) PIECES.push({ key, id: T.p.id, other: U.p.id, pts });
+            if (pts.every(Boolean)) {
+              const pc = { key, id: T.p.id, other: U.p.id, pts };
+              // its outside corner bevelled (overrides[key + '~bev']): one cut across the strip and the other board
+              pc.cut = rabbetCut(pts, overrides[key + '~bev'], ft.t, fu.t, ft.L, fu.L);
+              PIECES.push(pc);
+            }
           } else if (!resolved.startsWith('butt:'))
             setCut(T.p.id, T.e, { ...face(U.p, fu, -sU), through: true, inner: sT });
           if (type === 'block' || (design.blocks && design.blocks[key])) {
@@ -1406,8 +1411,127 @@
    *  its first end, z across the width), each rounded to h.rc[i] (else h.r) as far as the corner allows (a quarter circle
    *  in n steps) */
   /** board id's outline q ([{x, y}], from panelOutline) with the strips past its rabbets joined on: one L-shaped
-   *  outline, the step in it (the last computeJoints's PIECES). eps: the step's two corners moved that far apart across
-   *  the board, so a builder that steps along it never meets two at the same place */
+   *  outline, the step in it (the last computeJoints's PIECES). eps: the step's inner corner moved that far along the
+   *  board, so a builder that steps along it never meets two corners at the same place */
+  /** a rabbet's outside corner, bevelled: {C: the corner (the strip's outer corner), e1: along the holder's outside face
+   *  into it, e2: along the other board's outside face into it, a, bisector, k (a per unit along it), most (the largest
+   *  a), bev, curve: [{x, y}] from the holder's face to the other's (round at shape 0, straight at 1)}; the frame alone
+   *  (curve null) when it is square. tT, tU: the two boards' thicknesses; LT, LU: their lengths */
+  function rabbetCut(pts, bev, tT, tU, LT, LU) {
+    const C = pts[2],
+      unit = (a, b) => {
+        const l = len(b.x - a.x, b.y - a.y) || 1;
+        return [(b.x - a.x) / l, (b.y - a.y) / l];
+      },
+      e1 = unit(C, pts[3]),
+      e2 = unit(C, pts[1]),
+      bl = len(e1[0] + e2[0], e1[1] + e2[1]) || 1,
+      bis = [(e1[0] + e2[0]) / bl, (e1[1] + e2[1]) / bl],
+      cosHalf = Math.max(0.2, e1[0] * bis[0] + e1[1] * bis[1]),
+      most = Math.max(1, Math.min(tT, tU, 0.45 * LT, 0.45 * LU)); // (within both boards' inside faces)
+    const out = { C, e1, e2, bis, k: 1 / cosHalf, most, a: 0, bev: bev || null, curve: null };
+    if (!(bev && bev.mm > 0)) return out;
+    const a = Math.min(bev.mm, most),
+      s = bev.shape == null ? 1 : Math.max(0, Math.min(1, bev.shape)),
+      P1 = { x: C.x + e1[0] * a, y: C.y + e1[1] * a },
+      P2 = { x: C.x + e2[0] * a, y: C.y + e2[1] * a },
+      Q = { x: C.x + ((P1.x + P2.x) / 2 - C.x) * s, y: C.y + ((P1.y + P2.y) / 2 - C.y) * s },
+      N = 16;
+    out.a = a;
+    out.curve = [];
+    for (let k = 0; k <= N; k++) {
+      const t = k / N;
+      out.curve.push({
+        x: (1 - t) * (1 - t) * P1.x + 2 * (1 - t) * t * Q.x + t * t * P2.x,
+        y: (1 - t) * (1 - t) * P1.y + 2 * (1 - t) * t * Q.y + t * t * P2.y,
+      });
+    }
+    return out;
+  }
+  /** outline P ([{x, y}], simple) less a bevel's corner (rabbetCut's): the points between the corner and the curve
+   *  taken out, the curve's stretch across P put in where they were */
+  function bevelCut(P, cut) {
+    const { C, e1, e2, curve } = cut,
+      det = e1[0] * e2[1] - e1[1] * e2[0];
+    if (!curve || Math.abs(det) < 1e-9) return P;
+    const R = [C, ...curve],
+      inPoly = (x, y) => {
+        let c = false;
+        for (let i = 0, j = R.length - 1; i < R.length; j = i++) {
+          const a = R[i],
+            b = R[j];
+          if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) c = !c;
+        }
+        return c;
+      },
+      // (u, v): along e1 and e2 from the corner
+      uv = (p) => {
+        const dx = p.x - C.x,
+          dy = p.y - C.y;
+        return [(dx * e2[1] - dy * e2[0]) / det, (e1[0] * dy - e1[1] * dx) / det];
+      },
+      a = cut.a,
+      gone = (p) => {
+        const [u, v] = uv(p);
+        if (u < -1e-6 || v < -1e-6 || u > a - 1e-6 || v > a - 1e-6) return false; // (a curve's end itself stays)
+        if (Math.abs(u) < 1e-6 || Math.abs(v) < 1e-6) return true; // on a face, between the corner and the curve
+        return inPoly(p.x, p.y);
+      };
+    const n = P.length,
+      out = P.map(gone);
+    if (!out.some(Boolean) || out.every(Boolean)) return P;
+    // the run taken out (one, at the corner): from the first gone point after a kept one
+    let i0 = out.findIndex((g, i) => g && !out[(i + n - 1) % n]);
+    let i1 = i0;
+    while (out[(i1 + 1) % n]) i1 = (i1 + 1) % n;
+    // where the edges into and out of it cross the curve (as curve parameters), else the nearer curve end
+    const cross = (A, B) => {
+      let best = null;
+      for (let k = 0; k < curve.length - 1; k++) {
+        const c0 = curve[k],
+          c1 = curve[k + 1],
+          rx = B.x - A.x,
+          ry = B.y - A.y,
+          sx = c1.x - c0.x,
+          sy = c1.y - c0.y,
+          dn = rx * sy - ry * sx;
+        if (Math.abs(dn) < 1e-12) continue;
+        const t = ((c0.x - A.x) * sy - (c0.y - A.y) * sx) / dn,
+          f = ((c0.x - A.x) * ry - (c0.y - A.y) * rx) / dn;
+        if (t >= -1e-6 && t <= 1 + 1e-6 && f >= -1e-6 && f <= 1 + 1e-6 && (!best || t < best.t))
+          best = { t, s: k + Math.max(0, Math.min(1, f)) };
+      }
+      if (best) return best.s;
+      // (no crossing: the edge runs into the curve's end, where it meets the face)
+      const dEnd = (c) => {
+        const ex = B.x - A.x,
+          ey = B.y - A.y,
+          l2 = ex * ex + ey * ey || 1,
+          t = Math.max(0, Math.min(1, ((c.x - A.x) * ex + (c.y - A.y) * ey) / l2));
+        return len(A.x + ex * t - c.x, A.y + ey * t - c.y);
+      };
+      return dEnd(curve[0]) <= dEnd(curve[curve.length - 1]) ? 0 : curve.length - 1;
+    };
+    const at = (s) => {
+        const k = Math.min(curve.length - 2, Math.floor(s)),
+          f = s - k;
+        return { x: curve[k].x + (curve[k + 1].x - curve[k].x) * f, y: curve[k].y + (curve[k + 1].y - curve[k].y) * f };
+      },
+      sIn = cross(P[(i0 + n - 1) % n], P[i0]),
+      sOut = cross(P[(i1 + 1) % n], P[i1]),
+      mid = [];
+    if (sIn <= sOut) for (let k = Math.floor(sIn) + 1; k < sOut; k++) mid.push(curve[k]);
+    else for (let k = Math.ceil(sIn) - 1; k > sOut; k--) mid.push(curve[k]);
+    const ins = [at(sIn), ...mid, at(sOut)],
+      kept = [];
+    // P with the run replaced, starting just after it
+    for (let k = (i1 + 1) % n; k !== i0; k = (k + 1) % n) kept.push(P[k]);
+    const res = [...kept, ...ins];
+    return res.filter(
+      (v, k) =>
+        len(v.x - res[(k + res.length - 1) % res.length].x, v.y - res[(k + res.length - 1) % res.length].y) > 1e-6,
+    );
+  }
   function withRabbets(id, q, eps = 0) {
     let P = q.map((v) => ({ x: v.x, y: v.y }));
     for (const pc of PIECES) {
@@ -1424,11 +1548,14 @@
           const l = len(b.x - a.x, b.y - a.y) || 1;
           return { x: a.x + ((b.x - a.x) / l) * eps, y: a.y + ((b.y - a.y) / l) * eps };
         },
-        q0 = towards(p0, I),
-        q1 = towards(p1, p2),
-        ins = nextIsI ? [p2, q1, q0] : [q0, q1, p2];
+        // (the step's inner corner, moved a hair along the board toward its end, so the step and the board's end
+        // corner aren't at the same place along it)
+        q0 = towards(p0, p1),
+        ins = nextIsI ? [p2, p1, q0] : [q0, p1, p2];
       P = [...P.slice(0, k), ...ins.map((v) => ({ x: v.x, y: v.y })), ...P.slice(k + 1)];
     }
+    // a bevelled rabbet's corner: cut from the strip and, past it, from the other board's end
+    for (const pc of PIECES) if (pc.cut && pc.cut.curve && (pc.id === id || pc.other === id)) P = bevelCut(P, pc.cut);
     return P;
   }
   function holeOutline(h, n = 8) {

@@ -1,6 +1,6 @@
 // src/app/30-tour.js: The tour: pop-ups that walk a first visit through building a box: pick a driver, draw the
 // baffle, mount the driver, close it into a sealed box, see it in 3-D, change its width, reshape it (undo, Shift), make
-// it ported, then read the Decay (and Qts), Air velocity (chuffing, as the power goes up) and Excursion tabs. Each step
+// it ported and set a joint, then read the Decay (and Qts), Air velocity (chuffing, as the power goes up) and Excursion tabs. Each step
 // puts its pop-up beside the part it is about; nothing is dimmed or outlined and the page stays usable. Skip, at the
 // pop-up's top right, ends the whole tour. A step that asks for something has no Next until it is done. The tour's
 // intro opens every time the app does (with Continue my work as the recommended button when the project already has
@@ -132,7 +132,7 @@ const TOUR = [
     demo: () => tourDemoBoxOn(),
   },
   {
-    at: () => document.querySelector('#tools [data-act=v3d]'),
+    at: () => $('vpTitle2d'),
     side: 'right',
     title: 'A sealed box: see it in 3-D',
     skip: () => layoutNow() !== '2d', // passed over when the 3-D view is open already
@@ -140,9 +140,10 @@ const TOUR = [
     body:
       '<p>That’s a sealed enclosure. The curves on the right are its response: SPL here, and impedance, excursion ' +
       'and more on the tabs above the graph.</p>' +
-      '<p>Click the <b>cube</b> button to see the box in 3-D beside the drawing.</p>',
+      '<p>Click the view’s name at its top left and pick <b>Drawing + Perspective</b> to see the box in 3-D beside the drawing.</p>',
     done: () => layoutNow() !== '2d',
-    auto: true, // a click on a button: on to the camera at once
+    demo: () => tourDemo3d(),
+    auto: true, // a pick in the menu: on to the camera at once
   },
   {
     at: () => $('vpPersp'),
@@ -154,6 +155,7 @@ const TOUR = [
         ['Drag', 'Turn (orbit)'],
         ['Shift + drag', 'Slide (pan)'],
         ['Middle-button drag', 'Cut away (up) · ghost (left)'],
+        ['O, bottom right', 'The same, as a slider'],
         ['Wheel', 'Zoom'],
         ['Ctrl + drag', 'Zoom'],
         ['Right-drag in Top, Front…', 'Slide (pan)'],
@@ -165,6 +167,7 @@ const TOUR = [
         .join('') +
       '</tbody></table>',
     noUndo: true, // Next is always there: trying the camera is optional
+    demo: () => tourDemoCut3d(),
   },
   {
     at: () => $('statW'),
@@ -267,6 +270,20 @@ const TOUR = [
       'lower.</p>',
     done: () => portLen() >= 100,
     demo: () => tourDemoShelf(),
+  },
+  {
+    at: () => $('vp2d'),
+    side: 'inside',
+    title: 'Set the joint',
+    body:
+      '<p><b>Right-click</b> the corner where the back meets the new bottom to choose how the two boards join. ' +
+      'Try <b>Rabbet in Bottom</b>.</p>',
+    // (done once that corner has a joint style of its own: auto no longer)
+    done: () => {
+      const pj = portJoint();
+      return !!pj && !!design.joints && design.joints[pj.j.key] != null;
+    },
+    demo: () => tourDemoJoint(),
   },
   {
     at: () => document.querySelector('.chartwrap'),
@@ -946,6 +963,8 @@ async function pickInDropdown(sel, value) {
     await tourWait(150);
   }
   d.remove();
+  // (the list gone, the cursor goes back up onto the drop-down, not left over whatever was under the option)
+  if (o) await moveCursor(r.left + Math.min(60, r.width / 2), r.top + r.height / 2, 300);
 }
 /** Step 2's Show me: Brand → Eminence, "LAB" typed in the search, then the LAB 12 in the list, as a person would */
 async function tourDemoDriver() {
@@ -989,6 +1008,84 @@ async function tourDemoDriver() {
   await clickCursor();
   row.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })); // the picker's own choose()
   await tourWait(500);
+  const c = tourEl && tourEl.querySelector('.tourcursor');
+  if (c) c.hidden = true;
+}
+/** 3D Navigation's Show me: the O in the 3-D view's corner opens its slider, the knob goes up (the faces nearest the
+ *  camera cut away), then to the left (a ghosted band either side), and a double-click on O puts it all back */
+async function tourDemoCut3d() {
+  const v = VPS.find((q) => q.id === 'persp'),
+    b = v && v.el.querySelector('.cut3d .slicebtn');
+  if (!b || !v.v3) return;
+  const centre = (el) => {
+    const r = el.getBoundingClientRect();
+    return [r.left + r.width / 2, r.top + r.height / 2];
+  };
+  await moveCursor(...centre(b));
+  if (!tourEl) return;
+  await clickCursor();
+  if (!v.el.querySelector('.slicepop')) b.click();
+  await tourWait(400);
+  const sl = v.el.querySelector('.slicer');
+  if (!sl) return;
+  const r = sl.getBoundingClientRect(),
+    at = (u) => [r.left + r.width / 2, r.bottom - u * r.height],
+    cam = v.v3.cam,
+    c = tourCursor();
+  // up: the cut-away
+  await moveCursor(...at(cam.cut || 0), 450);
+  if (!tourEl) return;
+  c.classList.add('down');
+  await tourTween(1400, (u) => {
+    cam.cut = 0.55 * u;
+    sl.value = cam.cut;
+    putCursor(c, ...at(cam.cut));
+    cut3dSync(v);
+    v.v3.render();
+  });
+  if (!tourEl) return;
+  // to the left: the ghosted thickness
+  const [x0, y0] = at(cam.cut);
+  await tourTween(1100, (u) => {
+    cam.cutW = 0.35 * u;
+    putCursor(c, x0 - 0.35 * u * r.height, y0);
+    cut3dSync(v);
+    v.v3.render();
+  });
+  c.classList.remove('down');
+  await tourWait(900);
+  if (!tourEl) return;
+  // a double-click on O: all solid again
+  await moveCursor(...centre(b), 600);
+  if (!tourEl) return;
+  await clickCursor();
+  await clickCursor();
+  b.ondblclick();
+  await tourWait(300);
+  if (tourEl) c.hidden = true;
+}
+/** See it in 3-D's Show me: the cursor clicks the view's name, its menu opens, and Drawing + Perspective is picked */
+async function tourDemo3d() {
+  const centre = (el) => {
+    const r = el.getBoundingClientRect();
+    return [r.left + Math.min(r.width / 2, 60), r.top + r.height / 2];
+  };
+  const t = $('vpTitle2d');
+  if (!t) return setLayout('split');
+  await moveCursor(...centre(t));
+  if (!tourEl) return;
+  await clickCursor();
+  t.click(); // (its own menu)
+  await tourWait(450);
+  const item = ctxEl && [...ctxEl.querySelectorAll('button')].find((b) => /Drawing \+ Perspective/.test(b.textContent));
+  if (!item) return setLayout('split');
+  await moveCursor(...centre(item), 550);
+  if (!tourEl) return;
+  item.classList.add('hi');
+  await clickCursor();
+  await tourWait(150);
+  item.click();
+  await tourWait(300);
   const c = tourEl && tourEl.querySelector('.tourcursor');
   if (c) c.hidden = true;
 }
@@ -1290,6 +1387,49 @@ async function tourDemoShelf() {
   changed();
   await tourWait(500);
   if (tourEl) c.hidden = true;
+}
+/** the ported box's corner where the back meets the new bottom (the lowest level board): {j, back, bottom}, or null */
+function portJoint() {
+  const b = baffle();
+  if (!b) return null;
+  const upright = (p) => Math.abs(p.x2 - p.x1) < Math.abs(p.y2 - p.y1),
+    mid = (p) => (p.x1 + p.x2) / 2,
+    back = design.panels
+      .filter((p) => upright(p) && p !== b && !p.arc)
+      .sort((p, q) => Math.abs(mid(q) - mid(b)) - Math.abs(mid(p) - mid(b)))[0],
+    bottom = design.panels
+      .filter((p) => !upright(p) && !p.arc)
+      .sort((p, q) => (p.y1 + p.y2) / 2 - (q.y1 + q.y2) / 2)[0];
+  if (!back || !bottom) return null;
+  const j = HG.computeJoints(design).find(
+    (q) => !q.tee && ((q.a.id === back.id && q.b.id === bottom.id) || (q.a.id === bottom.id && q.b.id === back.id)),
+  );
+  return j ? { j, back, bottom } : null;
+}
+/** The joint step's Show me: a right-click on the back and new bottom's corner opens its joint menu, the cursor goes
+ *  down to Rabbet in Bottom and clicks it */
+async function tourDemoJoint() {
+  const pj = portJoint();
+  if (!pj) return;
+  const cr = cv.getBoundingClientRect(),
+    [sx, sy] = w2s(pj.j.x, pj.j.y);
+  await moveCursor(cr.left + sx, cr.top + sy, 750);
+  if (!tourEl) return;
+  await clickCursor();
+  closeCtx();
+  if (!openJointMenu(sx, sy) || !ctxEl) return;
+  await tourWait(450);
+  const btn = ctxEl.querySelector(`[data-v="rabbet:${pj.bottom.id}"]`);
+  if (!btn || !tourEl) return closeCtx();
+  const q = btn.getBoundingClientRect();
+  await moveCursor(q.left + Math.min(60, q.width / 2), q.top + q.height / 2, 550);
+  if (!tourEl) return closeCtx();
+  btn.classList.add('hi');
+  await clickCursor();
+  btn.click(); // the menu's own: the joint set, the menu closed
+  await tourWait(500);
+  const c = tourEl && tourEl.querySelector('.tourcursor');
+  if (c) c.hidden = true;
 }
 /** The Shift step's Show me: the bottom board selected, then (Shift shown on the cursor) its back end dragged in
  *  until a 2" gap is left between it and the back wall's inside face: that end alone, the back wall stays put. (y up) */
@@ -1594,9 +1734,4 @@ for (const type of ['click', 'mousedown', 'pointerup', 'keyup', 'change'])
   document.addEventListener(type, () => tourEl && setTimeout(tourTick, 0), true);
 $('helpTour').onclick = () => startTour();
 renderMine();
-// a first visit opens straight into the Tutorial (its workspace and the tour's first real step); after that, the intro
-setTimeout(() => {
-  if (!FIRST_VISIT) return startTour();
-  openTutorial();
-  startTour(1);
-}, 400);
+setTimeout(startTour, 400); // the welcome every time the app opens (its Next opens the Tutorial)

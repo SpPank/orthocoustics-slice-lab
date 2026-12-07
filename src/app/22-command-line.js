@@ -1002,16 +1002,6 @@ def('MaxViewport', ['max'], 'Maximise / restore the active viewport', () => togg
 });
 for (const n of ['Perspective', 'Top', 'Front', 'Right', 'Left', 'Back'])
   def(n, [], `Set the active viewport to ${n}`, () => setViewCmd(n), { transparent: true });
-def('Shaded', ['shadedviewport'], '3-D display: shaded', () => setMode3d('shaded'), { transparent: true });
-def('Wireframe', ['wireframeviewport'], '3-D display: wireframe', () => setMode3d('wireframe'), {
-  transparent: true,
-});
-def('Ghosted', ['ghostedviewport'], '3-D display: ghosted (see-through)', () => setMode3d('ghosted'), {
-  transparent: true,
-});
-def('SidePanels', [], 'Side panels in 3-D: shown or hidden', () => setSides(UI.sides === 'hide' ? 'show' : 'hide'), {
-  transparent: true,
-});
 def('CutList', [], 'Show the cut list', () => cutList(), { norepeat: true });
 def('Help', [], 'How to use it', () => setHelp(true), { transparent: true });
 def('Classic', [], 'Switch back to the classic controls', () => setControls('classic'), { norepeat: true });

@@ -253,6 +253,9 @@ function changed() {
   sliding = false;
   syncArcsIn(design);
   syncDrivers();
+  try {
+    carryFlatJoints(); // (a side panel run on past a rabbeted board: that corner a dado now)
+  } catch (e) {}
   regenAutoPaths();
   analyse();
   draw();

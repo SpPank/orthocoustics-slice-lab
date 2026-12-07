@@ -1848,7 +1848,7 @@ table.ts input {
 .ctxmenu {
   position: absolute;
   z-index: 250; /* above the tour pop-ups (200) */
-  min-width: 240px;
+  width: max-content; /* (as wide as its longest item) */
   background: var(--raised);
   border: 1px solid var(--line);
   border-radius: var(--r);
@@ -1873,6 +1873,7 @@ table.ts input {
   font-size: 12.5px;
 }
 .ctxmenu button:hover,
+.ctxmenu button.hi,
 .ctxmenu button:focus-visible {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }

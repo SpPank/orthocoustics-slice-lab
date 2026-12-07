@@ -253,7 +253,61 @@ function boardCornerAt(sx, sy) {
       best = { p, end, side, d, x: q[i].x, y: q[i].y, cut, i, handle, F };
     }
   }
+  // a rabbet's outside corner (the strip's): bevelled as one corner across both boards
+  for (const pc of HG.jointPieces()) {
+    const p = design.panels.find((q) => q.id === pc.id),
+      o = design.panels.find((q) => q.id === pc.other);
+    if (!p || !o || !pc.cut || !pickable(p)) continue;
+    const F = rabFrame(pc),
+      near = (r) =>
+        [1, 2].some((e) => {
+          const [ex, ey] = w2s(e === 1 ? r.x1 : r.x2, e === 1 ? r.y1 : r.y2);
+          return hyp(ex - sx, ey - sy) < END_R;
+        });
+    if (near(p) || near(o)) continue; // (the ends' rings: for the boards' lengths)
+    let d;
+    if (pc.cut.curve) {
+      d = Infinity;
+      const sp = pc.cut.curve.map((v) => w2s(v.x, v.y));
+      for (let k = 0; k < sp.length - 1; k++) {
+        const n = nearestOnSeg(sx, sy, { x: sp[k][0], y: sp[k][1] }, { x: sp[k + 1][0], y: sp[k + 1][1] });
+        d = Math.min(d, hyp(n.x - sx, n.y - sy));
+      }
+    } else {
+      const [x, y] = w2s(F.c.x, F.c.y);
+      d = hyp(x - sx, y - sy);
+    }
+    if (d > Math.max(6, 0.25 * (p.t || design.t) * view.k) || (best && d >= best.d)) continue;
+    best = { p, d, x: F.c.x, y: F.c.y, cut: pc.cut.curve, handle: 'size', F };
+  }
   return best;
+}
+/** a rabbet's outside corner as a bevel frame (the mitre's kind: one size, along both faces; ey the bisector) */
+function rabFrame(pc) {
+  const c = pc.cut;
+  return {
+    key: pc.key,
+    rab: pc.key,
+    bev: c.bev,
+    c: c.C,
+    ex: c.e1,
+    ey: c.bis,
+    a: c.a,
+    b: c.a,
+    mitre: { exB: c.e2, k: c.k, most: c.most },
+  };
+}
+/** set a rabbet's outside-corner bevel (joint key; b null: none), kept with the joint ('~bev') */
+function setRabBev(key, b) {
+  design.joints = { ...(design.joints || {}) };
+  if (b) design.joints[key + '~bev'] = { mm: b.mm, shape: b.shape };
+  else delete design.joints[key + '~bev'];
+  HG.computeJoints(design);
+}
+/** the frame of the rabbet corner with joint key, as it is now */
+function rabFrameOf(key) {
+  const pc = HG.jointPieces().find((q) => q.key === key);
+  return pc && pc.cut ? rabFrame(pc) : null;
 }
 /** The other board at a mitre's outer corner (corner i of board p): {p, i, key} or null */
 function mitrePartner(p, i) {
@@ -740,9 +794,9 @@ window.addEventListener('keydown', (e) => {
     inActiveView(() => deleteSel());
     return;
   }
-  // the toolbar's buttons under the tools: H fit, 9 automatic air paths, 0 centre paths, - 3-D view, = align (keys as
-  // set). (Ctrl with - or = stays the browser's zoom.)
-  const act = ['fit', 'autopath', 'center', 'v3d', 'align'].find((a) => keyOf(a) === k.toUpperCase());
+  // the toolbar's buttons under the tools: H fit, J automatic air paths, K centre paths, L align (keys as
+  // set).
+  const act = ['fit', 'autopath', 'center', 'align'].find((a) => keyOf(a) === k.toUpperCase());
   if (act && !e.ctrlKey && !e.metaKey && !e.altKey) {
     const b = document.querySelector(`#tools [data-act=${act}]`);
     if (b) b.click();

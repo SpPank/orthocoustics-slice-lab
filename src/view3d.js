@@ -977,5 +977,40 @@
     };
   }
 
-  root.Horn3D = { create, Mesh, prism, board, slab, revolve, hull, VIEWS: Object.keys(VIEWS) };
+  /** the lines a solid's triangles t (Mesh.t) show: each edge where the faces on it meet at more than ~20° (a flat
+   *  face's diagonals and seams stay hidden) */
+  function featureEdges(t) {
+    const q = (v) => Math.round(v * 1000),
+      key = (p) => q(p[0]) + ',' + q(p[1]) + ',' + q(p[2]),
+      E = new Map();
+    for (let i = 0; i < t.length; i += 18) {
+      const P = [0, 6, 12].map((o) => [t[i + o], t[i + o + 1], t[i + o + 2]]),
+        n = norm(cross(sub(P[1], P[0]), sub(P[2], P[0])));
+      if (!(Math.abs(n[0]) + Math.abs(n[1]) + Math.abs(n[2]) > 0.5)) continue; // (a sliver)
+      for (let k = 0; k < 3; k++) {
+        const a = P[k],
+          b = P[(k + 1) % 3],
+          ka = key(a),
+          kb = key(b);
+        if (ka === kb) continue;
+        const kk = ka < kb ? ka + '|' + kb : kb + '|' + ka;
+        let e = E.get(kk);
+        if (!e) E.set(kk, (e = { a, b, n: [] }));
+        e.n.push(n);
+      }
+    }
+    const l = [];
+    for (const e of E.values()) {
+      let crease = false;
+      for (let i = 0; i < e.n.length && !crease; i++)
+        for (let j = i + 1; j < e.n.length; j++)
+          if (Math.abs(dot(e.n[i], e.n[j])) < 0.94) {
+            crease = true;
+            break;
+          }
+      if (crease) l.push(...e.a, ...e.b);
+    }
+    return l;
+  }
+  root.Horn3D = { create, Mesh, prism, board, slab, revolve, hull, triHoles, featureEdges, VIEWS: Object.keys(VIEWS) };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -538,6 +538,14 @@ cv.addEventListener('pointermove', (e) => {
         // along the long face, 1 mm steps: the angle follows from the two lengths
         const b = Math.max(1, Math.min(0.45 * F.L, Math.round(mx * F.ex[0] + my * F.ex[1])));
         cur.ang = Math.max(15, Math.min(75, (Math.atan(cur.mm / b) * 180) / Math.PI));
+      } else if (F.rab) {
+        // a rabbet's outside corner: inward along the bisector, one size for both faces (and both boards), 1 mm steps
+        const most = Math.floor(F.mitre.most);
+        cur.mm = Math.max(0, Math.min(most, Math.round((mx * F.ey[0] + my * F.ey[1]) * F.mitre.k)));
+        setRabBev(F.rab, cur.mm > 0 ? { mm: cur.mm, shape: cur.shape } : null);
+        drag.bc = { ...drag.bc, F: rabFrameOf(F.rab) || F };
+        liveChanged();
+        return;
       } else if (F.mitre) {
         // a mitre's outer corner: inward along the joint's bisector; the size is each face's length, 1 mm steps
         const most = Math.floor(F.mitre.most);
@@ -1073,7 +1081,8 @@ cv.addEventListener('pointerup', (e) => {
     return;
   }
   if (draft && draft.kind === 'boxon') {
-    const boards = boxOnBoards(draft);
+    const boards = boxOnBoards(draft),
+      draft0 = draft;
     draft = null;
     if (boards) {
       commit();
@@ -1082,6 +1091,7 @@ cv.addEventListener('pointerup', (e) => {
         design.panels.push({ id, x1: r1(b.x1), y1: r1(b.y1), x2: r1(b.x2), y2: r1(b.y2) });
         return id;
       });
+      boxRabbets([draft0.id, ...ids]);
       sel = [{ t: 'panel', id: ids[2] }]; // the far board: the box's inside sizes show, to type into
       changed();
     }
@@ -1144,8 +1154,52 @@ function addBoxShell(x0, y0, x1, y1) {
   add(x0, y1 - h, x1, y1 - h);
   add(x0 + h, y0 + t, x0 + h, y1 - t);
   add(x1 - h, y0 + t, x1 - h, y1 - t);
+  boxRabbets(design.panels.slice(-4).map((p) => p.id));
   changed();
   return true;
+}
+/** a new box's joints, the default: the level boards (top, bottom) hold rabbets for the upright ones and for the side
+ *  panels (Front view); the side panels hold rabbets for the uprights (Top view) */
+function boxRabbets(ids) {
+  const P = ids.map((id) => design.panels.find((q) => q.id === id)).filter(Boolean),
+    level = new Set(P.filter((p) => Math.abs(p.y2 - p.y1) < Math.abs(p.x2 - p.x1)).map((p) => p.id)),
+    mine = new Set(P.map((p) => p.id)),
+    corners = (d) => HG.computeJoints(d).filter((j) => !j.tee && mine.has(j.a.id) + mine.has(j.b.id) >= 1);
+  try {
+    design.joints = { ...(design.joints || {}) };
+    for (const j of corners(design)) {
+      if (!mine.has(j.a.id) || !mine.has(j.b.id)) continue;
+      const la = level.has(j.a.id),
+        lb = level.has(j.b.id);
+      if (la !== lb) design.joints[j.key] = 'rabbet:' + (la ? j.a.id : j.b.id);
+    }
+    for (const [fv, ax] of [
+      ['Front', 'y'],
+      ['Top', 'x'],
+    ]) {
+      let vd;
+      HG.computeJoints(design); // (a view is laid out from the model's joints, not the last view's)
+      SLICE_OFF = true; // (the views' middle, where every board of the box crosses)
+      try {
+        vd = viewDesign(fv);
+      } finally {
+        SLICE_OFF = false;
+      }
+      const st = { bev: {}, ...((design.views && design.views[ax]) || {}) };
+      st.joints = { ...(st.joints || {}) };
+      for (const j of corners(vd)) {
+        const side = j.a.id < 0 ? j.a.id : j.b.id < 0 ? j.b.id : 0,
+          other = side === j.a.id ? j.b.id : j.a.id;
+        if (!side || !mine.has(other)) continue;
+        if (ax === 'y' && level.has(other)) st.joints[j.key] = 'rabbet:' + other;
+        if (ax === 'x' && !level.has(other)) st.joints[j.key] = 'rabbet:' + side;
+      }
+      design.views = { ...(design.views || {}), [ax]: st };
+    }
+  } catch (e) {
+    console.warn('box joints', e);
+  }
+  HG.computeJoints(design);
 }
 cv.addEventListener('dblclick', (e) => {
   const [sx, sy] = pt(e),
@@ -1183,6 +1237,13 @@ cv.addEventListener('dblclick', (e) => {
     }
     // a bevel: double-click switches it between straight and round
     const bc = boardCornerAt(sx, sy);
+    if (bc && bc.cut && bc.F.rab) {
+      const b = bc.F.bev;
+      commit();
+      setRabBev(bc.F.rab, { ...b, shape: (b.shape == null ? 1 : b.shape) >= 0.5 ? 0 : 1 });
+      changed();
+      return;
+    }
     if (bc && bc.cut) {
       const b = bc.p.bev[bc.F.key],
         nb = { ...b, shape: (b.shape == null ? 1 : b.shape) >= 0.5 ? 0 : 1 };

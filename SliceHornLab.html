@@ -1857,7 +1857,7 @@ table.ts input {
 .ctxmenu {
   position: absolute;
   z-index: 250; /* above the tour pop-ups (200) */
-  min-width: 240px;
+  width: max-content; /* (as wide as its longest item) */
   background: var(--raised);
   border: 1px solid var(--line);
   border-radius: var(--r);
@@ -1882,6 +1882,7 @@ table.ts input {
   font-size: 12.5px;
 }
 .ctxmenu button:hover,
+.ctxmenu button.hi,
 .ctxmenu button:focus-visible {
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
@@ -3956,7 +3957,7 @@ details.fold > .tunebar > .tunettl:first-child {
           </ol>
           <h4>Drawing</h4>
           <ul>
-            <li>These keys pick the toolbar's buttons from the top: <span class="kbd">1</span> select, <span class="kbd">2</span> board, <span class="kbd">3</span> box, <span class="kbd">4</span> see-through wall, <span class="kbd">5</span> curved board, <span class="kbd">6</span> air path, <span class="kbd">7</span> fiberglass, <span class="kbd">8</span> round port, <span class="kbd">H</span> zoom to fit, <span class="kbd">9</span> automatic air paths, <span class="kbd">0</span> centre paths, <span class="kbd">-</span> 3-D view. These are the defaults: <b>Edit → Preferences</b> (<span class="kbd">Ctrl ,</span>) changes them.</li>
+            <li>These keys pick the toolbar's buttons from the top: <span class="kbd">1</span> select, <span class="kbd">2</span> board, <span class="kbd">3</span> box, <span class="kbd">4</span> see-through wall, <span class="kbd">5</span> curved board, <span class="kbd">6</span> air path, <span class="kbd">7</span> fiberglass, <span class="kbd">8</span> round port, <span class="kbd">9</span> hole, <span class="kbd">H</span> zoom to fit, <span class="kbd">J</span> automatic air paths, <span class="kbd">K</span> centre paths, <span class="kbd">L</span> align ends. These are the defaults: <b>Edit → Preferences</b> (<span class="kbd">Ctrl ,</span>) changes them.</li>
             <li><span class="kbd">2</span> draw a board (click-drag). Snaps to the grid, corners and faces. Grid units at the top: 1", 0.1", cm, mm.</li>
             <li><span class="kbd">1</span> select. Drag a board's <b>end</b> to stretch it (joined ends follow; <span class="kbd">Shift</span> = that end only), its <b>middle</b> to move it, anywhere else to slide it sideways. It clicks to square / 45° only right on the line; nudge sideways to leave it, or hold <span class="kbd">Alt</span> to turn the angle snap off.</li>
             <li><span class="kbd">5</span> curved board (bent ply): click its start, click its end, move to bend it and click. Drag the square end handles or the round bend handle to reshape it; select it to set an exact radius.</li>
@@ -3969,7 +3970,7 @@ details.fold > .tunebar > .tunettl:first-child {
           </ul>
           <h4>The 3-D view</h4>
           <ul>
-            <li>The <b>cube button</b> in the toolbar shows a 3-D view beside the drawing: the boards extruded across the cabinet width, the side panels (see-through, so the fold shows) and the drivers with their cutouts. It follows the drawing as you edit.</li>
+            <li>Click a view's name (top left) and pick <b>Drawing + Perspective</b> for a 3-D view beside the drawing: the boards extruded across the cabinet width, the side panels (see-through, so the fold shows) and the drivers with their cutouts. It follows the drawing as you edit.</li>
             <li><b>Drag</b> rotates it, <span class="kbd">Shift</span> + drag pans, <span class="kbd">Ctrl</span> + drag zooms, the wheel zooms. <b>Click a board</b> to select it in the drawing too.</li>
             <li><b>Click a viewport's name</b> for Wireframe / Shaded / Ghosted, solid or hidden side panels, Top / Front / Right views and a 4-viewport layout. Double-click the name to maximise that viewport, and again to restore.</li>
           </ul>
@@ -5177,7 +5178,12 @@ details.fold > .tunebar > .tunettl:first-child {
               M2 = face(U.p, fu, -sU),
               hit = (L, M) => lineHit(L.x, L.y, L.dx, L.dy, M),
               pts = [hit(L1, M1), hit(L1, M2), hit(L2, M2), hit(L2, M1)];
-            if (pts.every(Boolean)) PIECES.push({ key, id: T.p.id, other: U.p.id, pts });
+            if (pts.every(Boolean)) {
+              const pc = { key, id: T.p.id, other: U.p.id, pts };
+              // its outside corner bevelled (overrides[key + '~bev']): one cut across the strip and the other board
+              pc.cut = rabbetCut(pts, overrides[key + '~bev'], ft.t, fu.t, ft.L, fu.L);
+              PIECES.push(pc);
+            }
           } else if (!resolved.startsWith('butt:'))
             setCut(T.p.id, T.e, { ...face(U.p, fu, -sU), through: true, inner: sT });
           if (type === 'block' || (design.blocks && design.blocks[key])) {
@@ -6214,8 +6220,127 @@ details.fold > .tunebar > .tunettl:first-child {
    *  its first end, z across the width), each rounded to h.rc[i] (else h.r) as far as the corner allows (a quarter circle
    *  in n steps) */
   /** board id's outline q ([{x, y}], from panelOutline) with the strips past its rabbets joined on: one L-shaped
-   *  outline, the step in it (the last computeJoints's PIECES). eps: the step's two corners moved that far apart across
-   *  the board, so a builder that steps along it never meets two at the same place */
+   *  outline, the step in it (the last computeJoints's PIECES). eps: the step's inner corner moved that far along the
+   *  board, so a builder that steps along it never meets two corners at the same place */
+  /** a rabbet's outside corner, bevelled: {C: the corner (the strip's outer corner), e1: along the holder's outside face
+   *  into it, e2: along the other board's outside face into it, a, bisector, k (a per unit along it), most (the largest
+   *  a), bev, curve: [{x, y}] from the holder's face to the other's (round at shape 0, straight at 1)}; the frame alone
+   *  (curve null) when it is square. tT, tU: the two boards' thicknesses; LT, LU: their lengths */
+  function rabbetCut(pts, bev, tT, tU, LT, LU) {
+    const C = pts[2],
+      unit = (a, b) => {
+        const l = len(b.x - a.x, b.y - a.y) || 1;
+        return [(b.x - a.x) / l, (b.y - a.y) / l];
+      },
+      e1 = unit(C, pts[3]),
+      e2 = unit(C, pts[1]),
+      bl = len(e1[0] + e2[0], e1[1] + e2[1]) || 1,
+      bis = [(e1[0] + e2[0]) / bl, (e1[1] + e2[1]) / bl],
+      cosHalf = Math.max(0.2, e1[0] * bis[0] + e1[1] * bis[1]),
+      most = Math.max(1, Math.min(tT, tU, 0.45 * LT, 0.45 * LU)); // (within both boards' inside faces)
+    const out = { C, e1, e2, bis, k: 1 / cosHalf, most, a: 0, bev: bev || null, curve: null };
+    if (!(bev && bev.mm > 0)) return out;
+    const a = Math.min(bev.mm, most),
+      s = bev.shape == null ? 1 : Math.max(0, Math.min(1, bev.shape)),
+      P1 = { x: C.x + e1[0] * a, y: C.y + e1[1] * a },
+      P2 = { x: C.x + e2[0] * a, y: C.y + e2[1] * a },
+      Q = { x: C.x + ((P1.x + P2.x) / 2 - C.x) * s, y: C.y + ((P1.y + P2.y) / 2 - C.y) * s },
+      N = 16;
+    out.a = a;
+    out.curve = [];
+    for (let k = 0; k <= N; k++) {
+      const t = k / N;
+      out.curve.push({
+        x: (1 - t) * (1 - t) * P1.x + 2 * (1 - t) * t * Q.x + t * t * P2.x,
+        y: (1 - t) * (1 - t) * P1.y + 2 * (1 - t) * t * Q.y + t * t * P2.y,
+      });
+    }
+    return out;
+  }
+  /** outline P ([{x, y}], simple) less a bevel's corner (rabbetCut's): the points between the corner and the curve
+   *  taken out, the curve's stretch across P put in where they were */
+  function bevelCut(P, cut) {
+    const { C, e1, e2, curve } = cut,
+      det = e1[0] * e2[1] - e1[1] * e2[0];
+    if (!curve || Math.abs(det) < 1e-9) return P;
+    const R = [C, ...curve],
+      inPoly = (x, y) => {
+        let c = false;
+        for (let i = 0, j = R.length - 1; i < R.length; j = i++) {
+          const a = R[i],
+            b = R[j];
+          if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) c = !c;
+        }
+        return c;
+      },
+      // (u, v): along e1 and e2 from the corner
+      uv = (p) => {
+        const dx = p.x - C.x,
+          dy = p.y - C.y;
+        return [(dx * e2[1] - dy * e2[0]) / det, (e1[0] * dy - e1[1] * dx) / det];
+      },
+      a = cut.a,
+      gone = (p) => {
+        const [u, v] = uv(p);
+        if (u < -1e-6 || v < -1e-6 || u > a - 1e-6 || v > a - 1e-6) return false; // (a curve's end itself stays)
+        if (Math.abs(u) < 1e-6 || Math.abs(v) < 1e-6) return true; // on a face, between the corner and the curve
+        return inPoly(p.x, p.y);
+      };
+    const n = P.length,
+      out = P.map(gone);
+    if (!out.some(Boolean) || out.every(Boolean)) return P;
+    // the run taken out (one, at the corner): from the first gone point after a kept one
+    let i0 = out.findIndex((g, i) => g && !out[(i + n - 1) % n]);
+    let i1 = i0;
+    while (out[(i1 + 1) % n]) i1 = (i1 + 1) % n;
+    // where the edges into and out of it cross the curve (as curve parameters), else the nearer curve end
+    const cross = (A, B) => {
+      let best = null;
+      for (let k = 0; k < curve.length - 1; k++) {
+        const c0 = curve[k],
+          c1 = curve[k + 1],
+          rx = B.x - A.x,
+          ry = B.y - A.y,
+          sx = c1.x - c0.x,
+          sy = c1.y - c0.y,
+          dn = rx * sy - ry * sx;
+        if (Math.abs(dn) < 1e-12) continue;
+        const t = ((c0.x - A.x) * sy - (c0.y - A.y) * sx) / dn,
+          f = ((c0.x - A.x) * ry - (c0.y - A.y) * rx) / dn;
+        if (t >= -1e-6 && t <= 1 + 1e-6 && f >= -1e-6 && f <= 1 + 1e-6 && (!best || t < best.t))
+          best = { t, s: k + Math.max(0, Math.min(1, f)) };
+      }
+      if (best) return best.s;
+      // (no crossing: the edge runs into the curve's end, where it meets the face)
+      const dEnd = (c) => {
+        const ex = B.x - A.x,
+          ey = B.y - A.y,
+          l2 = ex * ex + ey * ey || 1,
+          t = Math.max(0, Math.min(1, ((c.x - A.x) * ex + (c.y - A.y) * ey) / l2));
+        return len(A.x + ex * t - c.x, A.y + ey * t - c.y);
+      };
+      return dEnd(curve[0]) <= dEnd(curve[curve.length - 1]) ? 0 : curve.length - 1;
+    };
+    const at = (s) => {
+        const k = Math.min(curve.length - 2, Math.floor(s)),
+          f = s - k;
+        return { x: curve[k].x + (curve[k + 1].x - curve[k].x) * f, y: curve[k].y + (curve[k + 1].y - curve[k].y) * f };
+      },
+      sIn = cross(P[(i0 + n - 1) % n], P[i0]),
+      sOut = cross(P[(i1 + 1) % n], P[i1]),
+      mid = [];
+    if (sIn <= sOut) for (let k = Math.floor(sIn) + 1; k < sOut; k++) mid.push(curve[k]);
+    else for (let k = Math.ceil(sIn) - 1; k > sOut; k--) mid.push(curve[k]);
+    const ins = [at(sIn), ...mid, at(sOut)],
+      kept = [];
+    // P with the run replaced, starting just after it
+    for (let k = (i1 + 1) % n; k !== i0; k = (k + 1) % n) kept.push(P[k]);
+    const res = [...kept, ...ins];
+    return res.filter(
+      (v, k) =>
+        len(v.x - res[(k + res.length - 1) % res.length].x, v.y - res[(k + res.length - 1) % res.length].y) > 1e-6,
+    );
+  }
   function withRabbets(id, q, eps = 0) {
     let P = q.map((v) => ({ x: v.x, y: v.y }));
     for (const pc of PIECES) {
@@ -6232,11 +6357,14 @@ details.fold > .tunebar > .tunettl:first-child {
           const l = len(b.x - a.x, b.y - a.y) || 1;
           return { x: a.x + ((b.x - a.x) / l) * eps, y: a.y + ((b.y - a.y) / l) * eps };
         },
-        q0 = towards(p0, I),
-        q1 = towards(p1, p2),
-        ins = nextIsI ? [p2, q1, q0] : [q0, q1, p2];
+        // (the step's inner corner, moved a hair along the board toward its end, so the step and the board's end
+        // corner aren't at the same place along it)
+        q0 = towards(p0, p1),
+        ins = nextIsI ? [p2, p1, q0] : [q0, p1, p2];
       P = [...P.slice(0, k), ...ins.map((v) => ({ x: v.x, y: v.y })), ...P.slice(k + 1)];
     }
+    // a bevelled rabbet's corner: cut from the strip and, past it, from the other board's end
+    for (const pc of PIECES) if (pc.cut && pc.cut.curve && (pc.id === id || pc.other === id)) P = bevelCut(P, pc.cut);
     return P;
   }
   function holeOutline(h, n = 8) {
@@ -8355,7 +8483,42 @@ details.fold > .tunebar > .tunettl:first-child {
     };
   }
 
-  root.Horn3D = { create, Mesh, prism, board, slab, revolve, hull, VIEWS: Object.keys(VIEWS) };
+  /** the lines a solid's triangles t (Mesh.t) show: each edge where the faces on it meet at more than ~20° (a flat
+   *  face's diagonals and seams stay hidden) */
+  function featureEdges(t) {
+    const q = (v) => Math.round(v * 1000),
+      key = (p) => q(p[0]) + ',' + q(p[1]) + ',' + q(p[2]),
+      E = new Map();
+    for (let i = 0; i < t.length; i += 18) {
+      const P = [0, 6, 12].map((o) => [t[i + o], t[i + o + 1], t[i + o + 2]]),
+        n = norm(cross(sub(P[1], P[0]), sub(P[2], P[0])));
+      if (!(Math.abs(n[0]) + Math.abs(n[1]) + Math.abs(n[2]) > 0.5)) continue; // (a sliver)
+      for (let k = 0; k < 3; k++) {
+        const a = P[k],
+          b = P[(k + 1) % 3],
+          ka = key(a),
+          kb = key(b);
+        if (ka === kb) continue;
+        const kk = ka < kb ? ka + '|' + kb : kb + '|' + ka;
+        let e = E.get(kk);
+        if (!e) E.set(kk, (e = { a, b, n: [] }));
+        e.n.push(n);
+      }
+    }
+    const l = [];
+    for (const e of E.values()) {
+      let crease = false;
+      for (let i = 0; i < e.n.length && !crease; i++)
+        for (let j = i + 1; j < e.n.length; j++)
+          if (Math.abs(dot(e.n[i], e.n[j])) < 0.94) {
+            crease = true;
+            break;
+          }
+      if (crease) l.push(...e.a, ...e.b);
+    }
+    return l;
+  }
+  root.Horn3D = { create, Mesh, prism, board, slab, revolve, hull, triHoles, featureEdges, VIEWS: Object.keys(VIEWS) };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>/* Orthocoustics Slice Lab — editor + charts. Depends on HornCore, HornGeom, Horn3D, DRIVER_LIB. Built from src/app/*.js. */
@@ -12565,12 +12728,11 @@ const KEY_DEFAULTS = {
   path: '6',
   fiber: '7',
   tube: '8',
-  hole: '',
+  hole: '9',
   fit: 'h',
-  autopath: '9',
-  center: '0',
-  v3d: '-',
-  align: '=',
+  autopath: 'j',
+  center: 'k',
+  align: 'l',
 };
 const SLOT_DEFAULTS = Object.values(KEY_DEFAULTS);
 let ORDER = [], // the buttons, top to bottom
@@ -12599,18 +12761,8 @@ function loadKeys(json) {
   try {
     own = JSON.parse(json || 'null');
   } catch (e) {}
-  // (keys saved before a button was added: the new ones take their defaults)
-  // (keys saved before the round port tool: its place goes in after Fiberglass, with 8 unless that is taken)
-  if (Array.isArray(own) && own.length === 12) {
-    own = [...own];
-    own.splice(Object.keys(KEY_DEFAULTS).indexOf('tube'), 0, own.includes('8') ? '' : '8');
-  }
-  // (keys saved before the hole tool: its place goes in after the round port's, with no key)
-  if (Array.isArray(own) && own.length === 13) {
-    own = [...own];
-    own.splice(Object.keys(KEY_DEFAULTS).indexOf('hole'), 0, '');
-  }
-  if (Array.isArray(own) && own.length < SLOT_DEFAULTS.length) own = [...own, ...SLOT_DEFAULTS.slice(own.length)];
+  // (saved as {v: 2, keys}: keys saved before, in arrays laid out for other buttons, are dropped for the defaults)
+  own = own && own.v === 2 && Array.isArray(own.keys) ? own.keys : null;
   KEYS = Array.isArray(own) && own.length === SLOT_DEFAULTS.length ? own.map(String) : [...SLOT_DEFAULTS];
   applyKeys();
 }
@@ -12671,6 +12823,14 @@ function markTool() {
   document.querySelectorAll('#tools [data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === on));
 }
 function setTool(t) {
+  // a tool that draws the side section, picked while the view is a flat one (Top, Bottom, Front, Back): the view
+  // turns to the side view, ready to draw (in a try: during start-up the viewports' code hasn't run yet)
+  if (['box', 'arc', 'path'].includes(t))
+    try {
+      const flat = (id) => ['Top', 'Bottom', 'Front', 'Back'].includes(viewOf(id)),
+        id = flat(activeVp) ? activeVp : flat('2d') && !is3d(vpRec(activeVp)) ? '2d' : null;
+      if (id) showView(design.mirror ? 'Right' : 'Left', id);
+    } catch (e) {}
   tool = t;
   draft = null;
   renderTools();
@@ -12684,7 +12844,6 @@ function renderTools() {
     autopath: `<button data-act="autopath" class="${design && design.autoPaths ? 'on' : ''}" title="Find air paths automatically (${design && design.autoPaths ? 'on' : 'off'}) (${keyOf('autopath')})" aria-label="Automatic air paths"><svg viewBox="0 0 24 24"><path d="M4 19c3-9 6-12 16-14" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2"/><path d="M15 15l2 2 4-5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="4" cy="19" r="2" fill="currentColor"/></svg></button>`,
     center: `<button data-act="center" title="Centre the air paths: found paths laid down afresh, drawn ones centred in their channels (${keyOf('center')})" aria-label="Centre paths"><svg viewBox="0 0 24 24"><path d="M3 5h18M3 19h18M6 12h12" stroke="currentColor" stroke-width="2"/></svg></button>`,
     align: `<button data-act="align" class="${UI.alignEnds !== false ? 'on' : ''}" title="Align: a board's end lines up with the faces of the other boards (inside or outside of the baffle, say), with a dashed guide (${keyOf('align')})" aria-label="Align ends" aria-pressed="${UI.alignEnds !== false}"><svg viewBox="0 0 24 24"><path d="M6 3v18" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2.5 2"/><rect x="6" y="6" width="13" height="4" fill="currentColor"/><rect x="6" y="14" width="8" height="4" fill="currentColor"/></svg></button>`,
-    v3d: `<button data-act="v3d" class="${layoutNow() !== '2d' ? 'on' : ''}" title="3-D view beside the drawing (${keyOf('v3d')})" aria-label="3-D view" aria-pressed="${layoutNow() !== '2d'}"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z M4 7.5l8 4.5 8-4.5 M12 12v9" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>`,
   };
   for (const t of TOOLS)
     html[t.id] =
@@ -12698,7 +12857,6 @@ function renderTools() {
     (b) => (b.dataset.key = keyOf(b.dataset.tool || b.dataset.act)),
   );
   el.querySelectorAll('[data-tool]').forEach((b) => (b.onclick = () => pickTool(b.dataset.tool)));
-  el.querySelector('[data-act=v3d]').onclick = () => setLayout(layoutNow() === '2d' ? 'split' : '2d');
   markTool();
   el.querySelector('[data-act=fit]').onclick = () => {
     fit();
@@ -13737,6 +13895,14 @@ cv.addEventListener('pointermove', (e) => {
         // along the long face, 1 mm steps: the angle follows from the two lengths
         const b = Math.max(1, Math.min(0.45 * F.L, Math.round(mx * F.ex[0] + my * F.ex[1])));
         cur.ang = Math.max(15, Math.min(75, (Math.atan(cur.mm / b) * 180) / Math.PI));
+      } else if (F.rab) {
+        // a rabbet's outside corner: inward along the bisector, one size for both faces (and both boards), 1 mm steps
+        const most = Math.floor(F.mitre.most);
+        cur.mm = Math.max(0, Math.min(most, Math.round((mx * F.ey[0] + my * F.ey[1]) * F.mitre.k)));
+        setRabBev(F.rab, cur.mm > 0 ? { mm: cur.mm, shape: cur.shape } : null);
+        drag.bc = { ...drag.bc, F: rabFrameOf(F.rab) || F };
+        liveChanged();
+        return;
       } else if (F.mitre) {
         // a mitre's outer corner: inward along the joint's bisector; the size is each face's length, 1 mm steps
         const most = Math.floor(F.mitre.most);
@@ -14272,7 +14438,8 @@ cv.addEventListener('pointerup', (e) => {
     return;
   }
   if (draft && draft.kind === 'boxon') {
-    const boards = boxOnBoards(draft);
+    const boards = boxOnBoards(draft),
+      draft0 = draft;
     draft = null;
     if (boards) {
       commit();
@@ -14281,6 +14448,7 @@ cv.addEventListener('pointerup', (e) => {
         design.panels.push({ id, x1: r1(b.x1), y1: r1(b.y1), x2: r1(b.x2), y2: r1(b.y2) });
         return id;
       });
+      boxRabbets([draft0.id, ...ids]);
       sel = [{ t: 'panel', id: ids[2] }]; // the far board: the box's inside sizes show, to type into
       changed();
     }
@@ -14343,8 +14511,52 @@ function addBoxShell(x0, y0, x1, y1) {
   add(x0, y1 - h, x1, y1 - h);
   add(x0 + h, y0 + t, x0 + h, y1 - t);
   add(x1 - h, y0 + t, x1 - h, y1 - t);
+  boxRabbets(design.panels.slice(-4).map((p) => p.id));
   changed();
   return true;
+}
+/** a new box's joints, the default: the level boards (top, bottom) hold rabbets for the upright ones and for the side
+ *  panels (Front view); the side panels hold rabbets for the uprights (Top view) */
+function boxRabbets(ids) {
+  const P = ids.map((id) => design.panels.find((q) => q.id === id)).filter(Boolean),
+    level = new Set(P.filter((p) => Math.abs(p.y2 - p.y1) < Math.abs(p.x2 - p.x1)).map((p) => p.id)),
+    mine = new Set(P.map((p) => p.id)),
+    corners = (d) => HG.computeJoints(d).filter((j) => !j.tee && mine.has(j.a.id) + mine.has(j.b.id) >= 1);
+  try {
+    design.joints = { ...(design.joints || {}) };
+    for (const j of corners(design)) {
+      if (!mine.has(j.a.id) || !mine.has(j.b.id)) continue;
+      const la = level.has(j.a.id),
+        lb = level.has(j.b.id);
+      if (la !== lb) design.joints[j.key] = 'rabbet:' + (la ? j.a.id : j.b.id);
+    }
+    for (const [fv, ax] of [
+      ['Front', 'y'],
+      ['Top', 'x'],
+    ]) {
+      let vd;
+      HG.computeJoints(design); // (a view is laid out from the model's joints, not the last view's)
+      SLICE_OFF = true; // (the views' middle, where every board of the box crosses)
+      try {
+        vd = viewDesign(fv);
+      } finally {
+        SLICE_OFF = false;
+      }
+      const st = { bev: {}, ...((design.views && design.views[ax]) || {}) };
+      st.joints = { ...(st.joints || {}) };
+      for (const j of corners(vd)) {
+        const side = j.a.id < 0 ? j.a.id : j.b.id < 0 ? j.b.id : 0,
+          other = side === j.a.id ? j.b.id : j.a.id;
+        if (!side || !mine.has(other)) continue;
+        if (ax === 'y' && level.has(other)) st.joints[j.key] = 'rabbet:' + other;
+        if (ax === 'x' && !level.has(other)) st.joints[j.key] = 'rabbet:' + side;
+      }
+      design.views = { ...(design.views || {}), [ax]: st };
+    }
+  } catch (e) {
+    console.warn('box joints', e);
+  }
+  HG.computeJoints(design);
 }
 cv.addEventListener('dblclick', (e) => {
   const [sx, sy] = pt(e),
@@ -14382,6 +14594,13 @@ cv.addEventListener('dblclick', (e) => {
     }
     // a bevel: double-click switches it between straight and round
     const bc = boardCornerAt(sx, sy);
+    if (bc && bc.cut && bc.F.rab) {
+      const b = bc.F.bev;
+      commit();
+      setRabBev(bc.F.rab, { ...b, shape: (b.shape == null ? 1 : b.shape) >= 0.5 ? 0 : 1 });
+      changed();
+      return;
+    }
     if (bc && bc.cut) {
       const b = bc.p.bev[bc.F.key],
         nb = { ...b, shape: (b.shape == null ? 1 : b.shape) >= 0.5 ? 0 : 1 };
@@ -15353,7 +15572,61 @@ function boardCornerAt(sx, sy) {
       best = { p, end, side, d, x: q[i].x, y: q[i].y, cut, i, handle, F };
     }
   }
+  // a rabbet's outside corner (the strip's): bevelled as one corner across both boards
+  for (const pc of HG.jointPieces()) {
+    const p = design.panels.find((q) => q.id === pc.id),
+      o = design.panels.find((q) => q.id === pc.other);
+    if (!p || !o || !pc.cut || !pickable(p)) continue;
+    const F = rabFrame(pc),
+      near = (r) =>
+        [1, 2].some((e) => {
+          const [ex, ey] = w2s(e === 1 ? r.x1 : r.x2, e === 1 ? r.y1 : r.y2);
+          return hyp(ex - sx, ey - sy) < END_R;
+        });
+    if (near(p) || near(o)) continue; // (the ends' rings: for the boards' lengths)
+    let d;
+    if (pc.cut.curve) {
+      d = Infinity;
+      const sp = pc.cut.curve.map((v) => w2s(v.x, v.y));
+      for (let k = 0; k < sp.length - 1; k++) {
+        const n = nearestOnSeg(sx, sy, { x: sp[k][0], y: sp[k][1] }, { x: sp[k + 1][0], y: sp[k + 1][1] });
+        d = Math.min(d, hyp(n.x - sx, n.y - sy));
+      }
+    } else {
+      const [x, y] = w2s(F.c.x, F.c.y);
+      d = hyp(x - sx, y - sy);
+    }
+    if (d > Math.max(6, 0.25 * (p.t || design.t) * view.k) || (best && d >= best.d)) continue;
+    best = { p, d, x: F.c.x, y: F.c.y, cut: pc.cut.curve, handle: 'size', F };
+  }
   return best;
+}
+/** a rabbet's outside corner as a bevel frame (the mitre's kind: one size, along both faces; ey the bisector) */
+function rabFrame(pc) {
+  const c = pc.cut;
+  return {
+    key: pc.key,
+    rab: pc.key,
+    bev: c.bev,
+    c: c.C,
+    ex: c.e1,
+    ey: c.bis,
+    a: c.a,
+    b: c.a,
+    mitre: { exB: c.e2, k: c.k, most: c.most },
+  };
+}
+/** set a rabbet's outside-corner bevel (joint key; b null: none), kept with the joint ('~bev') */
+function setRabBev(key, b) {
+  design.joints = { ...(design.joints || {}) };
+  if (b) design.joints[key + '~bev'] = { mm: b.mm, shape: b.shape };
+  else delete design.joints[key + '~bev'];
+  HG.computeJoints(design);
+}
+/** the frame of the rabbet corner with joint key, as it is now */
+function rabFrameOf(key) {
+  const pc = HG.jointPieces().find((q) => q.key === key);
+  return pc && pc.cut ? rabFrame(pc) : null;
 }
 /** The other board at a mitre's outer corner (corner i of board p): {p, i, key} or null */
 function mitrePartner(p, i) {
@@ -15840,9 +16113,9 @@ window.addEventListener('keydown', (e) => {
     inActiveView(() => deleteSel());
     return;
   }
-  // the toolbar's buttons under the tools: H fit, 9 automatic air paths, 0 centre paths, - 3-D view, = align (keys as
-  // set). (Ctrl with - or = stays the browser's zoom.)
-  const act = ['fit', 'autopath', 'center', 'v3d', 'align'].find((a) => keyOf(a) === k.toUpperCase());
+  // the toolbar's buttons under the tools: H fit, J automatic air paths, K centre paths, L align (keys as
+  // set).
+  const act = ['fit', 'autopath', 'center', 'align'].find((a) => keyOf(a) === k.toUpperCase());
   if (act && !e.ctrlKey && !e.metaKey && !e.altKey) {
     const b = document.querySelector(`#tools [data-act=${act}]`);
     if (b) b.click();
@@ -15941,8 +16214,9 @@ function regionAtPt(x, y) {
     j = Math.floor((y - g.y0) / g.c);
   return i < 0 || j < 0 || i >= g.nx || j >= g.ny ? -1 : g.lab[j * g.nx + i];
 }
-/** the board face under a point: {p, side} when within the board or a few px outside it */
-function faceAt(x, y) {
+/** the board face under a point: {p, side} when within the board or a few px outside it (not faceAt: that name is
+ *  the flat views' board seen face-on) */
+function boardFaceAt(x, y) {
   let best = null,
     bd = Infinity;
   for (const p of design.panels) {
@@ -15964,7 +16238,7 @@ function faceAt(x, y) {
 function placeFiber(x, y) {
   design.fills = design.fills || [];
   design.linings = design.linings || [];
-  const f = faceAt(x, y);
+  const f = boardFaceAt(x, y);
   if (f) {
     // a board face: line it (or pick the lining already there). The face with air behind it wins; the click side only when both have air
     const p = f.p,
@@ -16468,6 +16742,9 @@ function changed() {
   sliding = false;
   syncArcsIn(design);
   syncDrivers();
+  try {
+    carryFlatJoints(); // (a side panel run on past a rabbeted board: that corner a dado now)
+  } catch (e) {}
   regenAutoPaths();
   analyse();
   draw();
@@ -18388,7 +18665,8 @@ function drawDriver(d, ghost, labelOnly) {
   ctx.lineTo(bx + 6 * Math.cos(ang - 2.4), by + 6 * Math.sin(ang - 2.4));
   ctx.fill();
   // anchors
-  const di = !ghost && A && A.driverInfo && A.driverInfo.find((q) => q.d.id === d.id);
+  // (side view only: in a flat view the anchors' points are the side view's, not this view's)
+  const di = !ghost && d._h == null && A && A.driverInfo && A.driverInfo.find((q) => q.d.id === d.id);
   if (di) {
     for (const [sd, dash] of [
       [di.front, []],
@@ -19308,13 +19586,17 @@ function drawBoardHandles() {
   // a free board corner under the pointer can be bevelled: a ring on it and the hint
   if ((!drag || drag.kind === 'bevel') && !draft && !mouse.out && !(cmd && cmd.step) && tool === 'select') {
     const bc =
-      drag && drag.kind === 'bevel'
-        ? {
-            ...drag.bc,
-            cut: HG.cornerCut(drag.bc.p, design.t, drag.bc.i),
-            F: HG.cornerFrame(drag.bc.p, design.t, drag.bc.i),
-          } // the corner being dragged, as it is now
-        : boardCornerAt(mouse.x, mouse.y);
+      drag && drag.kind === 'bevel' && drag.bc.F.rab
+        ? ((F) => F && { ...drag.bc, cut: HG.jointPieces().find((q) => q.key === F.rab).cut.curve, F })(
+            rabFrameOf(drag.bc.F.rab),
+          ) // (a rabbet's corner, as it is now)
+        : drag && drag.kind === 'bevel'
+          ? {
+              ...drag.bc,
+              cut: HG.cornerCut(drag.bc.p, design.t, drag.bc.i),
+              F: HG.cornerFrame(drag.bc.p, design.t, drag.bc.i),
+            } // the corner being dragged, as it is now
+          : boardCornerAt(mouse.x, mouse.y);
     if (bc && bc.cut) {
       // a bevelled corner: its cut, highlighted
       ctx.save();
@@ -19330,7 +19612,7 @@ function drawBoardHandles() {
       ctx.restore();
       // its two ends: on the board's end (size) and on the long face (angle, highlighted when that is the one)
       const F = bc.F;
-      if (F.mitre) {
+      if (F.mitre && !F.rab) {
         // a mitre's corner: the other board's half of the cut too
         const m = mitrePartner(bc.p, bc.i),
           other = m && HG.cornerCut(m.p, design.t, m.i);
@@ -26031,7 +26313,7 @@ function toCSV() {
 // ---------------------------------------------------------------- side panel width (drag the splitter)
 const mainEl = document.querySelector('.main'),
   splitter = $('splitter');
-const SIDE_DEFAULT = 816; // the side panel's width each time the app opens (narrower windows clamp it)
+const SIDE_DEFAULT = 830; // the side panel's width each time the app opens (narrower windows clamp it)
 function setSideWidth(px, save) {
   const total = mainEl.getBoundingClientRect().width;
   const w = Math.round(clamp(px, 300, Math.max(320, total - 51 - 8 - 420))); // the drawing + 3-D view keep at least 420 px
@@ -26188,7 +26470,7 @@ function is3d(v) {
   return VIEWS3.includes(vpName(v));
 }
 let activeVp = '2d',
-  defLayout = '2d'; // defLayout: drawing + Perspective when there is room for both (set at start-up)
+  defLayout = '2d'; // defLayout: the drawing alone (the 3-D view is off until opened)
 function layoutNow() {
   return UI.layout || defLayout;
 }
@@ -26589,6 +26871,7 @@ function flatOutlines() {
     ['x', 'Top'],
     ['y', 'Front'],
   ]) {
+    HG.computeJoints(design); // (a view is laid out from the model's joints, not the last view's)
     SLICE_OFF = true; // (the 3-D model is the views' middle, not a slice)
     let vd;
     try {
@@ -26602,7 +26885,7 @@ function flatOutlines() {
     for (const q of vd.panels.filter((r) => !r._sloped))
       out[ax].set(
         q.id,
-        HG.withRabbets(q.id, HG.panelOutline(q, vd.t), 0.03).map((p) => {
+        HG.withRabbets(q.id, HG.panelOutline(q, vd.t)).map((p) => {
           const m = viewStraight(fv, q.id, viewInv(fv, p.x, p.y));
           return [m.z, m.a];
         }),
@@ -26643,51 +26926,100 @@ function convex(q) {
   }
   return true;
 }
-function solid3d(base, cons, z0, z1, hs) {
+function solid3d(base, cons, z0, z1, hs, zlim) {
   const H3 = window.Horn3D;
   if (cons.length) {
     z0 = Math.max(...cons.map((c) => Math.min(...c.F.map((v) => v[0]))));
     z1 = Math.min(...cons.map((c) => Math.max(...c.F.map((v) => v[0]))));
   }
+  // (only the part of it from zlim[0] to zlim[1] across the width)
+  if (zlim) {
+    z0 = Math.max(z0, zlim[0]);
+    z1 = Math.min(z1, zlim[1]);
+    if (!(z1 - z0 >= 0.01)) return new H3.Mesh();
+  }
   // (a board with a rabbet's step is L-shaped: built as a slab, which takes any outline)
-  const plain = (a, b) =>
+  const plain0 = (a, b) =>
     hs && hs.length
       ? H3.board(base, a, b, hs)
       : base.length > 4 && !convex(base)
         ? H3.slab(base, [], a, b)
         : H3.prism(base, a, b);
-  if (!cons.length || z1 - z0 < 0.01) return plain(z0, z1);
-  const zs = [...new Set([z0, z1, ...cons.flatMap((c) => c.F.map((v) => v[0]))].map((z) => Math.round(z * 100) / 100))]
-      .filter((z) => z >= z0 - 1e-6 && z <= z1 + 1e-6)
+  if (!cons.length || z1 - z0 < 0.01) return plain0(z0, z1);
+  // (a plain stretch inside the board: its end faces where it joins the stepped part are inside the solid, so left out)
+  const plain = (a, b) => {
+    const p = plain0(a, b),
+      m = new H3.Mesh(),
+      inner = (z) => (z > z0 + 1e-6 && Math.abs(z - a) < 1e-6) || (z < z1 - 1e-6 && Math.abs(z - b) < 1e-6);
+    for (let i = 0; i < p.t.length; i += 18) {
+      const zs3 = [p.t[i], p.t[i + 6], p.t[i + 12]];
+      if (zs3.every((z) => Math.abs(z - zs3[0]) < 1e-6) && inner(zs3[0])) continue;
+      for (let k = 0; k < 18; k++) m.t.push(p.t[i + k]);
+    }
+    return m;
+  };
+  // (the steps: both ends exactly, and every outline corner between them, exact (a rounded one lands beside its corner
+  // and tilts the face next to it); corners closer than 0.001 mm are one)
+  const raw = cons
+      .flatMap((c) => c.F.map((v) => v[0]))
+      .filter((z) => z > z0 + 0.001 && z < z1 - 0.001)
       .sort((a, b) => a - b),
-    lo = [0, 1].map((k) => Math.min(...base.map((v) => v[k]))),
+    zs = [z0];
+  for (const z of raw) if (z - zs[zs.length - 1] > 0.001) zs.push(z);
+  if (z1 - zs[zs.length - 1] > 0.001) zs.push(z1);
+  else zs[zs.length - 1] = z1;
+  const lo = [0, 1].map((k) => Math.min(...base.map((v) => v[k]))),
     hi = [0, 1].map((k) => Math.max(...base.map((v) => v[k])));
-  const lvl = zs.map((z) => {
+  /** the board's section at z as the views cut it there: {full, ring} */
+  const sect = (z, zr) => {
     const box = [
       [-Infinity, Infinity],
       [-Infinity, Infinity],
     ];
     for (const c of cons) {
-      const r = sliceAt(c.F, z) || [0, 0];
+      let r = sliceAt(c.F, z) || [0, 0];
+      // (relax: [lo, hi], that end of the view's cut not taken here: no board sits in it at this height)
+      if (c.relax) r = [c.relax[0] ? -Infinity : r[0], c.relax[1] ? Infinity : r[1]];
       box[c.k] = [Math.max(box[c.k][0], r[0]), Math.min(box[c.k][1], r[1])];
     }
-    const full = [0, 1].every((k) => box[k][0] <= lo[k] + 0.01 && box[k][1] >= hi[k] - 0.01),
-      ring = base.map((v) => [
-        z,
+    return {
+      full: [0, 1].every((k) => box[k][0] <= lo[k] + 0.01 && box[k][1] >= hi[k] - 0.01),
+      ring: base.map((v) => [
+        zr,
         ...[0, 1].map((k) => Math.min(Math.max(v[k], box[k][0]), Math.max(box[k][0], box[k][1]))),
-      ]);
-    return { z, full, ring };
-  });
-  const m = new H3.Mesh(),
-    cap = (r) => {
-      for (let i = 1; i < r.length - 1; i++) m.tri(r[0], r[i], r[i + 1]);
-      r.forEach((p, i) => m.line(p, r[(i + 1) % r.length]));
+      ]),
     };
+  };
+  // (each step taken just before it (L) and just after it (R): a joint's step is a square shoulder, not a ramp
+  // to the next step)
+  const D = 2e-4,
+    lvl = zs.map((z, i) => {
+      const L = i > 0 ? sect(z - D, z) : null,
+        R = i < zs.length - 1 ? sect(z + D, z) : null;
+      return { z, L: L || R, R: R || L };
+    });
+  const m = new H3.Mesh(),
+    // (an end face of any outline, an L's too)
+    cap = (r) => {
+      for (const [a, b, c] of H3.triHoles(
+        r.map((p) => [p[1], p[2]]),
+        [],
+      ))
+        m.tri([r[0][0], ...a], [r[0][0], ...b], [r[0][0], ...c]);
+    };
+  const band = (P, Q) =>
+    P.forEach((p, i) => {
+      const j = (i + 1) % P.length;
+      m.quad(p, P[j], Q[j], Q[i]);
+    });
   let run = null; // (the start of a plain stretch)
   for (let k = 0; k < lvl.length - 1; k++) {
     const A = lvl[k],
       B = lvl[k + 1];
-    if (A.full && B.full) {
+    // (a step here: the shoulder between the sections either side of it)
+    if (k > 0 && A.L.ring.some((p, i) => Math.hypot(p[1] - A.R.ring[i][1], p[2] - A.R.ring[i][2]) > 1e-6))
+      band(A.L.ring, A.R.ring);
+    if (A.R.full && B.L.full) {
       if (run == null) run = A.z;
       continue;
     }
@@ -26695,16 +27027,13 @@ function solid3d(base, cons, z0, z1, hs) {
       m.add(plain(run, A.z));
       run = null;
     }
-    if (k === 0) cap(A.ring);
-    A.ring.forEach((p, i) => {
-      const j = (i + 1) % A.ring.length;
-      m.quad(p, A.ring[j], B.ring[j], B.ring[i]);
-      m.line(p, B.ring[i]);
-      m.line(B.ring[i], B.ring[j]);
-    });
-    if (k === lvl.length - 2) cap(B.ring);
+    if (k === 0) cap(A.R.ring);
+    band(A.R.ring, B.L.ring);
+    if (k === lvl.length - 2) cap(B.L.ring);
   }
   if (run != null) m.add(plain(run, lvl[lvl.length - 1].z));
+  // (only the real edges: none where the board was merely stepped through, or where two stretches meet flat)
+  m.l = H3.featureEdges(m.t);
   return m;
 }
 function scene3d() {
@@ -26799,23 +27128,31 @@ function scene3d() {
     const hs = holes.get(p.id),
       // bevelled corners in 3-D (a board with driver holes keeps its four corners: the holes are cut from those)
       q = HG.withRabbets(p.id, hs && hs.length ? HG.panelQuad(p, t) : HG.panelOutline(p, t)).map((v) => [v.x, v.y]);
-    pts.push(...q);
-    const cons = consOf(p.id);
-    for (const o of copyOffsets3(design))
+    const cons = consOf(p.id),
+      // a bevelled board's bevels run between the side panels' inside faces only (a port's mouth): where it runs on
+      // under or into a side panel it stays square
+      bev = !(hs && hs.length) && p.bev && Object.values(p.bev).some((b) => b && b.mm > 0),
+      sq = bev && HG.withRabbets(p.id, HG.panelOutline({ ...p, bev: null }, t)).map((v) => [v.x, v.y]);
+    pts.push(...(sq || q)); // (the side panels cover a bevelled corner square: the bevel is between them)
+    for (const o of copyOffsets3(design)) {
+      const C = cons.map((c) => ({ ...c, F: c.F.map(([z, a]) => [z + o, a]) })),
+        z0 = zRange(p)[0] + o, // (a board stopped short of a side panel: p.zr)
+        z1 = zRange(p)[1] + o;
+      let mesh;
+      if (bev) {
+        mesh = solid3d(q, C, z0, z1, null, [o, W + o]);
+        mesh.add(solid3d(sq, C, z0, z1, null, [-Infinity, o]));
+        mesh.add(solid3d(sq, C, z0, z1, null, [W + o, Infinity]));
+      } else mesh = solid3d(q, C, z0, z1, hs && hs.map((h) => ({ ...h, cx: h.cx + o })));
       objs.push({
         key: p.arc ? 'arc:' + p.arc : 'panel:' + p.id,
-        mesh: solid3d(
-          q,
-          cons.map((c) => ({ ...c, F: c.F.map(([z, a]) => [z + o, a]) })),
-          zRange(p)[0] + o, // (a board stopped short of a side panel: p.zr)
-          zRange(p)[1] + o,
-          hs && hs.map((h) => ({ ...h, cx: h.cx + o })),
-        ),
+        mesh,
         color: p.fabric ? col01(C.muted) : wood,
         edge,
         ...(p.fabric ? { alpha: 0.25 } : {}),
         sel: p.arc ? isSel('arc', p.arc) : isSel('panel', p.id),
       });
+    }
   }
   // corner blocks (across the width of the board that runs through)
   for (const b of HG.jointBlocks()) {
@@ -26837,9 +27174,96 @@ function scene3d() {
         strip: !!b.strip,
       });
   }
-  if (pts.length >= 3 && UI.sides !== 'hide') {
+  if (pts.length >= 3) {
     // side panels: the outline around all the boards
     const hl = H3.hull(pts);
+    // a side panel's ends carried on past the boards (pulled in Top / Front: design.sideExt): its outline grown there
+    const grown = (id) => {
+      const X = design.sideExt || {},
+        ex = X['x' + id] || [0, 0],
+        ey = X['y' + id] || [0, 0],
+        xs = hl.map((p) => p[0]),
+        ys = hl.map((p) => p[1]),
+        [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+      return hl.map(([x, y]) => [
+        x <= x0 + 0.5 ? x - (ex[0] || 0) : x >= x1 - 0.5 ? x + (ex[1] || 0) : x,
+        y <= y0 + 0.5 ? y - (ey[0] || 0) : y >= y1 - 0.5 ? y + (ey[1] || 0) : y,
+      ]);
+    };
+    // a side panel in bands up its height: in each, a rabbet's notch (the Top view's cut, front or back) only where the
+    // board that sits in it is (none below a baffle that stops on a shelf: the port's mouth); the bands' meeting
+    // faces left out, so it is one solid
+    const ext = (p) => {
+        const o = HG.panelOutline(p, t),
+          xs = o.map((v) => v.x),
+          ys = o.map((v) => v.y);
+        return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+      },
+      ups = design.panels.filter((p) => !p.arc && Math.abs(p.x2 - p.x1) < Math.abs(p.y2 - p.y1)).map(ext),
+      clipY = (P, ya, yb) => {
+        let out = P;
+        for (const [k, s] of [
+          [ya, 1],
+          [yb, -1],
+        ]) {
+          const inn = (v) => s * (v[1] - k) >= -1e-9,
+            res = [];
+          out.forEach((v, i) => {
+            const u = out[(i + out.length - 1) % out.length];
+            if (inn(v) !== inn(u)) {
+              const f = (k - u[1]) / (v[1] - u[1]);
+              res.push([u[0] + (v[0] - u[0]) * f, k]);
+            }
+            if (inn(v)) res.push(v);
+          });
+          out = res;
+        }
+        return out;
+      },
+      sideSolid = (base, cons, x0, x1) => {
+        const xs = base.map((v) => v[0]),
+          ys = base.map((v) => v[1]),
+          X0 = Math.min(...xs),
+          X1 = Math.max(...xs),
+          Y0 = Math.min(...ys),
+          Y1 = Math.max(...ys),
+          lo = ups.filter((e) => e.x0 <= X0 + 2 * t),
+          hi = ups.filter((e) => e.x1 >= X1 - 2 * t),
+          cuts = [
+            ...new Set([
+              Y0,
+              Y1,
+              ...[...lo, ...hi].flatMap((e) => [e.y0, e.y1]).filter((y) => y > Y0 + 0.5 && y < Y1 - 0.5),
+            ]),
+          ].sort((a, b) => a - b),
+          bands = [];
+        for (let i = 0; i < cuts.length - 1; i++) {
+          const m = (cuts[i] + cuts[i + 1]) / 2,
+            at = (L) => L.some((e) => m >= e.y0 - 0.01 && m <= e.y1 + 0.01),
+            rl = [!!lo.length && !at(lo), !!hi.length && !at(hi)],
+            b = bands[bands.length - 1];
+          if (b && b.rl[0] === rl[0] && b.rl[1] === rl[1]) b.y1 = cuts[i + 1];
+          else bands.push({ y0: cuts[i], y1: cuts[i + 1], rl });
+        }
+        if (bands.length <= 1 && !(bands[0] && (bands[0].rl[0] || bands[0].rl[1]))) return solid3d(base, cons, x0, x1);
+        const m = new H3.Mesh(),
+          inner = bands.slice(1).map((b) => b.y0);
+        for (const b of bands) {
+          const part = solid3d(
+            clipY(base, b.y0, b.y1),
+            cons.map((c) => (c.k === 0 ? { ...c, relax: b.rl } : c)),
+            x0,
+            x1,
+          );
+          for (let i = 0; i < part.t.length; i += 18) {
+            const y3 = [part.t[i + 2], part.t[i + 8], part.t[i + 14]];
+            if (inner.some((y) => y3.every((v) => Math.abs(v - y) < 1e-6))) continue; // (where two bands meet)
+            for (let k = 0; k < 18; k++) m.t.push(part.t[i + k]);
+          }
+        }
+        m.l = H3.featureEdges(m.t);
+        return m;
+      };
     if (hl.length >= 3)
       for (const o of copyOffsets3(design))
         for (const [k, x0, x1, id] of [
@@ -26848,8 +27272,8 @@ function scene3d() {
         ])
           objs.push({
             key: k,
-            mesh: solid3d(
-              hl,
+            mesh: sideSolid(
+              grown(id),
               consOf(id).map((c) => ({ ...c, F: c.F.map(([z, a]) => [z + o, a]) })),
               x0 + o,
               x1 + o,
@@ -27085,7 +27509,7 @@ function scene3d() {
           nopick: true,
         });
     });
-    if (all.length >= 3 && UI.sides !== 'hide') {
+    if (all.length >= 3) {
       const hl = H3.hull(all);
       if (hl.length >= 3)
         for (const oc of ocs)
@@ -27512,6 +27936,7 @@ function sync3dNow() {
     design.pans,
     design.views,
     design.joints,
+    design.sideExt,
     design.blocks,
     design.taper,
     design.holes,
@@ -27543,7 +27968,7 @@ function sync3dNow() {
     if (!g) continue;
     if (v.stale) {
       objs = objs || scene3d();
-      g.mode = UI.mode3d;
+      g.mode = 'shaded'; // (always shaded: the wireframe and ghosted displays are gone; the O slider sees inside)
       g.setScene(objs, {
         bg: col01(C.bg),
         grid: col01(C.grid2),
@@ -27745,9 +28170,9 @@ function vpMenu(id) {
     single = l === '2d' || l === '3d';
   const lay = [
     { head: 'Layout' },
-    { label: single ? 'Restore the other viewports' : 'Maximise this viewport', run: () => toggleMax(id) },
+    { label: single ? 'Restore viewports' : 'Maximise', run: () => toggleMax(id) },
     { label: 'Drawing + Perspective', on: l === 'split', run: () => setLayout('split') },
-    { label: '4 viewports (4View)', on: l === 'four', run: () => setLayout('four') },
+    { label: '4 viewports', on: l === 'four', run: () => setLayout('four') },
     { label: 'Drawing only', on: l === '2d', run: () => setLayout('2d') },
     { label: 'Zoom extents (ZE)', run: () => zoomExtents(false) },
   ];
@@ -27755,21 +28180,7 @@ function vpMenu(id) {
     { head },
     ...names.map((n) => ({ label: n, on: viewOf(id) === n, run: () => showView(n, id) })),
   ]);
-  popMenu(vpRec(id).el, [
-    ...views,
-    { head: 'Display' },
-    ...[
-      ['wireframe', 'Wireframe'],
-      ['shaded', 'Shaded'],
-      ['ghosted', 'Ghosted'],
-    ].map(([k, lb]) => ({ label: lb, on: UI.mode3d === k, run: () => setMode3d(k) })),
-    { head: 'Side panels' },
-    ...[
-      ['show', 'Shown'],
-      ['hide', 'Hidden'],
-    ].map(([k, lb]) => ({ label: lb, on: (UI.sides === 'hide') === (k === 'hide'), run: () => setSides(k) })),
-    ...lay,
-  ]);
+  popMenu(vpRec(id).el, [...views, ...lay]);
 }
 function initVps() {
   for (const [id, tEl] of [
@@ -28918,16 +29329,6 @@ def('MaxViewport', ['max'], 'Maximise / restore the active viewport', () => togg
 });
 for (const n of ['Perspective', 'Top', 'Front', 'Right', 'Left', 'Back'])
   def(n, [], `Set the active viewport to ${n}`, () => setViewCmd(n), { transparent: true });
-def('Shaded', ['shadedviewport'], '3-D display: shaded', () => setMode3d('shaded'), { transparent: true });
-def('Wireframe', ['wireframeviewport'], '3-D display: wireframe', () => setMode3d('wireframe'), {
-  transparent: true,
-});
-def('Ghosted', ['ghostedviewport'], '3-D display: ghosted (see-through)', () => setMode3d('ghosted'), {
-  transparent: true,
-});
-def('SidePanels', [], 'Side panels in 3-D: shown or hidden', () => setSides(UI.sides === 'hide' ? 'show' : 'hide'), {
-  transparent: true,
-});
 def('CutList', [], 'Show the cut list', () => cutList(), { norepeat: true });
 def('Help', [], 'How to use it', () => setHelp(true), { transparent: true });
 def('Classic', [], 'Switch back to the classic controls', () => setControls('classic'), { norepeat: true });
@@ -33836,7 +34237,7 @@ setTool('select');
 setPickerText();
 renderSnap();
 renderViewSide();
-defLayout = !FIRST_VISIT && $('board').clientWidth >= 700 ? 'split' : '2d'; // a first visit: the tour opens the 3-D view
+defLayout = '2d'; // the drawing alone by default: the 3-D view is opened from its button (or the tour)
 {
   const hr = $('helpRhino');
   if (hr) hr.style.display = 'none'; // the Rhino-style controls are switched off
@@ -34034,7 +34435,7 @@ window.SHL = {
 // ==== src/app/30-tour.js
 // src/app/30-tour.js: The tour: pop-ups that walk a first visit through building a box: pick a driver, draw the
 // baffle, mount the driver, close it into a sealed box, see it in 3-D, change its width, reshape it (undo, Shift), make
-// it ported, then read the Decay (and Qts), Air velocity (chuffing, as the power goes up) and Excursion tabs. Each step
+// it ported and set a joint, then read the Decay (and Qts), Air velocity (chuffing, as the power goes up) and Excursion tabs. Each step
 // puts its pop-up beside the part it is about; nothing is dimmed or outlined and the page stays usable. Skip, at the
 // pop-up's top right, ends the whole tour. A step that asks for something has no Next until it is done. The tour's
 // intro opens every time the app does (with Continue my work as the recommended button when the project already has
@@ -34166,7 +34567,7 @@ const TOUR = [
     demo: () => tourDemoBoxOn(),
   },
   {
-    at: () => document.querySelector('#tools [data-act=v3d]'),
+    at: () => $('vpTitle2d'),
     side: 'right',
     title: 'A sealed box: see it in 3-D',
     skip: () => layoutNow() !== '2d', // passed over when the 3-D view is open already
@@ -34174,9 +34575,10 @@ const TOUR = [
     body:
       '<p>That’s a sealed enclosure. The curves on the right are its response: SPL here, and impedance, excursion ' +
       'and more on the tabs above the graph.</p>' +
-      '<p>Click the <b>cube</b> button to see the box in 3-D beside the drawing.</p>',
+      '<p>Click the view’s name at its top left and pick <b>Drawing + Perspective</b> to see the box in 3-D beside the drawing.</p>',
     done: () => layoutNow() !== '2d',
-    auto: true, // a click on a button: on to the camera at once
+    demo: () => tourDemo3d(),
+    auto: true, // a pick in the menu: on to the camera at once
   },
   {
     at: () => $('vpPersp'),
@@ -34188,6 +34590,7 @@ const TOUR = [
         ['Drag', 'Turn (orbit)'],
         ['Shift + drag', 'Slide (pan)'],
         ['Middle-button drag', 'Cut away (up) · ghost (left)'],
+        ['O, bottom right', 'The same, as a slider'],
         ['Wheel', 'Zoom'],
         ['Ctrl + drag', 'Zoom'],
         ['Right-drag in Top, Front…', 'Slide (pan)'],
@@ -34199,6 +34602,7 @@ const TOUR = [
         .join('') +
       '</tbody></table>',
     noUndo: true, // Next is always there: trying the camera is optional
+    demo: () => tourDemoCut3d(),
   },
   {
     at: () => $('statW'),
@@ -34301,6 +34705,20 @@ const TOUR = [
       'lower.</p>',
     done: () => portLen() >= 100,
     demo: () => tourDemoShelf(),
+  },
+  {
+    at: () => $('vp2d'),
+    side: 'inside',
+    title: 'Set the joint',
+    body:
+      '<p><b>Right-click</b> the corner where the back meets the new bottom to choose how the two boards join. ' +
+      'Try <b>Rabbet in Bottom</b>.</p>',
+    // (done once that corner has a joint style of its own: auto no longer)
+    done: () => {
+      const pj = portJoint();
+      return !!pj && !!design.joints && design.joints[pj.j.key] != null;
+    },
+    demo: () => tourDemoJoint(),
   },
   {
     at: () => document.querySelector('.chartwrap'),
@@ -34980,6 +35398,8 @@ async function pickInDropdown(sel, value) {
     await tourWait(150);
   }
   d.remove();
+  // (the list gone, the cursor goes back up onto the drop-down, not left over whatever was under the option)
+  if (o) await moveCursor(r.left + Math.min(60, r.width / 2), r.top + r.height / 2, 300);
 }
 /** Step 2's Show me: Brand → Eminence, "LAB" typed in the search, then the LAB 12 in the list, as a person would */
 async function tourDemoDriver() {
@@ -35023,6 +35443,84 @@ async function tourDemoDriver() {
   await clickCursor();
   row.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })); // the picker's own choose()
   await tourWait(500);
+  const c = tourEl && tourEl.querySelector('.tourcursor');
+  if (c) c.hidden = true;
+}
+/** 3D Navigation's Show me: the O in the 3-D view's corner opens its slider, the knob goes up (the faces nearest the
+ *  camera cut away), then to the left (a ghosted band either side), and a double-click on O puts it all back */
+async function tourDemoCut3d() {
+  const v = VPS.find((q) => q.id === 'persp'),
+    b = v && v.el.querySelector('.cut3d .slicebtn');
+  if (!b || !v.v3) return;
+  const centre = (el) => {
+    const r = el.getBoundingClientRect();
+    return [r.left + r.width / 2, r.top + r.height / 2];
+  };
+  await moveCursor(...centre(b));
+  if (!tourEl) return;
+  await clickCursor();
+  if (!v.el.querySelector('.slicepop')) b.click();
+  await tourWait(400);
+  const sl = v.el.querySelector('.slicer');
+  if (!sl) return;
+  const r = sl.getBoundingClientRect(),
+    at = (u) => [r.left + r.width / 2, r.bottom - u * r.height],
+    cam = v.v3.cam,
+    c = tourCursor();
+  // up: the cut-away
+  await moveCursor(...at(cam.cut || 0), 450);
+  if (!tourEl) return;
+  c.classList.add('down');
+  await tourTween(1400, (u) => {
+    cam.cut = 0.55 * u;
+    sl.value = cam.cut;
+    putCursor(c, ...at(cam.cut));
+    cut3dSync(v);
+    v.v3.render();
+  });
+  if (!tourEl) return;
+  // to the left: the ghosted thickness
+  const [x0, y0] = at(cam.cut);
+  await tourTween(1100, (u) => {
+    cam.cutW = 0.35 * u;
+    putCursor(c, x0 - 0.35 * u * r.height, y0);
+    cut3dSync(v);
+    v.v3.render();
+  });
+  c.classList.remove('down');
+  await tourWait(900);
+  if (!tourEl) return;
+  // a double-click on O: all solid again
+  await moveCursor(...centre(b), 600);
+  if (!tourEl) return;
+  await clickCursor();
+  await clickCursor();
+  b.ondblclick();
+  await tourWait(300);
+  if (tourEl) c.hidden = true;
+}
+/** See it in 3-D's Show me: the cursor clicks the view's name, its menu opens, and Drawing + Perspective is picked */
+async function tourDemo3d() {
+  const centre = (el) => {
+    const r = el.getBoundingClientRect();
+    return [r.left + Math.min(r.width / 2, 60), r.top + r.height / 2];
+  };
+  const t = $('vpTitle2d');
+  if (!t) return setLayout('split');
+  await moveCursor(...centre(t));
+  if (!tourEl) return;
+  await clickCursor();
+  t.click(); // (its own menu)
+  await tourWait(450);
+  const item = ctxEl && [...ctxEl.querySelectorAll('button')].find((b) => /Drawing \+ Perspective/.test(b.textContent));
+  if (!item) return setLayout('split');
+  await moveCursor(...centre(item), 550);
+  if (!tourEl) return;
+  item.classList.add('hi');
+  await clickCursor();
+  await tourWait(150);
+  item.click();
+  await tourWait(300);
   const c = tourEl && tourEl.querySelector('.tourcursor');
   if (c) c.hidden = true;
 }
@@ -35324,6 +35822,49 @@ async function tourDemoShelf() {
   changed();
   await tourWait(500);
   if (tourEl) c.hidden = true;
+}
+/** the ported box's corner where the back meets the new bottom (the lowest level board): {j, back, bottom}, or null */
+function portJoint() {
+  const b = baffle();
+  if (!b) return null;
+  const upright = (p) => Math.abs(p.x2 - p.x1) < Math.abs(p.y2 - p.y1),
+    mid = (p) => (p.x1 + p.x2) / 2,
+    back = design.panels
+      .filter((p) => upright(p) && p !== b && !p.arc)
+      .sort((p, q) => Math.abs(mid(q) - mid(b)) - Math.abs(mid(p) - mid(b)))[0],
+    bottom = design.panels
+      .filter((p) => !upright(p) && !p.arc)
+      .sort((p, q) => (p.y1 + p.y2) / 2 - (q.y1 + q.y2) / 2)[0];
+  if (!back || !bottom) return null;
+  const j = HG.computeJoints(design).find(
+    (q) => !q.tee && ((q.a.id === back.id && q.b.id === bottom.id) || (q.a.id === bottom.id && q.b.id === back.id)),
+  );
+  return j ? { j, back, bottom } : null;
+}
+/** The joint step's Show me: a right-click on the back and new bottom's corner opens its joint menu, the cursor goes
+ *  down to Rabbet in Bottom and clicks it */
+async function tourDemoJoint() {
+  const pj = portJoint();
+  if (!pj) return;
+  const cr = cv.getBoundingClientRect(),
+    [sx, sy] = w2s(pj.j.x, pj.j.y);
+  await moveCursor(cr.left + sx, cr.top + sy, 750);
+  if (!tourEl) return;
+  await clickCursor();
+  closeCtx();
+  if (!openJointMenu(sx, sy) || !ctxEl) return;
+  await tourWait(450);
+  const btn = ctxEl.querySelector(`[data-v="rabbet:${pj.bottom.id}"]`);
+  if (!btn || !tourEl) return closeCtx();
+  const q = btn.getBoundingClientRect();
+  await moveCursor(q.left + Math.min(60, q.width / 2), q.top + q.height / 2, 550);
+  if (!tourEl) return closeCtx();
+  btn.classList.add('hi');
+  await clickCursor();
+  btn.click(); // the menu's own: the joint set, the menu closed
+  await tourWait(500);
+  const c = tourEl && tourEl.querySelector('.tourcursor');
+  if (c) c.hidden = true;
 }
 /** The Shift step's Show me: the bottom board selected, then (Shift shown on the cursor) its back end dragged in
  *  until a 2" gap is left between it and the back wall's inside face: that end alone, the back wall stays put. (y up) */
@@ -35628,12 +36169,7 @@ for (const type of ['click', 'mousedown', 'pointerup', 'keyup', 'change'])
   document.addEventListener(type, () => tourEl && setTimeout(tourTick, 0), true);
 $('helpTour').onclick = () => startTour();
 renderMine();
-// a first visit opens straight into the Tutorial (its workspace and the tour's first real step); after that, the intro
-setTimeout(() => {
-  if (!FIRST_VISIT) return startTour();
-  openTutorial();
-  startTour(1);
-}, 400);
+setTimeout(startTour, 400); // the welcome every time the app opens (its Next opens the Tutorial)
 
 // ==== src/app/31-menus.js
 // src/app/31-menus.js: The menu bar's Edit menu (Undo, Redo, Add a tool, Preferences), the View menu (fit, side, grid,
@@ -35654,10 +36190,10 @@ const KEY_NAMES = {
   path: 'Air path',
   fiber: 'Fiberglass',
   tube: 'Round port',
+  hole: 'Hole',
   fit: 'Zoom to fit',
   autopath: 'Automatic air paths',
   center: 'Centre paths',
-  v3d: '3-D view',
   align: 'Align ends',
 };
 function renderEditMenu() {
@@ -35745,7 +36281,7 @@ function renderViewMenu() {
     item('data-dims="1"', 'Overall dimensions', !UI.hideDims) +
     '<hr>' +
     item('data-layout="2d"', 'Drawing only', l === '2d') +
-    item('data-layout="split"', 'Drawing and 3-D view', l === 'split', kb(keyOf('v3d'))) +
+    item('data-layout="split"', 'Drawing and 3-D view', l === 'split') +
     item('data-layout="four"', '4 viewports', l === 'four') +
     '<hr><div class="menusect">Side panel</div>' +
     item('data-panel="showGraph"', 'Graph', UI.showGraph !== false) +
@@ -35931,7 +36467,7 @@ function dragRow(row) {
   });
 }
 function saveKeys() {
-  LS.set('shl.keys', KEYS.some((k, i) => k !== SLOT_DEFAULTS[i]) ? JSON.stringify(KEYS) : '');
+  LS.set('shl.keys', KEYS.some((k, i) => k !== SLOT_DEFAULTS[i]) ? JSON.stringify({ v: 2, keys: KEYS }) : '');
   applyKeys();
   renderTools();
   renderPrefs();
@@ -36095,7 +36631,7 @@ function bFrame(p) {
  *  a + b z, to stay on the turned board joined there)} */
 var tiltMemo = null;
 function tiltField() {
-  const key = JSON.stringify([design.panels, design.taper, design.W, design.t, design.joints]);
+  const key = JSON.stringify([design.panels, design.taper, design.W, design.t, design.joints, design.sideExt]);
   if (tiltMemo && tiltMemo.key === key) return tiltMemo.F;
   const F = new Map();
   tiltMemo = { key, F };
@@ -36290,10 +36826,33 @@ function flatParts(fv) {
     out.push({ p, near, ...shape([[q, p.id]], zRange(p)) });
   }
   out.sort((a, b) => a.near - b.near);
+  // (each side panel's outline, carried on past the boards where its ends were pulled: design.sideExt)
+  const grownQuads = (id) => {
+    const X = design.sideExt || {},
+      ex = X['x' + id] || [0, 0],
+      ey = X['y' + id] || [0, 0];
+    if (!ex[0] && !ex[1] && !ey[0] && !ey[1]) return quads;
+    const all = quads.flatMap(([q]) => q),
+      xs = all.map((v) => v.x),
+      ys = all.map((v) => v.y),
+      [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    return [
+      ...quads,
+      [
+        [
+          { x: x0 - ex[0], y: y0 - ey[0] },
+          { x: x1 + ex[1], y: y0 - ey[0] },
+          { x: x1 + ex[1], y: y1 + ey[1] },
+          { x: x0 - ex[0], y: y1 + ey[1] },
+        ],
+        null,
+      ],
+    ];
+  };
   const sides = quads.length
     ? [
-        { side: 0, ...shape(quads, [-t, 0]) },
-        { side: 1, ...shape(quads, [W, W + t]) },
+        { side: 0, ...shape(grownQuads(-1), [-t, 0]) },
+        { side: 1, ...shape(grownQuads(-2), [W, W + t]) },
       ]
     : [];
   return { boards: out, sides };
@@ -36724,7 +37283,7 @@ function flatHit(sx, sy) {
   }
   return null;
 }
-const SIDE_ONLY = ['box', 'arc', 'path', 'fiber']; // (a section of the cabinet: drawn in the side view)
+const SIDE_ONLY = ['box', 'arc', 'path']; // (a section of the cabinet: drawn in the side view)
 /** right-click a driver or port seen end-on: its menu, as in the side view (false: nothing there) */
 function flatMenu(sx, sy) {
   const h = flatHit(sx, sy),
@@ -36749,6 +37308,7 @@ function flatDown(e, sx, sy) {
             : null;
     if (it) return toggleSel(it);
   }
+  if (!h && tool === 'fiber') return flatFiber(fv, u, v);
   if (!h) {
     const F = faceAt(fv, u, v);
     if ((tool === 'driver' || tool === 'tube') && F) placeOnFace(tool, fv, F);
@@ -37023,8 +37583,10 @@ function viewDesign(fv) {
     const zS = (k, a) => HG.sideZ(design, k, ...viewXY(ax, a)) + (k ? t / 2 : -t / 2),
       endA = (k, a, p) => (p ? crossA(p, ax, zS(k, crossA(p, ax, zS(k, a)))) : a),
       side = (k, id, name) => {
-        const b0 = endA(k, a0, on0 && pLo),
-          b1 = endA(k, a1, on1 && pHi);
+        // (each end carried on past the boards as far as it was pulled: design.sideExt[ax + id] = [low end, high end])
+        const E = ((design.sideExt || {})[ax + id] || [0, 0]).map((v) => +v || 0),
+          b0 = endA(k, a0, on0 && pLo) - E[0],
+          b1 = endA(k, a1, on1 && pHi) + E[1];
         return board(id, b0, zS(k, b0), b1, zS(k, b1), t, name, r0, r1);
       };
     panels.push(side(0, -1, 'Side 1'), side(1, -2, 'Side 2'));
@@ -37192,6 +37754,7 @@ function viewStart(fv) {
     b0: snap(vd.boundaries),
     m0: { drivers: snap(design.drivers), tubes: snap(design.tubes) }, // (the model's own, as the gesture began)
     tp0: design.taper ? JSON.parse(JSON.stringify(design.taper)) : null, // (the side panels' angles)
+    ext0: JSON.parse(JSON.stringify(design.sideExt || {})), // (how far the side panels' ends run past the boards)
     tw0: new Map(design.panels.map((p) => [p.id, p.tw || 0])), // (the boards' turns)
     made: new Map(), // (what this gesture has already added to the model: written back once)
   };
@@ -37232,6 +37795,28 @@ function viewWriteBack(g) {
         L1 = sline(q),
         L0 = sline(o);
       dW += (L1.at(piv) - L0.at(piv)) * (k ? 1 : -1);
+      // an end pulled along the side panel: it runs that much further past the boards (or less, back to them)
+      {
+        const ends = (b) => [viewInv(g.fv, b.x1, b.y1).a, viewInv(g.fv, b.x2, b.y2).a],
+          across = (b) => [viewInv(g.fv, b.x1, b.y1).z, viewInv(g.fv, b.x2, b.y2).z],
+          n = ends(q),
+          m = ends(o),
+          dLo = Math.min(...m) - Math.min(...n),
+          dHi = Math.max(...n) - Math.max(...m),
+          // (only a pull mostly along the panel, of a grid step or more: an end dragged sideways to angle the panel
+          // drifts a little along it too, and that isn't a pull)
+          dz = Math.max(...across(q).map((z, i) => Math.abs(z - across(o)[i]))),
+          step = Math.max(1, gridStep() * 0.9);
+        if ((Math.abs(dLo) >= step || Math.abs(dHi) >= step) && Math.max(Math.abs(dLo), Math.abs(dHi)) > dz) {
+          const key = ax + q.id,
+            E0 = (g.ext0 || {})[key] || [0, 0],
+            E = [Math.max(0, r1(E0[0] + dLo)), Math.max(0, r1(E0[1] + dHi))];
+          design.sideExt = { ...(design.sideExt || {}) };
+          if (E[0] || E[1]) design.sideExt[key] = E;
+          else delete design.sideExt[key];
+          if (!Object.keys(design.sideExt).length) delete design.sideExt;
+        }
+      }
       if (Math.abs(L1.m - L0.m) > 1e-3) {
         const g0 = ((g.tp0 && g.tp0.s && g.tp0.s[k]) || [0, 0])[ax === 'x' ? 0 : 1];
         setSideSlope(k, ax, g0 + L1.m - L0.m);
@@ -37241,7 +37826,18 @@ function viewWriteBack(g) {
       // to it with it; turned across the width: its tw
       const p = design.panels.find((r) => r.id === q.id),
         s = g.pos.get(q.id);
-      if (!p || !s || q._sloped) continue; // (a sloped board here is only where it crosses the slice)
+      if (p && q._sloped) {
+        // a sloped board, seen where it crosses the slice: moved along the view's axis, the whole board moves that
+        // far (its slope kept)
+        const mid = (b) => viewInv(g.fv, (b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2).a,
+          da = r1(mid(q) - mid(o));
+        if (Math.abs(da) > 0.01) {
+          p[ax + 1] = r1(p[ax + 1] + da);
+          p[ax + 2] = r1(p[ax + 2] + da);
+        }
+        continue;
+      }
+      if (!p || !s) continue;
       const f = bFrame(p),
         L1 = line(q),
         L0 = line(o),
@@ -37249,7 +37845,8 @@ function viewWriteBack(g) {
         nA = ax === 'x' ? f.nx : f.ny;
       if (Math.abs(L1.m - L0.m) > 1e-3 && Math.abs(nA) > 0.5) {
         const tw = clamp((g.tw0.get(p.id) || 0) + (L1.m - L0.m) / nA, -1, 1);
-        if (Math.abs(tw) < 1e-4) delete p.tw;
+        if (Math.abs(tw) < 0.0087)
+          delete p.tw; // (under half a degree: square, as a nudge of the hand leaves it)
         else p.tw = tw;
       } else if (g.tw0.get(p.id)) p.tw = g.tw0.get(p.id);
       else delete p.tw;
@@ -37518,7 +38115,7 @@ function viewEnd() {
     if (gt) return !!gt.flat; // (a distance label: the flat view's own are typed on the model, the rest on its boards)
     if (flatHit(sx, sy)) return true; // (a driver or port seen end-on)
     if (e.type !== 'pointerdown' || e.button !== 0) return false;
-    if (SIDE_ONLY.includes(tool)) return true;
+    if (SIDE_ONLY.includes(tool) || tool === 'fiber') return true;
     const fv = flatView(),
       [u, v] = s2w(sx, sy);
     return tool === 'hole' || ((tool === 'driver' || tool === 'tube') && !!faceAt(fv, u, v));
@@ -37535,6 +38132,32 @@ function viewEnd() {
     );
     cv.addEventListener(type, viewEnd);
   }
+}
+/** Fiberglass in a flat view: the click is taken back to the side section at the view's slice. On a board seen edge-on
+ *  here, that board's face nearer the click is lined; inside, the chamber the slice cuts there is filled. */
+function flatFiber(fv, u, v) {
+  const ax = plane(fv).cross,
+    ax2 = ax === 'x' ? 'y' : 'x',
+    { a, z } = flatInv(fv, u, v),
+    s = viewHid(ax),
+    t = design.t,
+    at = (along, hid) => (ax === 'x' ? { x: along, y: hid } : { x: hid, y: along });
+  if (z < -1 || z > design.W + 1) return void flash('The side panels can’t be lined yet: click inside, or on a board.');
+  // a board crossing the view under the click: a point just off its face, at the slice (or the nearest part of it)
+  const p = design.panels
+    .filter((q) => !q.arc && viewCrossing(fv, q))
+    .map((q) => ({ q, d: Math.abs((q[ax + 1] + q[ax + 2]) / 2 - a) }))
+    .filter((o) => o.d < (o.q.t || t) / 2 + 14 / view.k)
+    .sort((m, n) => m.d - n.d)[0];
+  if (p) {
+    const q = p.q,
+      lo = Math.min(q[ax2 + 1], q[ax2 + 2]),
+      hi = Math.max(q[ax2 + 1], q[ax2 + 2]),
+      M = at(a, clamp(s, lo + 1, hi - 1));
+    return placeFiber(M.x, M.y);
+  }
+  const M = at(a, s);
+  placeFiber(M.x, M.y);
 }
 /** the board seen face-on under a point of a flat view, nearest the viewer: {p, f (along it), z (across the width)},
  *  or null; a point on (or near) one of the view's own boards is theirs (placed in the view's plane) */
@@ -37946,6 +38569,7 @@ function sectionCuts() {
       design.slats,
       design.views,
       design.joints,
+      design.sideExt,
       design.blocks,
       design.copies,
       design.copyGap,
@@ -38578,6 +39202,57 @@ function slat3d(s) {
       }
     }
   return m;
+}
+/** a sealed box made ported: where a side panel now runs on past a board it used to end on (the old bottom, a shelf
+ *  now), that rabbet corner becomes a dado (Top and Front views), and the rabbet goes on to the board the side panel
+ *  ends on now (the new bottom), held as it was. Checked when the boards have moved. */
+let carrySig = '';
+function carryFlatJoints() {
+  if (!design.views || VIEW) return;
+  const sig = JSON.stringify([design.panels.map((p) => [p.id, p.x1, p.y1, p.x2, p.y2]), design.W]);
+  if (sig === carrySig) return;
+  carrySig = sig;
+  for (const [ax, fv] of [
+    ['x', 'Top'],
+    ['y', 'Front'],
+  ]) {
+    const st = design.views[ax];
+    if (!st || !st.joints) continue;
+    let vd;
+    HG.computeJoints(design);
+    SLICE_OFF = true;
+    try {
+      vd = viewDesign(fv);
+    } finally {
+      SLICE_OFF = false;
+    }
+    const js = HG.computeJoints(vd),
+      keys = new Set(js.map((j) => j.key)),
+      J = { ...st.joints };
+    let ch = false;
+    for (const [k, v] of Object.entries(st.joints)) {
+      if (k.includes('~') || keys.has(k) || typeof v !== 'string' || !v.startsWith('rabbet:')) continue;
+      const ends = k.split('|').map((s) => s.split(':').map(Number)),
+        side = ends.find((e) => e[0] < 0),
+        brd = ends.find((e) => e[0] >= 0);
+      if (!side || !brd || ends.length !== 2) continue;
+      const boardHeld = +v.split(':')[1] === brd[0],
+        tee = js.find((j) => j.tee && j.key === 'T|' + brd[0] + ':' + brd[1]),
+        nc = js.find((j) => !j.tee && [j.a, j.b].some((e) => e.id === side[0] && e.end === side[1]));
+      if (!tee || !vd.panels.some((q) => q.id === brd[0])) continue; // (only a board the side now runs past)
+      if (J[tee.key] == null) J[tee.key] = 'dado';
+      if (nc && J[nc.key] == null) {
+        const other = nc.a.id === side[0] ? nc.b.id : nc.a.id;
+        J[nc.key] = 'rabbet:' + (boardHeld ? other : side[0]);
+        if (J[k + '~bev']) J[nc.key + '~bev'] = J[k + '~bev'];
+      }
+      delete J[k];
+      delete J[k + '~bev'];
+      ch = true;
+    }
+    if (ch) design.views = { ...design.views, [ax]: { ...st, joints: J } };
+  }
+  HG.computeJoints(design);
 }
 
 // ==== src/app/33-outliner-properties.js

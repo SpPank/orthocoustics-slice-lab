@@ -124,7 +124,7 @@ setTool('select');
 setPickerText();
 renderSnap();
 renderViewSide();
-defLayout = !FIRST_VISIT && $('board').clientWidth >= 700 ? 'split' : '2d'; // a first visit: the tour opens the 3-D view
+defLayout = '2d'; // the drawing alone by default: the 3-D view is opened from its button (or the tour)
 {
   const hr = $('helpRhino');
   if (hr) hr.style.display = 'none'; // the Rhino-style controls are switched off

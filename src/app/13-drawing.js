@@ -1872,7 +1872,8 @@ function drawDriver(d, ghost, labelOnly) {
   ctx.lineTo(bx + 6 * Math.cos(ang - 2.4), by + 6 * Math.sin(ang - 2.4));
   ctx.fill();
   // anchors
-  const di = !ghost && A && A.driverInfo && A.driverInfo.find((q) => q.d.id === d.id);
+  // (side view only: in a flat view the anchors' points are the side view's, not this view's)
+  const di = !ghost && d._h == null && A && A.driverInfo && A.driverInfo.find((q) => q.d.id === d.id);
   if (di) {
     for (const [sd, dash] of [
       [di.front, []],
@@ -2792,13 +2793,17 @@ function drawBoardHandles() {
   // a free board corner under the pointer can be bevelled: a ring on it and the hint
   if ((!drag || drag.kind === 'bevel') && !draft && !mouse.out && !(cmd && cmd.step) && tool === 'select') {
     const bc =
-      drag && drag.kind === 'bevel'
-        ? {
-            ...drag.bc,
-            cut: HG.cornerCut(drag.bc.p, design.t, drag.bc.i),
-            F: HG.cornerFrame(drag.bc.p, design.t, drag.bc.i),
-          } // the corner being dragged, as it is now
-        : boardCornerAt(mouse.x, mouse.y);
+      drag && drag.kind === 'bevel' && drag.bc.F.rab
+        ? ((F) => F && { ...drag.bc, cut: HG.jointPieces().find((q) => q.key === F.rab).cut.curve, F })(
+            rabFrameOf(drag.bc.F.rab),
+          ) // (a rabbet's corner, as it is now)
+        : drag && drag.kind === 'bevel'
+          ? {
+              ...drag.bc,
+              cut: HG.cornerCut(drag.bc.p, design.t, drag.bc.i),
+              F: HG.cornerFrame(drag.bc.p, design.t, drag.bc.i),
+            } // the corner being dragged, as it is now
+          : boardCornerAt(mouse.x, mouse.y);
     if (bc && bc.cut) {
       // a bevelled corner: its cut, highlighted
       ctx.save();
@@ -2814,7 +2819,7 @@ function drawBoardHandles() {
       ctx.restore();
       // its two ends: on the board's end (size) and on the long face (angle, highlighted when that is the one)
       const F = bc.F;
-      if (F.mitre) {
+      if (F.mitre && !F.rab) {
         // a mitre's corner: the other board's half of the cut too
         const m = mitrePartner(bc.p, bc.i),
           other = m && HG.cornerCut(m.p, design.t, m.i);

@@ -16,10 +16,10 @@ const KEY_NAMES = {
   path: 'Air path',
   fiber: 'Fiberglass',
   tube: 'Round port',
+  hole: 'Hole',
   fit: 'Zoom to fit',
   autopath: 'Automatic air paths',
   center: 'Centre paths',
-  v3d: '3-D view',
   align: 'Align ends',
 };
 function renderEditMenu() {
@@ -107,7 +107,7 @@ function renderViewMenu() {
     item('data-dims="1"', 'Overall dimensions', !UI.hideDims) +
     '<hr>' +
     item('data-layout="2d"', 'Drawing only', l === '2d') +
-    item('data-layout="split"', 'Drawing and 3-D view', l === 'split', kb(keyOf('v3d'))) +
+    item('data-layout="split"', 'Drawing and 3-D view', l === 'split') +
     item('data-layout="four"', '4 viewports', l === 'four') +
     '<hr><div class="menusect">Side panel</div>' +
     item('data-panel="showGraph"', 'Graph', UI.showGraph !== false) +
@@ -293,7 +293,7 @@ function dragRow(row) {
   });
 }
 function saveKeys() {
-  LS.set('shl.keys', KEYS.some((k, i) => k !== SLOT_DEFAULTS[i]) ? JSON.stringify(KEYS) : '');
+  LS.set('shl.keys', KEYS.some((k, i) => k !== SLOT_DEFAULTS[i]) ? JSON.stringify({ v: 2, keys: KEYS }) : '');
   applyKeys();
   renderTools();
   renderPrefs();

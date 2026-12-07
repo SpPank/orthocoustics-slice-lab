@@ -87,7 +87,7 @@ function bFrame(p) {
  *  a + b z, to stay on the turned board joined there)} */
 var tiltMemo = null;
 function tiltField() {
-  const key = JSON.stringify([design.panels, design.taper, design.W, design.t, design.joints]);
+  const key = JSON.stringify([design.panels, design.taper, design.W, design.t, design.joints, design.sideExt]);
   if (tiltMemo && tiltMemo.key === key) return tiltMemo.F;
   const F = new Map();
   tiltMemo = { key, F };
@@ -282,10 +282,33 @@ function flatParts(fv) {
     out.push({ p, near, ...shape([[q, p.id]], zRange(p)) });
   }
   out.sort((a, b) => a.near - b.near);
+  // (each side panel's outline, carried on past the boards where its ends were pulled: design.sideExt)
+  const grownQuads = (id) => {
+    const X = design.sideExt || {},
+      ex = X['x' + id] || [0, 0],
+      ey = X['y' + id] || [0, 0];
+    if (!ex[0] && !ex[1] && !ey[0] && !ey[1]) return quads;
+    const all = quads.flatMap(([q]) => q),
+      xs = all.map((v) => v.x),
+      ys = all.map((v) => v.y),
+      [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    return [
+      ...quads,
+      [
+        [
+          { x: x0 - ex[0], y: y0 - ey[0] },
+          { x: x1 + ex[1], y: y0 - ey[0] },
+          { x: x1 + ex[1], y: y1 + ey[1] },
+          { x: x0 - ex[0], y: y1 + ey[1] },
+        ],
+        null,
+      ],
+    ];
+  };
   const sides = quads.length
     ? [
-        { side: 0, ...shape(quads, [-t, 0]) },
-        { side: 1, ...shape(quads, [W, W + t]) },
+        { side: 0, ...shape(grownQuads(-1), [-t, 0]) },
+        { side: 1, ...shape(grownQuads(-2), [W, W + t]) },
       ]
     : [];
   return { boards: out, sides };
@@ -716,7 +739,7 @@ function flatHit(sx, sy) {
   }
   return null;
 }
-const SIDE_ONLY = ['box', 'arc', 'path', 'fiber']; // (a section of the cabinet: drawn in the side view)
+const SIDE_ONLY = ['box', 'arc', 'path']; // (a section of the cabinet: drawn in the side view)
 /** right-click a driver or port seen end-on: its menu, as in the side view (false: nothing there) */
 function flatMenu(sx, sy) {
   const h = flatHit(sx, sy),
@@ -741,6 +764,7 @@ function flatDown(e, sx, sy) {
             : null;
     if (it) return toggleSel(it);
   }
+  if (!h && tool === 'fiber') return flatFiber(fv, u, v);
   if (!h) {
     const F = faceAt(fv, u, v);
     if ((tool === 'driver' || tool === 'tube') && F) placeOnFace(tool, fv, F);
@@ -1015,8 +1039,10 @@ function viewDesign(fv) {
     const zS = (k, a) => HG.sideZ(design, k, ...viewXY(ax, a)) + (k ? t / 2 : -t / 2),
       endA = (k, a, p) => (p ? crossA(p, ax, zS(k, crossA(p, ax, zS(k, a)))) : a),
       side = (k, id, name) => {
-        const b0 = endA(k, a0, on0 && pLo),
-          b1 = endA(k, a1, on1 && pHi);
+        // (each end carried on past the boards as far as it was pulled: design.sideExt[ax + id] = [low end, high end])
+        const E = ((design.sideExt || {})[ax + id] || [0, 0]).map((v) => +v || 0),
+          b0 = endA(k, a0, on0 && pLo) - E[0],
+          b1 = endA(k, a1, on1 && pHi) + E[1];
         return board(id, b0, zS(k, b0), b1, zS(k, b1), t, name, r0, r1);
       };
     panels.push(side(0, -1, 'Side 1'), side(1, -2, 'Side 2'));
@@ -1184,6 +1210,7 @@ function viewStart(fv) {
     b0: snap(vd.boundaries),
     m0: { drivers: snap(design.drivers), tubes: snap(design.tubes) }, // (the model's own, as the gesture began)
     tp0: design.taper ? JSON.parse(JSON.stringify(design.taper)) : null, // (the side panels' angles)
+    ext0: JSON.parse(JSON.stringify(design.sideExt || {})), // (how far the side panels' ends run past the boards)
     tw0: new Map(design.panels.map((p) => [p.id, p.tw || 0])), // (the boards' turns)
     made: new Map(), // (what this gesture has already added to the model: written back once)
   };
@@ -1224,6 +1251,28 @@ function viewWriteBack(g) {
         L1 = sline(q),
         L0 = sline(o);
       dW += (L1.at(piv) - L0.at(piv)) * (k ? 1 : -1);
+      // an end pulled along the side panel: it runs that much further past the boards (or less, back to them)
+      {
+        const ends = (b) => [viewInv(g.fv, b.x1, b.y1).a, viewInv(g.fv, b.x2, b.y2).a],
+          across = (b) => [viewInv(g.fv, b.x1, b.y1).z, viewInv(g.fv, b.x2, b.y2).z],
+          n = ends(q),
+          m = ends(o),
+          dLo = Math.min(...m) - Math.min(...n),
+          dHi = Math.max(...n) - Math.max(...m),
+          // (only a pull mostly along the panel, of a grid step or more: an end dragged sideways to angle the panel
+          // drifts a little along it too, and that isn't a pull)
+          dz = Math.max(...across(q).map((z, i) => Math.abs(z - across(o)[i]))),
+          step = Math.max(1, gridStep() * 0.9);
+        if ((Math.abs(dLo) >= step || Math.abs(dHi) >= step) && Math.max(Math.abs(dLo), Math.abs(dHi)) > dz) {
+          const key = ax + q.id,
+            E0 = (g.ext0 || {})[key] || [0, 0],
+            E = [Math.max(0, r1(E0[0] + dLo)), Math.max(0, r1(E0[1] + dHi))];
+          design.sideExt = { ...(design.sideExt || {}) };
+          if (E[0] || E[1]) design.sideExt[key] = E;
+          else delete design.sideExt[key];
+          if (!Object.keys(design.sideExt).length) delete design.sideExt;
+        }
+      }
       if (Math.abs(L1.m - L0.m) > 1e-3) {
         const g0 = ((g.tp0 && g.tp0.s && g.tp0.s[k]) || [0, 0])[ax === 'x' ? 0 : 1];
         setSideSlope(k, ax, g0 + L1.m - L0.m);
@@ -1233,7 +1282,18 @@ function viewWriteBack(g) {
       // to it with it; turned across the width: its tw
       const p = design.panels.find((r) => r.id === q.id),
         s = g.pos.get(q.id);
-      if (!p || !s || q._sloped) continue; // (a sloped board here is only where it crosses the slice)
+      if (p && q._sloped) {
+        // a sloped board, seen where it crosses the slice: moved along the view's axis, the whole board moves that
+        // far (its slope kept)
+        const mid = (b) => viewInv(g.fv, (b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2).a,
+          da = r1(mid(q) - mid(o));
+        if (Math.abs(da) > 0.01) {
+          p[ax + 1] = r1(p[ax + 1] + da);
+          p[ax + 2] = r1(p[ax + 2] + da);
+        }
+        continue;
+      }
+      if (!p || !s) continue;
       const f = bFrame(p),
         L1 = line(q),
         L0 = line(o),
@@ -1241,7 +1301,8 @@ function viewWriteBack(g) {
         nA = ax === 'x' ? f.nx : f.ny;
       if (Math.abs(L1.m - L0.m) > 1e-3 && Math.abs(nA) > 0.5) {
         const tw = clamp((g.tw0.get(p.id) || 0) + (L1.m - L0.m) / nA, -1, 1);
-        if (Math.abs(tw) < 1e-4) delete p.tw;
+        if (Math.abs(tw) < 0.0087)
+          delete p.tw; // (under half a degree: square, as a nudge of the hand leaves it)
         else p.tw = tw;
       } else if (g.tw0.get(p.id)) p.tw = g.tw0.get(p.id);
       else delete p.tw;
@@ -1510,7 +1571,7 @@ function viewEnd() {
     if (gt) return !!gt.flat; // (a distance label: the flat view's own are typed on the model, the rest on its boards)
     if (flatHit(sx, sy)) return true; // (a driver or port seen end-on)
     if (e.type !== 'pointerdown' || e.button !== 0) return false;
-    if (SIDE_ONLY.includes(tool)) return true;
+    if (SIDE_ONLY.includes(tool) || tool === 'fiber') return true;
     const fv = flatView(),
       [u, v] = s2w(sx, sy);
     return tool === 'hole' || ((tool === 'driver' || tool === 'tube') && !!faceAt(fv, u, v));
@@ -1527,6 +1588,32 @@ function viewEnd() {
     );
     cv.addEventListener(type, viewEnd);
   }
+}
+/** Fiberglass in a flat view: the click is taken back to the side section at the view's slice. On a board seen edge-on
+ *  here, that board's face nearer the click is lined; inside, the chamber the slice cuts there is filled. */
+function flatFiber(fv, u, v) {
+  const ax = plane(fv).cross,
+    ax2 = ax === 'x' ? 'y' : 'x',
+    { a, z } = flatInv(fv, u, v),
+    s = viewHid(ax),
+    t = design.t,
+    at = (along, hid) => (ax === 'x' ? { x: along, y: hid } : { x: hid, y: along });
+  if (z < -1 || z > design.W + 1) return void flash('The side panels can’t be lined yet: click inside, or on a board.');
+  // a board crossing the view under the click: a point just off its face, at the slice (or the nearest part of it)
+  const p = design.panels
+    .filter((q) => !q.arc && viewCrossing(fv, q))
+    .map((q) => ({ q, d: Math.abs((q[ax + 1] + q[ax + 2]) / 2 - a) }))
+    .filter((o) => o.d < (o.q.t || t) / 2 + 14 / view.k)
+    .sort((m, n) => m.d - n.d)[0];
+  if (p) {
+    const q = p.q,
+      lo = Math.min(q[ax2 + 1], q[ax2 + 2]),
+      hi = Math.max(q[ax2 + 1], q[ax2 + 2]),
+      M = at(a, clamp(s, lo + 1, hi - 1));
+    return placeFiber(M.x, M.y);
+  }
+  const M = at(a, s);
+  placeFiber(M.x, M.y);
 }
 /** the board seen face-on under a point of a flat view, nearest the viewer: {p, f (along it), z (across the width)},
  *  or null; a point on (or near) one of the view's own boards is theirs (placed in the view's plane) */
@@ -1938,6 +2025,7 @@ function sectionCuts() {
       design.slats,
       design.views,
       design.joints,
+      design.sideExt,
       design.blocks,
       design.copies,
       design.copyGap,
@@ -2570,4 +2658,55 @@ function slat3d(s) {
       }
     }
   return m;
+}
+/** a sealed box made ported: where a side panel now runs on past a board it used to end on (the old bottom, a shelf
+ *  now), that rabbet corner becomes a dado (Top and Front views), and the rabbet goes on to the board the side panel
+ *  ends on now (the new bottom), held as it was. Checked when the boards have moved. */
+let carrySig = '';
+function carryFlatJoints() {
+  if (!design.views || VIEW) return;
+  const sig = JSON.stringify([design.panels.map((p) => [p.id, p.x1, p.y1, p.x2, p.y2]), design.W]);
+  if (sig === carrySig) return;
+  carrySig = sig;
+  for (const [ax, fv] of [
+    ['x', 'Top'],
+    ['y', 'Front'],
+  ]) {
+    const st = design.views[ax];
+    if (!st || !st.joints) continue;
+    let vd;
+    HG.computeJoints(design);
+    SLICE_OFF = true;
+    try {
+      vd = viewDesign(fv);
+    } finally {
+      SLICE_OFF = false;
+    }
+    const js = HG.computeJoints(vd),
+      keys = new Set(js.map((j) => j.key)),
+      J = { ...st.joints };
+    let ch = false;
+    for (const [k, v] of Object.entries(st.joints)) {
+      if (k.includes('~') || keys.has(k) || typeof v !== 'string' || !v.startsWith('rabbet:')) continue;
+      const ends = k.split('|').map((s) => s.split(':').map(Number)),
+        side = ends.find((e) => e[0] < 0),
+        brd = ends.find((e) => e[0] >= 0);
+      if (!side || !brd || ends.length !== 2) continue;
+      const boardHeld = +v.split(':')[1] === brd[0],
+        tee = js.find((j) => j.tee && j.key === 'T|' + brd[0] + ':' + brd[1]),
+        nc = js.find((j) => !j.tee && [j.a, j.b].some((e) => e.id === side[0] && e.end === side[1]));
+      if (!tee || !vd.panels.some((q) => q.id === brd[0])) continue; // (only a board the side now runs past)
+      if (J[tee.key] == null) J[tee.key] = 'dado';
+      if (nc && J[nc.key] == null) {
+        const other = nc.a.id === side[0] ? nc.b.id : nc.a.id;
+        J[nc.key] = 'rabbet:' + (boardHeld ? other : side[0]);
+        if (J[k + '~bev']) J[nc.key + '~bev'] = J[k + '~bev'];
+      }
+      delete J[k];
+      delete J[k + '~bev'];
+      ch = true;
+    }
+    if (ch) design.views = { ...design.views, [ax]: { ...st, joints: J } };
+  }
+  HG.computeJoints(design);
 }

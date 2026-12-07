@@ -73,12 +73,11 @@ const KEY_DEFAULTS = {
   path: '6',
   fiber: '7',
   tube: '8',
-  hole: '',
+  hole: '9',
   fit: 'h',
-  autopath: '9',
-  center: '0',
-  v3d: '-',
-  align: '=',
+  autopath: 'j',
+  center: 'k',
+  align: 'l',
 };
 const SLOT_DEFAULTS = Object.values(KEY_DEFAULTS);
 let ORDER = [], // the buttons, top to bottom
@@ -107,18 +106,8 @@ function loadKeys(json) {
   try {
     own = JSON.parse(json || 'null');
   } catch (e) {}
-  // (keys saved before a button was added: the new ones take their defaults)
-  // (keys saved before the round port tool: its place goes in after Fiberglass, with 8 unless that is taken)
-  if (Array.isArray(own) && own.length === 12) {
-    own = [...own];
-    own.splice(Object.keys(KEY_DEFAULTS).indexOf('tube'), 0, own.includes('8') ? '' : '8');
-  }
-  // (keys saved before the hole tool: its place goes in after the round port's, with no key)
-  if (Array.isArray(own) && own.length === 13) {
-    own = [...own];
-    own.splice(Object.keys(KEY_DEFAULTS).indexOf('hole'), 0, '');
-  }
-  if (Array.isArray(own) && own.length < SLOT_DEFAULTS.length) own = [...own, ...SLOT_DEFAULTS.slice(own.length)];
+  // (saved as {v: 2, keys}: keys saved before, in arrays laid out for other buttons, are dropped for the defaults)
+  own = own && own.v === 2 && Array.isArray(own.keys) ? own.keys : null;
   KEYS = Array.isArray(own) && own.length === SLOT_DEFAULTS.length ? own.map(String) : [...SLOT_DEFAULTS];
   applyKeys();
 }
@@ -179,6 +168,14 @@ function markTool() {
   document.querySelectorAll('#tools [data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === on));
 }
 function setTool(t) {
+  // a tool that draws the side section, picked while the view is a flat one (Top, Bottom, Front, Back): the view
+  // turns to the side view, ready to draw (in a try: during start-up the viewports' code hasn't run yet)
+  if (['box', 'arc', 'path'].includes(t))
+    try {
+      const flat = (id) => ['Top', 'Bottom', 'Front', 'Back'].includes(viewOf(id)),
+        id = flat(activeVp) ? activeVp : flat('2d') && !is3d(vpRec(activeVp)) ? '2d' : null;
+      if (id) showView(design.mirror ? 'Right' : 'Left', id);
+    } catch (e) {}
   tool = t;
   draft = null;
   renderTools();
@@ -192,7 +189,6 @@ function renderTools() {
     autopath: `<button data-act="autopath" class="${design && design.autoPaths ? 'on' : ''}" title="Find air paths automatically (${design && design.autoPaths ? 'on' : 'off'}) (${keyOf('autopath')})" aria-label="Automatic air paths"><svg viewBox="0 0 24 24"><path d="M4 19c3-9 6-12 16-14" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2"/><path d="M15 15l2 2 4-5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="4" cy="19" r="2" fill="currentColor"/></svg></button>`,
     center: `<button data-act="center" title="Centre the air paths: found paths laid down afresh, drawn ones centred in their channels (${keyOf('center')})" aria-label="Centre paths"><svg viewBox="0 0 24 24"><path d="M3 5h18M3 19h18M6 12h12" stroke="currentColor" stroke-width="2"/></svg></button>`,
     align: `<button data-act="align" class="${UI.alignEnds !== false ? 'on' : ''}" title="Align: a board's end lines up with the faces of the other boards (inside or outside of the baffle, say), with a dashed guide (${keyOf('align')})" aria-label="Align ends" aria-pressed="${UI.alignEnds !== false}"><svg viewBox="0 0 24 24"><path d="M6 3v18" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2.5 2"/><rect x="6" y="6" width="13" height="4" fill="currentColor"/><rect x="6" y="14" width="8" height="4" fill="currentColor"/></svg></button>`,
-    v3d: `<button data-act="v3d" class="${layoutNow() !== '2d' ? 'on' : ''}" title="3-D view beside the drawing (${keyOf('v3d')})" aria-label="3-D view" aria-pressed="${layoutNow() !== '2d'}"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z M4 7.5l8 4.5 8-4.5 M12 12v9" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>`,
   };
   for (const t of TOOLS)
     html[t.id] =
@@ -206,7 +202,6 @@ function renderTools() {
     (b) => (b.dataset.key = keyOf(b.dataset.tool || b.dataset.act)),
   );
   el.querySelectorAll('[data-tool]').forEach((b) => (b.onclick = () => pickTool(b.dataset.tool)));
-  el.querySelector('[data-act=v3d]').onclick = () => setLayout(layoutNow() === '2d' ? 'split' : '2d');
   markTool();
   el.querySelector('[data-act=fit]').onclick = () => {
     fit();
