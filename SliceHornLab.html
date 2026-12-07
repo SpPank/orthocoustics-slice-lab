@@ -4441,6 +4441,9 @@ details.fold > .tunebar > .tunettl:first-child {
     });
     const ducts = net.ducts.map((d) => ({ ...d, ai: idx.get(d.a), bi: idx.get(d.b) }));
     const chambers = (net.chambers || []).map((c) => ({ ...c, ni: idx.get(c.node) }));
+    // a stuffed chamber's flow resistance, by its node: on every duct and opening that leaves it
+    const fillR = new Map();
+    for (const c of chambers) if (c.fill && c.fill.R > 0) fillR.set(c.ni, (fillR.get(c.ni) || 0) + c.fill.R);
     const radiators = (net.radiators || []).map((r) => ({ ...r, ni: idx.get(r.node) }));
     for (const o of drivers) {
       if (o.fAir) radiators.push({ ni: o.fi, S: o.c.Sd, label: 'driver front', sign: 1, did: o.raw.id });
@@ -4450,7 +4453,7 @@ details.fold > .tunebar > .tunettl:first-child {
     for (const x of [...ducts, ...chambers, ...radiators, ...lumped]) {
       if (x.ai === undefined && x.ni === undefined) throw new Error('bad node reference');
     }
-    return { N, idx, drivers, ducts, chambers, radiators, lumped, net };
+    return { N, idx, drivers, ducts, chambers, radiators, lumped, net, fillR };
   }
 
   function solveLinear(A, b, n) {
@@ -4507,8 +4510,13 @@ details.fold > .tunebar > .tunettl:first-child {
       A[i][j] = add(A[i][j], y);
     };
 
+    const fillR = P.fillR || new Map(),
+      serR = (R) => [cx(1), cx(R), cx(0), cx(1)]; // (a series resistance as a two-port)
     for (const d of P.ducts) {
-      const T = chainABCD(d.pieces, w, d.loss || 0, air);
+      let T = chainABCD(d.pieces, w, d.loss || 0, air);
+      // leaving a stuffed chamber: through the fill first
+      if (fillR.has(d.ai)) T = mmul(serR(fillR.get(d.ai)), T);
+      if (fillR.has(d.bi)) T = mmul(T, serR(fillR.get(d.bi)));
       const B = T[1];
       const y11 = div(T[3], B),
         y12 = neg(inv(B)),
@@ -4526,7 +4534,7 @@ details.fold > .tunebar > .tunettl:first-child {
         const g = 1.4,
           F = sub(cx(g), scl(inv(cx(1, -c.fill.wt / w)), g - 1)),
           ph = Math.min(1, c.fill.phi);
-        y = mul(cx(0, w * Ca), add(cx(1 - ph), scl(F, ph)));
+        y = scl(mul(cx(0, w * Ca), add(cx(1 - ph), scl(F, ph))), 1 - (c.fill.s || 0));
       }
       if (c.Qa) y = add(y, cx((w * Ca) / c.Qa)); // absorption: G = wC/Q
       addY(c.ni, c.ni, y);
@@ -4535,10 +4543,16 @@ details.fold > .tunebar > .tunettl:first-child {
     // opts.rx: an extra series resistance (acoustic ohms) per radiator, between its node and the air, e.g. a port's
     // flow loss at a given drive (the app's compression estimate). Left out, the network is the plain linear one.
     const rx = opts.rx,
-      serZ = rx ? radZ.map((z, i) => (rx[i] > 0 ? add(z, cx(rx[i])) : z)) : radZ;
+      serZ = radZ.map((z, i) => {
+        const R = (rx && rx[i] > 0 ? rx[i] : 0) + (fillR.get(P.radiators[i].ni) || 0); // (an opening in a stuffed chamber)
+        return R > 0 ? add(z, cx(R)) : z;
+      });
     P.radiators.forEach((r, i) => addY(r.ni, r.ni, inv(serZ[i])));
     for (const l of P.lumped) {
-      const y = inv(l.Z(w));
+      // (a link from a stuffed chamber on to a port, an end correction say: through the fill first; one to ground,
+      // the chamber's own leak, isn't)
+      const fr = l.bi >= 0 ? (fillR.get(l.ai) || 0) + (fillR.get(l.bi) || 0) : 0,
+        y = inv(fr > 0 ? add(l.Z(w), cx(fr)) : l.Z(w));
       addY(l.ai, l.ai, y);
       if (l.bi >= 0) {
         addY(l.bi, l.bi, y);
@@ -7304,6 +7318,7 @@ details.fold > .tunebar > .tunettl:first-child {
             phi += f.amt != null ? f.amt : 1;
             dens = dens || f.dens;
           }
+        const phiFill = Math.min(1, phi); // (the loose fill alone: the air has to get through it to the ports)
         for (const ln of design.linings || []) {
           const p = design.panels.find((q) => q.id === ln.pid);
           if (!p) continue;
@@ -7323,7 +7338,19 @@ details.fold > .tunebar > .tunettl:first-child {
           }
         }
         if (phi > 0) {
-          ch.fill = { phi: Math.min(1, phi), wt: fiberProps(dens).wt };
+          const fp = fiberProps(dens),
+            Vm3 = Math.max(1e-6, Vnet / 1000);
+          ch.fill = {
+            phi: Math.min(1, phi),
+            wt: fp.wt,
+            // the fibres' own volume, out of the air's
+            s: Math.min(1, phi) * Math.min(0.2, fp.kg / 2500),
+            // flow resistance (acoustic ohms, Pa s/m3) between the chamber and every port leaving it: the air pushed
+            // round to a port goes through the fill, about half the chamber's size (V^(1/3) / 2) of it, across about
+            // its section (V^(2/3)), for the share of the chamber that is filled. Linings line the walls: the air
+            // runs past them, not through.
+            R: phiFill > 0 ? (fp.sigma * phiFill) / (2 * Math.cbrt(Vm3)) : 0,
+          };
           r.fill = ch.fill.phi;
         }
       }
@@ -13442,10 +13469,11 @@ cv.addEventListener('pointerdown', (e) => {
       picking = RH() && !!(cmd && cmd.step && cmd.step.select);
     // off the boards: a slat's hole (or a selected one's corner), or a slat by its outline (32-flat-views.js)
     const sh = !h && slatHoleAt(wx, wy),
-      sl = !h && !sh && slatAt(wx, wy);
+      sl = !h && !sh && slatAt(wx, wy),
+      fb = !h && !sh && !sl && fiberAt(wx, wy); // (fiberglass: a lining's band, or inside a filled chamber)
     // Ctrl-click: that thing in or out of the selection, the rest kept (Rhino mode keeps its own: Ctrl takes out)
     if (!RH() && (e.ctrlKey || e.metaKey)) {
-      const it = sh ? { t: 'hole', id: sh.h.id } : sl ? { t: 'slat', id: sl.id } : h ? selOf(h) : null;
+      const it = sh ? { t: 'hole', id: sh.h.id } : sl ? { t: 'slat', id: sl.id } : h ? selOf(h) : fb || null;
       if (it) {
         if (h && h.twin) it.twin = true;
         toggleSel(it);
@@ -13482,7 +13510,7 @@ cv.addEventListener('pointerdown', (e) => {
         }; // window / crossing box
       else if (e.shiftKey) drag = { kind: 'marquee', wx, wy, x2: wx, y2: wy };
       else {
-        sel = [];
+        sel = fb ? [fb] : []; // (dragging still pans)
         drag = { kind: 'pan', sx, sy, tx: view.tx, ty: view.ty, click: true };
         refreshSide();
       }
@@ -16306,6 +16334,26 @@ function placeFiber(x, y) {
   sel = [{ t: 'fill', id: fl.id }];
   changed();
   flash('Filled that chamber with 16 kg/m³ fiberglass: set the amount and density on the right.');
+}
+/** the fiberglass under a point of the side view, for the Select tool: a lining (its band on the board face) or the
+ *  fill of the chamber there: {t: 'lining' | 'fill', id}, or null */
+function fiberAt(x, y) {
+  if (flatView()) return null; // (the flat views show a chamber's fill only as dots in the section)
+  for (const ln of design.linings || []) {
+    const p = design.panels.find((q) => q.id === ln.pid);
+    if (!p) continue;
+    const t = p.t || design.t,
+      L = hyp(p.x2 - p.x1, p.y2 - p.y1) || 1,
+      ux = (p.x2 - p.x1) / L,
+      uy = (p.y2 - p.y1) / L,
+      u = (x - p.x1) * ux + (y - p.y1) * uy,
+      v = ((x - p.x1) * -uy + (y - p.y1) * ux) * ln.side; // (out from the lined face)
+    if (u >= 0 && u <= L && v >= t / 2 - 1 && v <= t / 2 + ln.d + 1) return { t: 'lining', id: ln.id };
+  }
+  const l = regionAtPt(x, y);
+  if (l < 0) return null;
+  const f = (design.fills || []).find((q) => regionAtPt(q.x, q.y) === l);
+  return f ? { t: 'fill', id: f.id } : null;
 }
 const fiberKg = (v) => (typeof v === 'number' && v > 0 ? v : { light: 8, std: 16, dense: 32 }[v] || 16);
 /** draw fills (dotted over the chamber) and linings (a band on the board face) */
@@ -39203,6 +39251,8 @@ function icon(name) {
     tube: '<rect x="1.5" y="4.5" width="11" height="5" rx="1"/>',
     path: '<path d="M1.8 10.5c3 0 2.2-7 5.2-7s2.2 7 5.2 7"/>',
     boundary: '<path d="M2 12 12 2" stroke-dasharray="1.6 1.8"/>',
+    fiber:
+      '<path d="M1.5 5c1.4-2 2.8 2 4.2 0s2.8 2 4.2 0 2.8 2 2.6 0M1.5 9.4c1.4-2 2.8 2 4.2 0s2.8 2 4.2 0 2.8 2 2.6 0"/>',
     group: '<path d="M2 5h10v7H2z"/><path d="M1.5 2.5h11V5h-11z"/>',
     mic: '<rect x="5" y="1.5" width="4" height="7" rx="2"/><path d="M3.3 7a3.7 3.7 0 0 0 7.4 0M7 10.7V12.6"/>',
     room: '<path d="M2 6.4 7 2.4l5 4V12H2z"/><path d="M5.6 12V9h2.8v3"/>',
@@ -39291,6 +39341,25 @@ function outlineGroups() {
         note: p.auto ? 'auto' : '',
         ren: { get: () => p.name || '', set: (v) => (p.name = v || p.name) },
       })),
+    ],
+    [
+      'fiber',
+      'Fiberglass',
+      'fiber',
+      [
+        ...(design.fills || []).map((f, i) => ({
+          t: 'fill',
+          id: f.id,
+          name: 'Fill ' + (i + 1),
+          note: `${Math.round((f.amt != null ? f.amt : 1) * 100)} % · ${fiberKg(f.dens)} kg/m³`,
+        })),
+        ...(design.linings || []).map((ln, i) => ({
+          t: 'lining',
+          id: ln.id,
+          name: 'Lining ' + (i + 1),
+          note: `${fmtL(ln.d)} · ${fiberKg(ln.dens)} kg/m³ · on ${names.get(ln.pid) || 'board'}`,
+        })),
+      ],
     ],
     [
       'bounds',
@@ -39619,6 +39688,8 @@ function objWords() {
       tube: 'Round port',
       path: 'Air path',
       boundary: 'Boundary',
+      fill: 'Fiberglass fill',
+      lining: 'Fiberglass lining',
     }[sel[0] && sel[0].t];
   if (!sel.length) return { kind: 'Nothing selected', name: '' };
   return { kind: kind || name || 'Properties', name: name || kind || '' };

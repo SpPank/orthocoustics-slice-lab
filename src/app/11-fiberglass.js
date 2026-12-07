@@ -129,6 +129,26 @@ function placeFiber(x, y) {
   changed();
   flash('Filled that chamber with 16 kg/m³ fiberglass: set the amount and density on the right.');
 }
+/** the fiberglass under a point of the side view, for the Select tool: a lining (its band on the board face) or the
+ *  fill of the chamber there: {t: 'lining' | 'fill', id}, or null */
+function fiberAt(x, y) {
+  if (flatView()) return null; // (the flat views show a chamber's fill only as dots in the section)
+  for (const ln of design.linings || []) {
+    const p = design.panels.find((q) => q.id === ln.pid);
+    if (!p) continue;
+    const t = p.t || design.t,
+      L = hyp(p.x2 - p.x1, p.y2 - p.y1) || 1,
+      ux = (p.x2 - p.x1) / L,
+      uy = (p.y2 - p.y1) / L,
+      u = (x - p.x1) * ux + (y - p.y1) * uy,
+      v = ((x - p.x1) * -uy + (y - p.y1) * ux) * ln.side; // (out from the lined face)
+    if (u >= 0 && u <= L && v >= t / 2 - 1 && v <= t / 2 + ln.d + 1) return { t: 'lining', id: ln.id };
+  }
+  const l = regionAtPt(x, y);
+  if (l < 0) return null;
+  const f = (design.fills || []).find((q) => regionAtPt(q.x, q.y) === l);
+  return f ? { t: 'fill', id: f.id } : null;
+}
 const fiberKg = (v) => (typeof v === 'number' && v > 0 ? v : { light: 8, std: 16, dense: 32 }[v] || 16);
 /** draw fills (dotted over the chamber) and linings (a band on the board face) */
 function drawFiber() {

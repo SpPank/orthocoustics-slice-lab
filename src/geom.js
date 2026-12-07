@@ -2495,6 +2495,7 @@
             phi += f.amt != null ? f.amt : 1;
             dens = dens || f.dens;
           }
+        const phiFill = Math.min(1, phi); // (the loose fill alone: the air has to get through it to the ports)
         for (const ln of design.linings || []) {
           const p = design.panels.find((q) => q.id === ln.pid);
           if (!p) continue;
@@ -2514,7 +2515,19 @@
           }
         }
         if (phi > 0) {
-          ch.fill = { phi: Math.min(1, phi), wt: fiberProps(dens).wt };
+          const fp = fiberProps(dens),
+            Vm3 = Math.max(1e-6, Vnet / 1000);
+          ch.fill = {
+            phi: Math.min(1, phi),
+            wt: fp.wt,
+            // the fibres' own volume, out of the air's
+            s: Math.min(1, phi) * Math.min(0.2, fp.kg / 2500),
+            // flow resistance (acoustic ohms, Pa s/m3) between the chamber and every port leaving it: the air pushed
+            // round to a port goes through the fill, about half the chamber's size (V^(1/3) / 2) of it, across about
+            // its section (V^(2/3)), for the share of the chamber that is filled. Linings line the walls: the air
+            // runs past them, not through.
+            R: phiFill > 0 ? (fp.sigma * phiFill) / (2 * Math.cbrt(Vm3)) : 0,
+          };
           r.fill = ch.fill.phi;
         }
       }

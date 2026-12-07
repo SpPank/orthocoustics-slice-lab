@@ -421,6 +421,9 @@
     });
     const ducts = net.ducts.map((d) => ({ ...d, ai: idx.get(d.a), bi: idx.get(d.b) }));
     const chambers = (net.chambers || []).map((c) => ({ ...c, ni: idx.get(c.node) }));
+    // a stuffed chamber's flow resistance, by its node: on every duct and opening that leaves it
+    const fillR = new Map();
+    for (const c of chambers) if (c.fill && c.fill.R > 0) fillR.set(c.ni, (fillR.get(c.ni) || 0) + c.fill.R);
     const radiators = (net.radiators || []).map((r) => ({ ...r, ni: idx.get(r.node) }));
     for (const o of drivers) {
       if (o.fAir) radiators.push({ ni: o.fi, S: o.c.Sd, label: 'driver front', sign: 1, did: o.raw.id });
@@ -430,7 +433,7 @@
     for (const x of [...ducts, ...chambers, ...radiators, ...lumped]) {
       if (x.ai === undefined && x.ni === undefined) throw new Error('bad node reference');
     }
-    return { N, idx, drivers, ducts, chambers, radiators, lumped, net };
+    return { N, idx, drivers, ducts, chambers, radiators, lumped, net, fillR };
   }
 
   function solveLinear(A, b, n) {
@@ -487,8 +490,13 @@
       A[i][j] = add(A[i][j], y);
     };
 
+    const fillR = P.fillR || new Map(),
+      serR = (R) => [cx(1), cx(R), cx(0), cx(1)]; // (a series resistance as a two-port)
     for (const d of P.ducts) {
-      const T = chainABCD(d.pieces, w, d.loss || 0, air);
+      let T = chainABCD(d.pieces, w, d.loss || 0, air);
+      // leaving a stuffed chamber: through the fill first
+      if (fillR.has(d.ai)) T = mmul(serR(fillR.get(d.ai)), T);
+      if (fillR.has(d.bi)) T = mmul(T, serR(fillR.get(d.bi)));
       const B = T[1];
       const y11 = div(T[3], B),
         y12 = neg(inv(B)),
@@ -506,7 +514,7 @@
         const g = 1.4,
           F = sub(cx(g), scl(inv(cx(1, -c.fill.wt / w)), g - 1)),
           ph = Math.min(1, c.fill.phi);
-        y = mul(cx(0, w * Ca), add(cx(1 - ph), scl(F, ph)));
+        y = scl(mul(cx(0, w * Ca), add(cx(1 - ph), scl(F, ph))), 1 - (c.fill.s || 0));
       }
       if (c.Qa) y = add(y, cx((w * Ca) / c.Qa)); // absorption: G = wC/Q
       addY(c.ni, c.ni, y);
@@ -515,10 +523,16 @@
     // opts.rx: an extra series resistance (acoustic ohms) per radiator, between its node and the air, e.g. a port's
     // flow loss at a given drive (the app's compression estimate). Left out, the network is the plain linear one.
     const rx = opts.rx,
-      serZ = rx ? radZ.map((z, i) => (rx[i] > 0 ? add(z, cx(rx[i])) : z)) : radZ;
+      serZ = radZ.map((z, i) => {
+        const R = (rx && rx[i] > 0 ? rx[i] : 0) + (fillR.get(P.radiators[i].ni) || 0); // (an opening in a stuffed chamber)
+        return R > 0 ? add(z, cx(R)) : z;
+      });
     P.radiators.forEach((r, i) => addY(r.ni, r.ni, inv(serZ[i])));
     for (const l of P.lumped) {
-      const y = inv(l.Z(w));
+      // (a link from a stuffed chamber on to a port, an end correction say: through the fill first; one to ground,
+      // the chamber's own leak, isn't)
+      const fr = l.bi >= 0 ? (fillR.get(l.ai) || 0) + (fillR.get(l.bi) || 0) : 0,
+        y = inv(fr > 0 ? add(l.Z(w), cx(fr)) : l.Z(w));
       addY(l.ai, l.ai, y);
       if (l.bi >= 0) {
         addY(l.bi, l.bi, y);

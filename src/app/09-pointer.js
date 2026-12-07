@@ -107,10 +107,11 @@ cv.addEventListener('pointerdown', (e) => {
       picking = RH() && !!(cmd && cmd.step && cmd.step.select);
     // off the boards: a slat's hole (or a selected one's corner), or a slat by its outline (32-flat-views.js)
     const sh = !h && slatHoleAt(wx, wy),
-      sl = !h && !sh && slatAt(wx, wy);
+      sl = !h && !sh && slatAt(wx, wy),
+      fb = !h && !sh && !sl && fiberAt(wx, wy); // (fiberglass: a lining's band, or inside a filled chamber)
     // Ctrl-click: that thing in or out of the selection, the rest kept (Rhino mode keeps its own: Ctrl takes out)
     if (!RH() && (e.ctrlKey || e.metaKey)) {
-      const it = sh ? { t: 'hole', id: sh.h.id } : sl ? { t: 'slat', id: sl.id } : h ? selOf(h) : null;
+      const it = sh ? { t: 'hole', id: sh.h.id } : sl ? { t: 'slat', id: sl.id } : h ? selOf(h) : fb || null;
       if (it) {
         if (h && h.twin) it.twin = true;
         toggleSel(it);
@@ -147,7 +148,7 @@ cv.addEventListener('pointerdown', (e) => {
         }; // window / crossing box
       else if (e.shiftKey) drag = { kind: 'marquee', wx, wy, x2: wx, y2: wy };
       else {
-        sel = [];
+        sel = fb ? [fb] : []; // (dragging still pans)
         drag = { kind: 'pan', sx, sy, tx: view.tx, ty: view.ty, click: true };
         refreshSide();
       }

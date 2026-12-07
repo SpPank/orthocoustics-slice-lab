@@ -34,6 +34,8 @@ function icon(name) {
     tube: '<rect x="1.5" y="4.5" width="11" height="5" rx="1"/>',
     path: '<path d="M1.8 10.5c3 0 2.2-7 5.2-7s2.2 7 5.2 7"/>',
     boundary: '<path d="M2 12 12 2" stroke-dasharray="1.6 1.8"/>',
+    fiber:
+      '<path d="M1.5 5c1.4-2 2.8 2 4.2 0s2.8 2 4.2 0 2.8 2 2.6 0M1.5 9.4c1.4-2 2.8 2 4.2 0s2.8 2 4.2 0 2.8 2 2.6 0"/>',
     group: '<path d="M2 5h10v7H2z"/><path d="M1.5 2.5h11V5h-11z"/>',
     mic: '<rect x="5" y="1.5" width="4" height="7" rx="2"/><path d="M3.3 7a3.7 3.7 0 0 0 7.4 0M7 10.7V12.6"/>',
     room: '<path d="M2 6.4 7 2.4l5 4V12H2z"/><path d="M5.6 12V9h2.8v3"/>',
@@ -122,6 +124,25 @@ function outlineGroups() {
         note: p.auto ? 'auto' : '',
         ren: { get: () => p.name || '', set: (v) => (p.name = v || p.name) },
       })),
+    ],
+    [
+      'fiber',
+      'Fiberglass',
+      'fiber',
+      [
+        ...(design.fills || []).map((f, i) => ({
+          t: 'fill',
+          id: f.id,
+          name: 'Fill ' + (i + 1),
+          note: `${Math.round((f.amt != null ? f.amt : 1) * 100)} % · ${fiberKg(f.dens)} kg/m³`,
+        })),
+        ...(design.linings || []).map((ln, i) => ({
+          t: 'lining',
+          id: ln.id,
+          name: 'Lining ' + (i + 1),
+          note: `${fmtL(ln.d)} · ${fiberKg(ln.dens)} kg/m³ · on ${names.get(ln.pid) || 'board'}`,
+        })),
+      ],
     ],
     [
       'bounds',
@@ -450,6 +471,8 @@ function objWords() {
       tube: 'Round port',
       path: 'Air path',
       boundary: 'Boundary',
+      fill: 'Fiberglass fill',
+      lining: 'Fiberglass lining',
     }[sel[0] && sel[0].t];
   if (!sel.length) return { kind: 'Nothing selected', name: '' };
   return { kind: kind || name || 'Properties', name: name || kind || '' };
