@@ -418,7 +418,6 @@ const moveDrag = (wx, wy) => ({
   ),
   moved: false,
 });
-/** the selectable thing a hit belongs to (a grabbed end or vertex selects its board, divider, curved board or path) */
 /** put one thing in the selection, or take it out if it is there (Ctrl-click) */
 function toggleSel(it) {
   const same = (q) => q.t === it.t && q.id === it.id && !!q.twin === !!it.twin;
@@ -426,6 +425,7 @@ function toggleSel(it) {
   refreshSide();
   draw();
 }
+/** the selectable thing a hit belongs to (a grabbed end or vertex selects its board, divider, curved board or path) */
 function selOf(h) {
   if (h.t === 'pend') return { t: 'panel', id: h.id };
   if (h.t === 'bend') return { t: 'boundary', id: h.id };

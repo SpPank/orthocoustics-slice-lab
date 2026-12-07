@@ -74,7 +74,6 @@ function analyse() {
   simulate();
 }
 const FREQS = HC.logFreqs(10, 20000, 600); // 10 Hz - 20 kHz, about 55 points an octave
-const PEQ_F = [25, 32, 40, 50, 63, 80];
 function dspOf(d) {
   if (!d.dsp) {
     const xo = d.xover || {};

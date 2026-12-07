@@ -522,13 +522,11 @@ function widthBar() {
   );
   widthNote();
 }
-/** the Position tab: for the cabinet on screen, its copies, tilt, pan, off centre and width; for a selected panel,
- *  its surface, spot, width and copies */
+/** while System and Room are being built, the app stays in Cabinet mode */
+const MODES_LOCKED = true;
 /** Which of the app's three modes it is in: 'cabinet' (one cabinet), 'system' (several cabinets making a mono stack)
  *  or 'room' (full acoustic and room analysis). Picked in the View menu (UI.mode); until then worked out from the
  *  project: the room mic on is Room, several cabinets is System. */
-/** while System and Room are being built, the app stays in Cabinet mode */
-const MODES_LOCKED = true;
 function appMode() {
   // (System and Room are under construction: always Cabinet, whatever a saved project or its mic would say)
   if (MODES_LOCKED) return 'cabinet';
@@ -536,6 +534,8 @@ function appMode() {
   if (typeof micOn === 'function' && micOn()) return 'room';
   return proj.cabs.length > 1 ? 'system' : 'cabinet';
 }
+/** the Position tab: for the cabinet on screen, its copies, tilt, pan, off centre and width; for a selected panel,
+ *  its surface, spot, width and copies */
 function posBarHtml() {
   const U = USUF[unit()].trim(),
     q = panSel(),

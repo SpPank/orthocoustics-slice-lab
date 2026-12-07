@@ -725,9 +725,9 @@ function drawGrid() {
     ctx.stroke();
   }
 }
-/** Overall outside height (left of the cabinet) and width (above it), in the working unit. */
 /** where the overall dimensions were last drawn (canvas px), or null */
 let overallAt = null;
+/** Overall outside height (left of the cabinet) and width (above it), in the working unit. */
 function drawOverallDims() {
   overallAt = null;
   if (!design.panels.length || design.hideDims || UI.hideDims) return; // (View → Overall dimensions)
@@ -1059,9 +1059,6 @@ const hotVert = (p, i) =>
   (drag && drag.kind === 'vert' && drag.id === p.id && drag.i === i) ||
   (!drag && hover && hover.t === 'vert' && hover.id === p.id && hover.i === i);
 const nameOf = (pid) => (design.paths.find((p) => p.id === pid) || {}).name || '?';
-/** Driver body in local coordinates. Front mount: flange on the baffle face the cone fires from, basket through
- *  the cutout. Rear mount: driver fitted from the inside, flange against the opposite face, firing out through
- *  the cutout (the whole driver sits one board thickness further back). */
 /** 'neo' or 'ferrite': the listing says so when it can (build.js), otherwise the makers' model naming decides. */
 function magType(s) {
   if (!s) return 'ferrite';
@@ -1202,6 +1199,9 @@ function cdLocal(d, dm) {
     magnet: [[0, 0]],
   };
 }
+/** Driver body in local coordinates. Front mount: flange on the baffle face the cone fires from, basket through
+ *  the cutout. Rear mount: driver fitted from the inside, flange against the opposite face, firing out through
+ *  the cutout (the whole driver sits one board thickness further back). */
 function driverLocal(d) {
   const dm = driverDims(d.key),
     t = design.t,
@@ -1320,33 +1320,6 @@ function driverWorld(d, arr) {
     uy = -nx;
   return arr.map(([u, v]) => ({ x: d.x + ux * u + nx * v, y: d.y + uy * u + ny * v }));
 }
-function convexOverlap(A, B, eps) {
-  // separating-axis test for two convex polygons
-  for (const P of [A, B])
-    for (let i = 0; i < P.length; i++) {
-      const a = P[i],
-        b = P[(i + 1) % P.length],
-        nx = -(b.y - a.y),
-        ny = b.x - a.x,
-        l = hyp(nx, ny) || 1;
-      let a0 = Infinity,
-        a1 = -Infinity,
-        b0 = Infinity,
-        b1 = -Infinity;
-      for (const q of A) {
-        const v = (q.x * nx + q.y * ny) / l;
-        a0 = Math.min(a0, v);
-        a1 = Math.max(a1, v);
-      }
-      for (const q of B) {
-        const v = (q.x * nx + q.y * ny) / l;
-        b0 = Math.min(b0, v);
-        b1 = Math.max(b1, v);
-      }
-      if (a1 <= b0 + eps || b1 <= a0 + eps) return false;
-    }
-  return true;
-}
 function inPoly(P, x, y) {
   let c = false;
   for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
@@ -1440,7 +1413,6 @@ function driverHits(d, panels, drivers) {
   return null;
 }
 const hitName = (hb) => (hb && hb.label) || partNames().get(hb && hb.id) || 'a board';
-/** ghost: a driver of another cabinet in the project (drawn faded, no selection, collision or air-path markers) */
 /** A board's inside length: the part between the faces of the boards that meet its ends (a board capping an end, or
  *  one butting onto it). {s0, s1: along the board from its start, side: +1/-1 the side those boards are on} or null. */
 function panelInside(p) {

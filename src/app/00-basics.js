@@ -22,10 +22,6 @@ function copiesOf(d) {
 function copyPitch(d) {
   return ((d && d.W) || 500) + 2 * ((d && d.t) || 18) + Math.max(0, (d && d.copyGap) || 0);
 }
-/** the width a cabinet's row of copies takes up */
-function groupW(d) {
-  return (copiesOf(d) - 1) * copyPitch(d) + ((d && d.W) || 500) + 2 * ((d && d.t) || 18);
-}
 /** a cabinet's sideways position from the room's centre (+ toward the right-hand wall facing the speakers from the mic),
  *  kept clear of the side walls when they're on */
 function cabZ(d) {
@@ -34,15 +30,14 @@ function cabZ(d) {
   const [lo, hi] = cabZRange(d, room.Wr);
   return Math.max(lo, Math.min(hi, o));
 }
-/** the original stays where it is; the other copies follow it toward + (the right-hand wall as you face the speakers from the mic) */
-/** a cabinet's rotation: pivot = its box centre in the side view; tilt + raises the front (the side facing the mic),
- *  turn + swings the front toward the right-hand wall (as you face the speakers from the mic). th: in-plane angle
- *  (CCW in the side view), ph: angle in the plan (x, z) plane. */
 /** a copy's pan (degrees): its own entry, else the old single turn */
 function panOf(d, k) {
   const p = d && d.pans && d.pans[k];
   return p != null && isFinite(p) ? +p : +((d && d.turn) || 0);
 }
+/** a cabinet's rotation: pivot = its box centre in the side view; tilt + raises the front (the side facing the mic),
+ *  turn + swings the front toward the right-hand wall (as you face the speakers from the mic). th: in-plane angle
+ *  (CCW in the side view), ph: angle in the plan (x, z) plane. */
 function cabRot(d, k = 0) {
   const tilt = +((d && d.tilt) || 0),
     turn = panOf(d, k);
@@ -82,6 +77,7 @@ function rotPt(R, x, y, z = 0) {
     y1 = dx * R.st + dy * R.ct;
   return { x: R.px + x1 * R.cp - z * R.sp, y: R.py + y1, z: x1 * R.sp + z * R.cp };
 }
+/** the original stays where it is; the other copies follow it toward + (the right-hand wall as you face the speakers from the mic) */
 function copyOffsets(d) {
   const n = copiesOf(d),
     p = copyPitch(d);

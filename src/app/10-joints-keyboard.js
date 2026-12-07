@@ -209,14 +209,8 @@ function boardCornerAt(sx, sy) {
       // a bevelled corner is found along its cut, a square one at its point (within a quarter of the board's thickness)
       const cut = HG.cornerCut(p, design.t, i, q);
       let d;
-      if (cut) {
-        d = Infinity;
-        const sp = cut.map((v) => w2s(v.x, v.y));
-        for (let k = 0; k < sp.length - 1; k++) {
-          const n = nearestOnSeg(sx, sy, { x: sp[k][0], y: sp[k][1] }, { x: sp[k + 1][0], y: sp[k + 1][1] });
-          d = Math.min(d, hyp(n.x - sx, n.y - sy));
-        }
-      } else {
+      if (cut) d = screenDist(sx, sy, cut);
+      else {
         const [x, y] = w2s(q[i].x, q[i].y);
         d = hyp(x - sx, y - sy);
       }
@@ -266,14 +260,8 @@ function boardCornerAt(sx, sy) {
         });
     if (near(p) || near(o)) continue; // (the ends' rings: for the boards' lengths)
     let d;
-    if (pc.cut.curve) {
-      d = Infinity;
-      const sp = pc.cut.curve.map((v) => w2s(v.x, v.y));
-      for (let k = 0; k < sp.length - 1; k++) {
-        const n = nearestOnSeg(sx, sy, { x: sp[k][0], y: sp[k][1] }, { x: sp[k + 1][0], y: sp[k + 1][1] });
-        d = Math.min(d, hyp(n.x - sx, n.y - sy));
-      }
-    } else {
+    if (pc.cut.curve) d = screenDist(sx, sy, pc.cut.curve);
+    else {
       const [x, y] = w2s(F.c.x, F.c.y);
       d = hyp(x - sx, y - sy);
     }
@@ -281,6 +269,16 @@ function boardCornerAt(sx, sy) {
     best = { p, d, x: F.c.x, y: F.c.y, cut: pc.cut.curve, handle: 'size', F };
   }
   return best;
+}
+/** how far screen point (sx, sy) is from the polyline pts ([{x, y}] in the drawing), in px */
+function screenDist(sx, sy, pts) {
+  let d = Infinity;
+  const sp = pts.map((v) => w2s(v.x, v.y));
+  for (let k = 0; k < sp.length - 1; k++) {
+    const n = nearestOnSeg(sx, sy, { x: sp[k][0], y: sp[k][1] }, { x: sp[k + 1][0], y: sp[k + 1][1] });
+    d = Math.min(d, hyp(n.x - sx, n.y - sy));
+  }
+  return d;
 }
 /** a rabbet's outside corner as a bevel frame (the mitre's kind: one size, along both faces; ey the bisector) */
 function rabFrame(pc) {
@@ -332,7 +330,6 @@ function setMitreBev(p, key, i, b) {
     if (!Object.keys(bp.bev).length) delete bp.bev;
   }
 }
-/** Right-click menu for the corner (or driver) at the pointer. Returns false when there is neither. */
 /** a driver's (t 'driver') or a round port's ('tube') right-click menu, selecting it */
 function partMenu(t, o, sx, sy, twin) {
   sel = [twin ? { t, id: o.id, twin: true } : { t, id: o.id }];
@@ -341,6 +338,7 @@ function partMenu(t, o, sx, sy, twin) {
   else openActionMenu(tubeName(o), [['Delete', () => deleteThis('tube', o.id)]], sx, sy);
   return true;
 }
+/** Right-click menu for the corner (or driver) at the pointer. Returns false when there is neither. */
 function openJointMenu(sx, sy) {
   closeCtx();
   {

@@ -690,16 +690,16 @@ function setMicMode(m) {
   draw();
   npcKick(); // the NPCs show (and dance) only with Dancing sim
 }
-/** the bounce counts the response is averaged over (proj.mic.orders; all of them when unset): the room is summed with
- *  every path of up to that many reflections, once per count, and those responses are averaged (the energy mean, each
- *  counting the same). Where the sum is cut off moves with the count, so the average smooths that out. */
-/** Bounces (Mic bar slider, 0 to 10; 0: the direct sound only): an older project's 1-16 setting carries over, up to 10 */
 const BNC_MAX = 20; // the Bounces slider's top (the per-surface hit tables, RNP, hold up to 23)
+/** Bounces (Mic bar slider, 0 to 10; 0: the direct sound only): an older project's 1-16 setting carries over, up to 10 */
 const micBounces = () => {
   const mc = proj.mic || {},
     b = mc.bounces != null ? +mc.bounces : mc.order != null ? +mc.order : 10;
   return Math.max(0, Math.min(BNC_MAX, Math.round(isFinite(b) ? b : 10)));
 };
+/** the bounce counts the response is averaged over (proj.mic.orders; all of them when unset): the room is summed with
+ *  every path of up to that many reflections, once per count, and those responses are averaged (the energy mean, each
+ *  counting the same). Where the sum is cut off moves with the count, so the average smooths that out. */
 const micOrders = () => [micBounces()]; // the bounce counts summed (the code can average several; the Mic bar sets one)
 const maxOrder = () => {
   const o = micOrders();
@@ -1081,14 +1081,6 @@ const smoothSeries = (q, N) => {
     q.hi = q.y.map((v, i) => v + q.sd[i]);
   }
 };
-function rmsC(ps) {
-  let e = 0;
-  for (const p of ps) e += p.r * p.r + p.i * p.i;
-  const m = Math.sqrt(e / ps.length),
-    c = ps[ps.length >> 1],
-    cm = HC.abs(c);
-  return cm > 0 ? { r: (c.r / cm) * m, i: (c.i / cm) * m } : { r: m, i: 0 };
-}
 /** the mic's sideways position in the room: Mic off centre is measured from the sub's middle */
 function micZAbs() {
   return cabZ(subCab()) + ((proj.mic && proj.mic.z) || 0);

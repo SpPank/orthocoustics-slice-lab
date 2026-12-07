@@ -580,12 +580,12 @@ function drawFlat() {
 function flatSideOn(fv, d) {
   return Math.abs(plane(fv).cross === 'x' ? d.nx : d.ny) >= 0.5 * (hyp(d.nx, d.ny) || 1);
 }
-/** how driver d shows in a flat view, one per copy across the width: end-on a circle {c: [u, v], R}, side-on the
- *  box from its front to the back of its magnet {r: [u0, v0, u1, v1]} */
 /** a point of part o (on its board) in a flat view: (x, y) and zn across the straight model, where it is */
 function flatPt(fv, o, x, y, zn) {
   return plane(fv).uv(...warp3(shaped3d() ? tiltField() : new Map(), x, y, zn, o.mount ? o.mount.pid : null));
 }
+/** how driver d shows in a flat view, one per copy across the width: end-on a circle {c: [u, v], R}, side-on the
+ *  box from its front to the back of its magnet {r: [u0, v0, u1, v1]} */
 function flatDriverShapes(fv, d) {
   const P = (x, y, z) => flatPt(fv, d, x, y, z),
     loc = driverLocal(d),
@@ -2463,14 +2463,14 @@ function drawSlatHoles() {
         drawHoleOutline(h, (q) => w2s(q[0], q[1]));
     }
 }
-/** the slat at a drawing point (the side view: on its outline, or anywhere on its face where the slice shows it; a
- *  flat view: on its edge-on box) */
 /** the slats, from the side the one nearest the view's slice first (two can stand in the same place there, one each
  *  side) */
 function slatsByZ() {
   const zs = sliceSet() ?? design.W / 2;
   return (design.slats || []).slice().sort((a, b) => Math.abs(a.z - zs) - Math.abs(b.z - zs));
 }
+/** the slat at a drawing point (the side view: on its outline, or anywhere on its face where the slice shows it; a
+ *  flat view: on its edge-on box) */
 function slatAt(wx, wy) {
   const fv = flatView(),
     tol = 6 / view.k;

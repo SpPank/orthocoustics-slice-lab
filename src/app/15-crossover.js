@@ -188,8 +188,6 @@ function pxoComp(q, Z, w) {
   return pxoPar(Z, Zq);
 }
 const PXO_CACHE = new WeakMap();
-/** the fitted networks for cabinet d's crossover on its prepared net P (cached per net): null when it's off or the
- *  cabinet hasn't two different drivers */
 /** a ladder of n parts for a low- ('lp') or high-pass ('hp') of this type at fc into the load Zload(i) at FIT[i]:
  *  its values (H, F, series part first), fitted from a Butterworth ladder for an assumed load of R0 */
 function pxoFitLadder(kind, type, n, fc, FIT, Zload, R0) {
@@ -225,6 +223,8 @@ function pxoFitLadder(kind, type, n, fc, FIT, Zload, R0) {
   best = pxoNelder(cost, best.x, 400);
   return best.x.map(Math.exp);
 }
+/** the fitted networks for cabinet d's crossover on its prepared net P (cached per net): null when it's off or the
+ *  cabinet hasn't two different drivers */
 function pxoNet(P, d) {
   const x = d && d.pxo;
   if (!x || !x.on || !P || !P.drivers) return null;

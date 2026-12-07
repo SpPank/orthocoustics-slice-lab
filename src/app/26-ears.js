@@ -503,27 +503,6 @@ function bounceHits(rm, I, M, n) {
   }
   return { ph, n: nn };
 }
-/** a first reflection off surface sf, from the mic M to image I: the panel (index) it lands on, if any.
- *  Panel coordinates: back wall u = across (room z), v = up; side walls u = out from the back wall, v = up;
- *  ceiling / floor u = across, v = out from the back wall. */
-function panelHit(rm, M, I, sf) {
-  const ax = sf === 'back' ? 0 : sf === 'floor' || sf === 'ceil' ? 1 : 2;
-  const plane =
-    sf === 'back' ? rm.xw : sf === 'floor' ? rm.yf : sf === 'ceil' ? rm.yc : sf === 'left' ? -rm.Wr / 2 : rm.Wr / 2;
-  const den = I[ax] - M[ax];
-  if (Math.abs(den) < 1e-9) return null;
-  const t = (plane - M[ax]) / den,
-    P = [0, 1, 2].map((k) => M[k] + t * (I[k] - M[k]));
-  const out = Math.abs(P[0] - rm.xw),
-    up = P[1] - rm.yf;
-  const u = sf === 'back' || sf === 'floor' || sf === 'ceil' ? P[2] : out,
-    v = sf === 'floor' || sf === 'ceil' ? out : up;
-  const i = rm.panels.findIndex(
-    (q) =>
-      !q.pan && !q.tilt && !q.nolayer && q.surf === sf && Math.abs(u - q.u) <= q.w / 2 && Math.abs(v - q.v) <= q.h / 2,
-  );
-  return i >= 0 ? i : null;
-}
 /** a panel's pressure reflection at normal incidence: a fibrous layer d thick on the hard surface, (1 - beta) / (1 + beta) */
 function panelR(q, w) {
   // (Zs - rho c) / (Zs + rho c), the layer over its air gap (if any) on the hard surface

@@ -225,7 +225,6 @@ function addNpc() {
     },
   );
 }
-/** a sitter's spot on the couch: out from the back wall, off centre, facing, and how far its hips are raised */
 /** how many places a couch has: one per 700 mm of its length */
 const couchSeats = (seat) => Math.max(1, Math.floor(seat.len / 700));
 /** which place an NPC sits in: its chosen one, or (none chosen) spread out with the other sitters, nearest place */
@@ -237,6 +236,7 @@ function seatOf(n, seat) {
     m = sit.length;
   return Math.max(0, Math.min(N - 1, Math.round(((k + 0.5) / m) * N - 0.5)));
 }
+/** a sitter's spot on the couch: out from the back wall, off centre, facing, and how far its hips are raised */
 function seatSpot(n, seat) {
   const c = npcClip(n),
     sd = room.side || 1,

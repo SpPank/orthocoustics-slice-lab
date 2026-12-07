@@ -86,7 +86,6 @@
       }
     return a.sort((p, q) => p - q);
   };
-  /** A rectangle (s0..s1 along the board, x0..x1 across the width) with holes (round, or rect), as triangles. P(s, x) -> world point. */
   /** triangles [[a, b, c], ...] (2-D points) filling polygon outer (any shape, either winding) less the holes inside it:
    *  each hole bridged into the outline (nearest vertex it sees), then ear clipping; wound counter-clockwise */
   function triHoles(outer, holeList) {
@@ -207,6 +206,7 @@
     });
     return m;
   }
+  /** A rectangle (s0..s1 along the board, x0..x1 across the width) with holes (round, or rect), as triangles. P(s, x) -> world point. */
   function rectWithHoles(m, P, s0, s1, x0, x1, hs) {
     const plain = () => m.quad(P(s0, x0), P(s1, x0), P(s1, x1), P(s0, x1));
     if (!hs.length) {

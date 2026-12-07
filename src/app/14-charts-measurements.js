@@ -26,7 +26,6 @@ const fRange = () => {
   const r = design.fRange || ((design.drivers || []).some((q) => isCD(specOf(q.key))) ? [20, 20000] : [20, 1000]);
   return [Math.max(20, r[0]), r[1] === 2000 ? 20000 : r[1]];
 };
-/** the SPL graph's span from top to bottom (dB): fixed, so the graph holds still while curves move */
 /** the SPL graph's bottom and top (dB SPL), each 60-150: fixed, so the graph holds still while curves move */
 const dbLimits = () => {
   let lo = isFinite(+UI.dbLo) ? +UI.dbLo : 70,

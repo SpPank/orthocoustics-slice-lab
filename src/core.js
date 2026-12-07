@@ -150,8 +150,6 @@
     return (((P / (2 * S)) * Math.sqrt((omega * nu) / 2)) / air.c) * (1 + (air.gamma - 1) / Math.sqrt(air.Pr));
   }
 
-  /** ABCD of one segment. seg = {type:'cyl'|'con'|'exp', S1, S2, L, P1?, P2?}
-   *  lossMul: multiplier on Kirchhoff losses (0 = lossless). */
   /** normalised wall admittance (rho c / Zs) of a fibrous layer d (m) thick on a hard backing, flow resistivity sigma
    *  (Pa s/m2), at omega: Miki's model (e^{jwt}), locally reacting */
   function linerBeta(omega, d, sigma, air = AIR) {
@@ -205,6 +203,8 @@
     const den = add(ccos(kd), mul(cx(0, 0.5), mul(add(z, inv(z)), csin(kd))));
     return mul(inv(den), cexp(cx(0, (omega / air.c) * d)));
   }
+  /** ABCD of one segment. seg = {type:'cyl'|'con'|'exp', S1, S2, L, P1?, P2?}
+   *  lossMul: multiplier on Kirchhoff losses (0 = lossless). */
   function segABCD(seg, omega, lossMul, air = AIR) {
     const k0 = omega / air.c;
     const L = seg.L;

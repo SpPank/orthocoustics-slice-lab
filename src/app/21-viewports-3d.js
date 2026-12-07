@@ -436,7 +436,6 @@ function addCut3d(v) {
     w.addEventListener(t, (e) => e.stopPropagation());
 }
 const col01 = (hex) => rgbArr(hex).map((q) => q / 255);
-/** every board, the two side panels and the drivers as meshes for the 3-D views */
 /** the boards' outlines as the Top and Front views lay them out (their round-overs and joint styles), back in the
  *  model: per axis (x: Top, y: Front) a Map board id (-1, -2: the side panels) -> [[z, a], ...], a along that axis */
 function flatOutlines() {
@@ -483,9 +482,6 @@ function sliceAt(F, z) {
   });
   return lo <= hi ? [lo, hi] : null;
 }
-/** a board or side panel in 3-D: its side-view outline `base` ([[x, y], ...]) run across the width, cut at each step to
- *  what the Top and Front views show of it there (cons: [{F, k}], k 0 the view along x, 1 along y), so their
- *  round-overs and joints show; z0..z1 where no view says. Stretches no view cuts are plain boards (with their holes). */
 /** is outline q ([[x, y], ...]) convex */
 function convex(q) {
   let sg = 0;
@@ -500,6 +496,9 @@ function convex(q) {
   }
   return true;
 }
+/** a board or side panel in 3-D: its side-view outline `base` ([[x, y], ...]) run across the width, cut at each step to
+ *  what the Top and Front views show of it there (cons: [{F, k}], k 0 the view along x, 1 along y), so their
+ *  round-overs and joints show; z0..z1 where no view says. Stretches no view cuts are plain boards (with their holes). */
 function solid3d(base, cons, z0, z1, hs, zlim) {
   const H3 = window.Horn3D;
   if (cons.length) {
@@ -610,11 +609,13 @@ function solid3d(base, cons, z0, z1, hs, zlim) {
   m.l = H3.featureEdges(m.t);
   return m;
 }
+/** every board, the two side panels and the drivers as meshes for the 3-D views */
 function scene3d() {
   const H3 = window.Horn3D,
     W = design.W,
     t = design.t,
     objs = [];
+  if (!C.birch) readColors(); // (a 3-D redraw can come before start-up has read the theme's colours)
   const wood = col01(design.material === 'mdf' ? C.mdf : C.birch),
     edge = col01(design.material === 'mdf' ? C['mdf-edge'] : C['birch-edge']);
   const dark = rgbArr(C.bg).reduce((a, q) => a + q, 0) < 380;
@@ -1663,16 +1664,6 @@ function attach3d(v) {
     },
     { passive: false },
   );
-}
-function setMode3d(m) {
-  UI.mode3d = m;
-  saveUI();
-  sync3d(true);
-}
-function setSides(s) {
-  UI.sides = s;
-  saveUI();
-  sync3d(true);
 }
 /** set the active viewport's view the way Rhino's Top / Front / Right / Perspective commands do (Rhino names the side
  *  view by where the viewer stands: its Right is the cabinet's left side) */

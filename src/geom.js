@@ -99,8 +99,6 @@
     });
     return out;
   }
-  /** The points of corner i's bevel (0: end 1 +normal face, 1: end 2 +normal, 2: end 2 -normal, 3: end 1 -normal), in
-   *  the outline's order, or null when that corner is square. */
   /** Corner i's frame and its bevel's two ends: {c: the square corner, ex: along the board into it, ey: across it,
    *  into it, a: how far the cut reaches along the end, b: along the long face, T, L, fwd: the cut runs A -> B in the
    *  outline}. a and b are 0 when the corner is square. */
@@ -220,19 +218,10 @@
       { exB, m } = F.mitre,
       s = F.bev.shape == null ? 1 : Math.max(0, Math.min(1, F.bev.shape)),
       P1 = { x: c.x + ex[0] * a, y: c.y + ex[1] * a },
-      P2 = { x: c.x + exB[0] * a, y: c.y + exB[1] * a },
-      // a quadratic from P1 to P2: its control at the corner is round (tangent to both faces), at the middle straight
-      Q = { x: c.x + ((P1.x + P2.x) / 2 - c.x) * s, y: c.y + ((P1.y + P2.y) / 2 - c.y) * s },
       side = (v) => (v.x - c.x) * m[1] - (v.y - c.y) * m[0],
       mine = Math.sign(side(P1)) || 1,
-      N = 16,
       pts = [];
-    for (let k = 0; k <= N; k++) {
-      const t = k / N,
-        v = {
-          x: (1 - t) * (1 - t) * P1.x + 2 * (1 - t) * t * Q.x + t * t * P2.x,
-          y: (1 - t) * (1 - t) * P1.y + 2 * (1 - t) * t * Q.y + t * t * P2.y,
-        };
+    for (const v of bevelCurve(c, ex, exB, a, s)) {
       if (Math.sign(side(v)) === mine || side(v) === 0) pts.push(v);
       else {
         // where it crosses the mitre line
@@ -1407,12 +1396,6 @@
       g = T && T.s && T.s[k];
     return (k ? design.W : 0) + (g ? (g[0] || 0) * (x - T.x) + (g[1] || 0) * (y - T.y) : 0);
   }
-  /** a weight-saving hole's outline in its board's face, [[s, z], ...]: h.pts its four corners (s along the board from
-   *  its first end, z across the width), each rounded to h.rc[i] (else h.r) as far as the corner allows (a quarter circle
-   *  in n steps) */
-  /** board id's outline q ([{x, y}], from panelOutline) with the strips past its rabbets joined on: one L-shaped
-   *  outline, the step in it (the last computeJoints's PIECES). eps: the step's inner corner moved that far along the
-   *  board, so a builder that steps along it never meets two corners at the same place */
   /** a rabbet's outside corner, bevelled: {C: the corner (the strip's outer corner), e1: along the holder's outside face
    *  into it, e2: along the other board's outside face into it, a, bisector, k (a per unit along it), most (the largest
    *  a), bev, curve: [{x, y}] from the holder's face to the other's (round at shape 0, straight at 1)}; the frame alone
@@ -1431,17 +1414,20 @@
       most = Math.max(1, Math.min(tT, tU, 0.45 * LT, 0.45 * LU)); // (within both boards' inside faces)
     const out = { C, e1, e2, bis, k: 1 / cosHalf, most, a: 0, bev: bev || null, curve: null };
     if (!(bev && bev.mm > 0)) return out;
-    const a = Math.min(bev.mm, most),
-      s = bev.shape == null ? 1 : Math.max(0, Math.min(1, bev.shape)),
-      P1 = { x: C.x + e1[0] * a, y: C.y + e1[1] * a },
-      P2 = { x: C.x + e2[0] * a, y: C.y + e2[1] * a },
-      Q = { x: C.x + ((P1.x + P2.x) / 2 - C.x) * s, y: C.y + ((P1.y + P2.y) / 2 - C.y) * s },
-      N = 16;
-    out.a = a;
-    out.curve = [];
-    for (let k = 0; k <= N; k++) {
-      const t = k / N;
-      out.curve.push({
+    out.a = Math.min(bev.mm, most);
+    out.curve = bevelCurve(C, e1, e2, out.a, bev.shape == null ? 1 : Math.max(0, Math.min(1, bev.shape)));
+    return out;
+  }
+  /** a bevel across corner c: from a along face e1 to a along face e2, a quadratic whose control point is at the
+   *  corner for a round (tangent to both faces, s 0) and halfway between the ends for a straight cut (s 1); n + 1 points */
+  function bevelCurve(c, e1, e2, a, s, n = 16) {
+    const P1 = { x: c.x + e1[0] * a, y: c.y + e1[1] * a },
+      P2 = { x: c.x + e2[0] * a, y: c.y + e2[1] * a },
+      Q = { x: c.x + ((P1.x + P2.x) / 2 - c.x) * s, y: c.y + ((P1.y + P2.y) / 2 - c.y) * s },
+      out = [];
+    for (let k = 0; k <= n; k++) {
+      const t = k / n;
+      out.push({
         x: (1 - t) * (1 - t) * P1.x + 2 * (1 - t) * t * Q.x + t * t * P2.x,
         y: (1 - t) * (1 - t) * P1.y + 2 * (1 - t) * t * Q.y + t * t * P2.y,
       });
@@ -1532,7 +1518,9 @@
         len(v.x - res[(k + res.length - 1) % res.length].x, v.y - res[(k + res.length - 1) % res.length].y) > 1e-6,
     );
   }
-  function withRabbets(id, q, eps = 0) {
+  /** board id's outline q ([{x, y}], from panelOutline) with the strips past its rabbets joined on: one L-shaped
+   *  outline, the step in it (the last computeJoints's PIECES), and any bevelled rabbet corner cut from it */
+  function withRabbets(id, q) {
     let P = q.map((v) => ({ x: v.x, y: v.y }));
     for (const pc of PIECES) {
       if (pc.id !== id) continue;
@@ -1540,24 +1528,19 @@
         n = P.length,
         k = P.findIndex((v) => len(v.x - p3.x, v.y - p3.y) < 0.5);
       if (k < 0) continue;
+      // (the strip's corners in the outline's order: toward the step's inner corner p0 next, or before)
       const nx = P[(k + 1) % n],
         pv = P[(k + n - 1) % n],
-        nextIsI = len(nx.x - p0.x, nx.y - p0.y) < len(pv.x - p0.x, pv.y - p0.y),
-        I = nextIsI ? nx : pv,
-        towards = (a, b) => {
-          const l = len(b.x - a.x, b.y - a.y) || 1;
-          return { x: a.x + ((b.x - a.x) / l) * eps, y: a.y + ((b.y - a.y) / l) * eps };
-        },
-        // (the step's inner corner, moved a hair along the board toward its end, so the step and the board's end
-        // corner aren't at the same place along it)
-        q0 = towards(p0, p1),
-        ins = nextIsI ? [p2, p1, q0] : [q0, p1, p2];
+        ins = len(nx.x - p0.x, nx.y - p0.y) < len(pv.x - p0.x, pv.y - p0.y) ? [p2, p1, p0] : [p0, p1, p2];
       P = [...P.slice(0, k), ...ins.map((v) => ({ x: v.x, y: v.y })), ...P.slice(k + 1)];
     }
     // a bevelled rabbet's corner: cut from the strip and, past it, from the other board's end
     for (const pc of PIECES) if (pc.cut && pc.cut.curve && (pc.id === id || pc.other === id)) P = bevelCut(P, pc.cut);
     return P;
   }
+  /** a weight-saving hole's outline in its board's face, [[s, z], ...]: h.pts its four corners (s along the board from
+   *  its first end, z across the width), each rounded to h.rc[i] (else h.r) as far as the corner allows (a quarter circle
+   *  in n steps) */
   function holeOutline(h, n = 8) {
     // (kept per hole while its corners and rounding stay the same: the sim asks for it at every grid cell)
     const sig = JSON.stringify([h.pts, h.r, h.rc, n]);
