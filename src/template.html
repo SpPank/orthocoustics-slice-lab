@@ -1,0 +1,129 @@
+<title>Orthocoustics Slice Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>/*CSS*/</style>
+
+<div class="app">
+  <header class="bar">
+    <div class="brand">Orthocoustics Slice Lab<small>2-D enclosure simulator</small></div>
+    <nav class="menubar" aria-label="Menu">
+      <div class="menu"><button id="btnFile" class="menubtn" aria-haspopup="true" aria-expanded="false">File</button><div class="menupop" id="fileMenu" role="menu" hidden></div></div>
+      <div class="menu"><button id="btnEdit" class="menubtn" aria-haspopup="true" aria-expanded="false">Edit</button><div class="menupop" id="editMenu" role="menu" hidden></div></div>
+      <div class="menu"><button id="btnView" class="menubtn" aria-haspopup="true" aria-expanded="false">View</button><div class="menupop" id="viewMenu" role="menu" hidden></div></div>
+    </nav>
+    <div class="field picker" id="pickerWrap"><span>Driver</span>
+      <button id="drvImport" title="Import a driver from a WinISD .wdr, a Hornresp driver/record, a spec-sheet PDF or pasted text">Import driver…</button>
+      <select id="drvBrand" aria-label="Brand"><option value="">All brands</option><option value="user">User (imported)</option><option value="bc">B&amp;C</option><option value="eminence">Eminence</option><option value="faital">Faital Pro</option><option value="beyma">Beyma</option><option value="celestion">Celestion</option><option value="lavoce">Lavoce</option><option value="selenium">Selenium</option><optgroup label="Hi-fi (Parts Express)"><option value="aurum">Aurum Cantus</option><option value="dayton">Dayton Audio</option><option value="grs">GRS</option><option value="hivi">HiVi</option><option value="morel">Morel</option><option value="tangband">Tang Band</option><option value="visaton">Visaton</option></optgroup></select>
+      <select id="drvSize" aria-label="Size"><option value="">Any size</option><option value="all8">8–24"</option><option value="8">8"</option><option value="10">10"</option><option value="12">12"</option><option value="15">15"</option><option value="18">18"</option><option value="21">21"</option><option value="24">24"</option><option value="cd" title="Compression drivers and tweeters">HF</option></select>
+      <span class="srch" title="Search the driver library ( / )"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5L21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><input type="search" id="drvSearch" placeholder="Search driver" autocomplete="off" spellcheck="false" aria-label="Search drivers"><button id="drvClear" class="drvclear" title="Clear the picked driver" aria-label="Clear the picked driver" hidden>✕</button><button id="drvDrag" class="drvdrag" title="Drag onto a board to mount the picked driver" aria-label="Drag the picked driver onto a board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h3l6 4v4l-6 4H4z M13 10h4v4h-4z" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></span><div class="list" id="drvList" hidden></div></div>
+    <!-- the presets: listed in File (presetItems), not shown -->
+    <label class="field" style="display: none"><span>Start from</span><select id="preset">
+      <option value="">— preset —</option><option value="tutorial">Tutorial (blank, with the tour)</option><option value="studio">Studio Bass Reflex (LAB 12C)</option><option value="default">18in Tapped Horn</option><option value="th18sbm">18" tapped horn (Speaker Box Maker)</option><option value="h1850">1850 folded horn (Rog Mogale)</option><option value="skram">SKRAM 21" (Josh Ricci)</option><option value="skhorn">Skhorn 2×21" (Josh Ricci)</option><option value="bc118">BC118 (All_1)</option><option value="scooper">Super Scooper 18" (Rog Mogale)</option><option value="scooper21">Super Scooper 21" (Rog Mogale)</option><option value="h186">186 Horn (Rog Mogale)</option><option value="hd15">HD 15 Horn (Rog Mogale)</option><option value="gsub">G Sub 2×18" (Rog Mogale)</option><option value="x1">X1 18" (Rog Mogale)</option><option value="s12bp">S12BP (B&amp;C Speakers)</option><option value="s21hl">S21HL (B&amp;C Speakers)</option><option value="s218bp">S218BP (B&amp;C Speakers)</option>
+    </select></label>
+    <div class="field seg" role="group" aria-label="Grid and units"><span>Grid</span><div id="snapSeg"></div></div>
+    <div class="field seg" role="group" aria-label="Side view"><span>View</span><div id="viewSeg" class="segbox"></div></div>
+    <div class="field seg" role="group" aria-label="Mode"><span>Mode</span><div id="modeSeg" class="segbox"></div></div>
+    <div class="grow"></div>
+  </header>
+  <div class="main">
+    <nav class="tools" id="tools" aria-label="Drawing tools"></nav>
+    <div class="board" id="board">
+      <div class="cabtabs" id="cabTabs" role="tablist" aria-label="Cabinets in this project"></div>
+      <div class="cmdbar" id="cmdBar" hidden>
+        <div class="cmdhist" id="cmdHist" aria-live="polite"></div>
+        <div class="cmdline"><label for="cmdIn" id="cmdPrompt">Command:</label><input type="text" id="cmdIn" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+        <div class="cmdac" id="cmdAc" hidden></div>
+      </div>
+      <div class="vps" id="vps" data-layout="2d">
+        <div class="vp" id="vpTop"><canvas class="c3"></canvas><canvas class="c2"></canvas><button class="vptitle"></button><div class="status"></div></div>
+        <div class="vp" id="vpPersp"><canvas class="c3"></canvas><canvas class="c2"></canvas><button class="vptitle"></button><div class="status"></div></div>
+        <div class="vp" id="vpFront"><canvas class="c3"></canvas><canvas class="c2"></canvas><button class="vptitle"></button><div class="status"></div></div>
+        <div class="vp show" id="vp2d">
+          <canvas class="c3"></canvas>
+          <canvas id="cv"></canvas>
+          <button class="vptitle" id="vpTitle2d"></button>
+          <div class="hud"><div class="chip hint" id="hint"></div></div>
+          <div class="status" id="status"></div>
+        </div>
+      </div>
+      <div class="osbar" id="osBar" hidden></div>
+      <div class="helppanel" id="helpPanel" hidden role="dialog" aria-label="How to use Orthocoustics Slice Lab">
+        <div class="helphead"><b>How to use Orthocoustics Slice Lab</b><button id="helpTour" title="Build a sealed box step by step">Take the tour</button><button id="helpClose" aria-label="Close help" title="Close (Esc)">✕</button></div>
+        <div class="helpbody">
+          <p>Draw the cabinet's <b>side view</b> as 18 mm / ¾" boards, set the width, drop in a driver, and it simulates it with a Hornresp-style 1-D model: SPL, impedance, excursion, group delay, step response, waterfall and max SPL.</p>
+          <h4>Quick start</h4>
+          <ol>
+            <li>A first visit opens on a blank design. The tour (offered each time it opens, and from <b>Take the tour</b> above) builds a box step by step and reads its results. <b>File</b> has ready-made designs: the 18" tapped horn, the SKRAM, the Skhorn and more.</li>
+            <li>Pick a driver at the top: filter by <b>Brand</b> and <b>Size</b>, or click the <b>search box</b> (or press <span class="kbd">/</span>) and type a model, brand or size. It also takes <b>neo</b>, <b>8ohm</b> and limits like <b>fs&lt;35</b>, <b>xmax&gt;10</b>, <b>qts&lt;0.4</b>. <b>Import driver…</b> takes a Hornresp file, WinISD .wdr or a spec sheet PDF.</li>
+            <li>Edit the cabinet here on the left. The curves update as you drag.</li>
+            <li>Read the results on the tabs above the graph (SPL, Impedance, Excursion, Group delay, Step, Decay, Max SPL…).</li>
+            <li><b>File → Download design</b> saves your work. It also auto-saves in this browser.</li>
+          </ol>
+          <h4>Drawing</h4>
+          <ul>
+            <li>These keys pick the toolbar's buttons from the top: <span class="kbd">1</span> select, <span class="kbd">2</span> board, <span class="kbd">3</span> box, <span class="kbd">4</span> see-through wall, <span class="kbd">5</span> curved board, <span class="kbd">6</span> air path, <span class="kbd">7</span> fiberglass, <span class="kbd">8</span> round port, <span class="kbd">H</span> zoom to fit, <span class="kbd">9</span> automatic air paths, <span class="kbd">0</span> centre paths, <span class="kbd">-</span> 3-D view. These are the defaults: <b>Edit → Preferences</b> (<span class="kbd">Ctrl ,</span>) changes them.</li>
+            <li><span class="kbd">2</span> draw a board (click-drag). Snaps to the grid, corners and faces. Grid units at the top: 1", 0.1", cm, mm.</li>
+            <li><span class="kbd">1</span> select. Drag a board's <b>end</b> to stretch it (joined ends follow; <span class="kbd">Shift</span> = that end only), its <b>middle</b> to move it, anywhere else to slide it sideways. It clicks to square / 45° only right on the line; nudge sideways to leave it, or hold <span class="kbd">Alt</span> to turn the angle snap off.</li>
+            <li><span class="kbd">5</span> curved board (bent ply): click its start, click its end, move to bend it and click. Drag the square end handles or the round bend handle to reshape it; select it to set an exact radius.</li>
+            <li>Driver: drag the <b>driver button</b> in the search box onto a board. <span class="kbd">F</span> flips it. Right-click it for front/rear mounting.</li>
+            <li>Right-click a corner to change how two boards join.</li>
+            <li><b>Cabinet width</b> slider, pinned under the chart: how far the side view extends into the screen (driver + 1" to 2 × the driver). Every throat, mouth and port area and every chamber volume scales with it; the line under the slider shows them, and a dashed <b>Before</b> curve shows how far the response moved.</li>
+            <li><b>Design</b> panel (right side, scroll down): board thickness, floor / wall / corner loading.</li>
+            <li>Air paths are found automatically. You don't need to draw them.</li>
+            <li><span class="kbd">Ctrl Z</span> undo · wheel zooms · drag empty space pans · right-drag box-selects (<span class="kbd">Shift</span>: points) · <span class="kbd">H</span> fit · <span class="kbd">?</span> this help.</li>
+          </ul>
+          <h4>The 3-D view</h4>
+          <ul>
+            <li>The <b>cube button</b> in the toolbar shows a 3-D view beside the drawing: the boards extruded across the cabinet width, the side panels (see-through, so the fold shows) and the drivers with their cutouts. It follows the drawing as you edit.</li>
+            <li><b>Drag</b> rotates it, <span class="kbd">Shift</span> + drag pans, <span class="kbd">Ctrl</span> + drag zooms, the wheel zooms. <b>Click a board</b> to select it in the drawing too.</li>
+            <li><b>Click a viewport's name</b> for Wireframe / Shaded / Ghosted, solid or hidden side panels, Top / Front / Right views and a 4-viewport layout. Double-click the name to maximise that viewport, and again to restore.</li>
+          </ul>
+          <div id="helpRhino">
+          <h4>Rhino-style controls (this computer only)</h4>
+          <ul>
+            <li><b>Controls</b> (top bar) switches between <b>Rhino</b> and <b>Classic</b>. The keys under <i>Drawing</i> above are the Classic ones.</li>
+            <li><b>Command line</b>: just start typing, then <span class="kbd">Enter</span> or <span class="kbd">Space</span>. <span class="kbd">M</span> Move · <span class="kbd">Co</span> Copy · <span class="kbd">Ro</span> Rotate · <span class="kbd">Mi</span> Mirror · <span class="kbd">L</span> Line (a board) · <span class="kbd">PL</span> Polyline (boards end to end) · <span class="kbd">Rec</span> Rectangle (box shell) · <span class="kbd">ZS</span> Zoom Selected · <span class="kbd">ZE</span> Zoom Extents · <span class="kbd">U</span> Undo · <span class="kbd">Di</span> Distance · <span class="kbd">SelAll</span> · <span class="kbd">4View</span> · <span class="kbd">MaxViewport</span>. Enter, Space or a right-click repeats the last command; <span class="kbd">Esc</span> cancels.</li>
+            <li><b>Exact sizes</b>: while a command asks for a point, type a distance (<b>24</b>), a point (<b>12,6</b>), a relative point (<b>r12,0</b> or <b>@12,0</b>), or an angle (<b>&lt;45</b>, <b>24&lt;45</b>), in the grid's units.</li>
+            <li><b>Mouse</b>: in the drawing <span class="kbd">Space</span>-drag pans, right-drag box-selects (<span class="kbd">Shift</span>: the points inside), middle-drag moves the slice; right-drag rotates the Perspective view; <span class="kbd">Shift</span> + right-drag pans, <span class="kbd">Ctrl</span> + right-drag zooms, the wheel zooms. Click selects, <span class="kbd">Shift</span> adds, <span class="kbd">Ctrl</span> removes. Drag a box left-to-right for a window, right-to-left for a crossing selection.</li>
+            <li><b>Status bar</b>: Grid Snap (<span class="kbd">F9</span>), Ortho (<span class="kbd">F8</span>, or hold <span class="kbd">Shift</span>) and Osnap. <span class="kbd">Alt</span> while dragging a board end moves that end only.</li>
+          </ul>
+          </div>
+          <h4>Handy extras</h4>
+          <ul>
+            <li><b>Power slider</b> (left of the graph, 1 W–10 kW, on every tab): scales SPL, excursion and air velocity; anything past Xmax turns <b class="bad">red</b>.</li>
+            <li><b>DSP bar</b>: HPF/LPF (Butterworth, LR, Bessel up to 48 dB/oct) + 6 PEQs, with the filter curve shown in green.</li>
+            <li><b>Target</b>: drag orange EQ-style handles to the response you want, then <b>Auto-tune re-design</b> reshapes the cabinet to match.</li>
+            <li><b>Pin curve</b> to compare before and after.</li>
+            <li><b>Quantize the build</b> (Design panel) rounds everything to whole mm and 5° angles before you cut.</li>
+            <li>Export: cut list, DXF side profile, CSV response, and the equivalent Hornresp inputs to cross-check.</li>
+            <li>Presets: 18" tapped horn (Speaker Box Maker), 1850 folded horn (Rog Mogale), SKRAM 21" and Skhorn 2×21" (Josh Ricci), BC118 (All_1), Super Scooper 18" and 21", 186 Horn, HD 15 Horn, G Sub and X1 (Rog Mogale), S12BP, S21HL and S218BP (B&amp;C Speakers).</li>
+          </ul>
+          <h4>Limits</h4>
+          <p>It's a 1-D plane-wave model like Hornresp (checked against Hornresp exports: 0.00 dB on a front-loaded horn, ~0.05 dB on a vented box). It doesn't model panel flex, port compression or driver non-linearity, so treat the red over-excursion areas as "not actually reachable". The preset designs are traced approximations for simulation; build from the designers' own plans.</p>
+          <p class="note">Full manual and source: <a href="https://github.com/SpPank/orthocoustics-slice-lab" target="_blank" rel="noopener">github.com/SpPank/orthocoustics-slice-lab</a></p>
+        </div>
+      </div>
+    </div>
+    <div class="splitter" id="splitter" role="separator" aria-orientation="vertical" aria-label="Resize the side panel" tabindex="0" title="Drag to resize · double-click to reset"></div>
+    <aside class="side">
+      <div class="sidetop" id="sideTop">
+        <div class="tabs" id="tabs"></div>
+        <div class="chartrow"><div class="pwrcol" id="pwrCol" hidden></div><div class="chartwrap"><canvas id="chart"></canvas><div class="dbbar" id="dbBar" hidden></div><div class="fbar" id="fBar"></div></div></div>
+        <div class="legend" id="legend"></div>
+        <div class="wbar" id="widthBar"></div>
+      </div>
+      <div class="sidescroll" id="sideScroll">
+        <div class="propsed" id="propsEd" aria-label="Properties"></div>
+        <div class="legend legend2" id="legend2" hidden></div>
+        <div id="foldHome" hidden><div class="outliner" id="outliner" aria-label="Outliner"></div><div class="propshead" id="objHead">Object properties</div><div class="insp" id="insp"></div><div class="propshead" id="cabHead">Cabinet properties</div><div class="stats" id="stats"></div><div class="insp" id="cabInsp"></div><div class="propshead" id="sysHead">System properties</div><div class="insp" id="sysInsp"></div></div>
+      </div>
+    </aside>
+  </div>
+</div>
+<input type="file" id="fileIn" accept=".json,.wdr,.txt" multiple hidden>
+<script>/*LIB*/</script>
+<script>/*CORE*/</script>
+<script>/*GEOM*/</script>
+<script>/*V3D*/</script>
+<script>/*APP*/</script>

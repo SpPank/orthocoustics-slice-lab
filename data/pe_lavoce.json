@@ -1,0 +1,2833 @@
+[
+ {
+  "brand": "Lavoce",
+  "model": "SAF184.03",
+  "sku": "293-730",
+  "url": "https://www.parts-express.com/LaVoce-SAF184.03-18-Subwoofer-8-Ohm-293-730",
+  "size_in": 18.0,
+  "nominal_ohms": 8.0,
+  "Fs": 38.0,
+  "Re": 5.8,
+  "Le_mH": 1.98,
+  "Qms": 6.39,
+  "Qes": 0.44,
+  "Qts": 0.42,
+  "Vas_L": 143.23,
+  "Sd_cm2": 1225.0,
+  "Mms_g": 255.5,
+  "Bl": 28.0,
+  "Cms_mm_per_N": 0.11,
+  "Xmax_mm": 12.1,
+  "Pe_W": 1500.0,
+  "SPL_dB": 96.0,
+  "price_usd": 369.0,
+  "source": "product_page",
+  "pe_title": "LaVoce SAF184.03 18\" Subwoofer 8 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "96dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/293-730--lavoce-saf184.03-specifications.pdf",
+  "drawing_url": null,
+  "data_warnings": [],
+  "dims": {
+   "outer_dia": 460,
+   "cutout_dia": 422.6,
+   "cutout_dia_rear": null,
+   "bolt_circle": 442,
+   "bolt_count": 8,
+   "bolt_hole_dia": 8,
+   "depth_total": 227.4,
+   "flange_thickness": 17.4,
+   "magnet_dia": 220,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 8.5,
+   "vc_dia": 100.0,
+   "basket_dia": 422.6
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the dimension drawing printed on the Lavoce spec sheet linked from PE (saved as 293-730--lavoce-saf184.03-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found). depth_total = overall depth incl. flange; depth behind mounting flange = 210 mm; flange_thickness derived as depth_total minus depth behind flange; cutout_dia = basket diameter dimensioned on side view (matches PE baffle cutout); magnet_dia = rear motor diameter on side view; displacement_L = driver displacement volume from the spec sheet",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://lavocespeakers.com/product/saf184-03/",
+   "changed": {
+    "Fs": [
+     30.0,
+     38.0
+    ],
+    "Qes": [
+     0.34,
+     0.44
+    ],
+    "Qms": [
+     6.7,
+     6.39
+    ],
+    "Qts": [
+     0.32,
+     0.42
+    ],
+    "Vas_L": [
+     244.94,
+     143.23
+    ],
+    "Xmax_mm": [
+     13.0,
+     12.1
+    ],
+    "Mms_g": [
+     250.0,
+     255.5
+    ],
+    "Le_mH": [
+     2.1,
+     1.98
+    ],
+    "dims.vc_dia": [
+     null,
+     100.0
+    ],
+    "dims.basket_dia": [
+     null,
+     422.6
+    ]
+   },
+   "why": "lavocespeakers.com product page (saf184-03, 8 ohm) spec table; dimensions from the page's dimension drawing (side view: basket diameter behind the flange = basket_dia, the flange's own thickness = overall depth minus depth behind the flange, motor diameter = magnet_dia); the site T/S are a revision of the older PE datasheet (Fs 30.0 -> 38.0, Vas_L 244.94 -> 143.23, Qts 0.32 -> 0.42); the site response/impedance graph matches the new values"
+  }
+ },
+ {
+  "brand": "Lavoce",
+  "model": "SAN214.50",
+  "sku": "293-818",
+  "url": "https://www.parts-express.com/Lavoce-SAN214.50-4-21-Subwoofer-293-818",
+  "size_in": 21.0,
+  "nominal_ohms": 4.0,
+  "Fs": 32.0,
+  "Re": 3.4,
+  "Le_mH": 3.6,
+  "Qms": 6.35,
+  "Qes": 0.29,
+  "Qts": 0.27,
+  "Vas_L": 230.39,
+  "Sd_cm2": 1661.9,
+  "Mms_g": 434.93,
+  "Bl": 32.1,
+  "Cms_mm_per_N": 0.06,
+  "Xmax_mm": 15.5,
+  "Pe_W": 1700.0,
+  "SPL_dB": 97.0,
+  "price_usd": 729.0,
+  "source": "product_page",
+  "pe_title": "LaVoce SAN214.50-4 21\" Subwoofer 4 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "97dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/293-818--lavoce-san214.50-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE page omits Mms; spec sheet gives 434.93 g (not carried into a spec_sheet record because no PE T/S value differs >1%)",
+   "PE description text says 98 dB but spec table and sheet say 97 dB",
+   "Mms filled in from the spec sheet (PE page omits it)"
+  ],
+  "dims": {
+   "outer_dia": 547,
+   "cutout_dia": 507.3,
+   "cutout_dia_rear": null,
+   "bolt_circle": 525,
+   "bolt_count": 8,
+   "bolt_hole_dia": 9,
+   "depth_total": 258.7,
+   "flange_thickness": 17.5,
+   "magnet_dia": 168,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 10.3,
+   "vc_dia": 115.0,
+   "basket_dia": 507.3
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the dimension drawing printed on the Lavoce spec sheet linked from PE (saved as 293-818--lavoce-san214.50-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found). depth_total = overall depth incl. flange; depth behind mounting flange = 241.2 mm; flange_thickness derived as depth_total minus depth behind flange; cutout_dia = basket diameter dimensioned on side view (matches PE baffle cutout); magnet_dia = rear motor diameter on side view; displacement_L = driver displacement volume from the spec sheet; bolt holes are slots 9 x 10.5 mm (bolt_hole_dia = slot width)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://lavocespeakers.com/product/san214-50-2/",
+   "changed": {
+    "Fs": [
+     30.0,
+     32.0
+    ],
+    "Qes": [
+     0.25,
+     0.29
+    ],
+    "Qms": [
+     6.02,
+     6.35
+    ],
+    "Qts": [
+     0.24,
+     0.27
+    ],
+    "Vas_L": [
+     246.64,
+     230.39
+    ],
+    "Bl": [
+     33.87,
+     32.1
+    ],
+    "Le_mH": [
+     3.32,
+     3.6
+    ],
+    "dims.vc_dia": [
+     null,
+     115.0
+    ],
+    "dims.basket_dia": [
+     null,
+     507.3
+    ]
+   },
+   "why": "lavocespeakers.com product page (san214-50-2, 4 ohm) spec table; dimensions from the page's dimension drawing (side view: basket diameter behind the flange = basket_dia, the flange's own thickness = overall depth minus depth behind the flange, motor diameter = magnet_dia); the site T/S are a revision of the older PE datasheet (Qts 0.24 -> 0.27); the site response/impedance graph matches the new values"
+  }
+ },
+ {
+  "brand": "Lavoce",
+  "model": "SAF184.02",
+  "sku": "293-728",
+  "url": "https://www.parts-express.com/LaVoce-SAF184.02-18-Subwoofer-8-Ohm-293-728",
+  "size_in": 18.0,
+  "nominal_ohms": 8.0,
+  "Fs": 38.0,
+  "Re": 4.9,
+  "Le_mH": 1.69,
+  "Qms": 6.48,
+  "Qes": 0.43,
+  "Qts": 0.41,
+  "Vas_L": 136.63,
+  "Sd_cm2": 1150.0,
+  "Mms_g": 239.2,
+  "Bl": 25.5,
+  "Cms_mm_per_N": 0.07,
+  "Xmax_mm": 8.4,
+  "Pe_W": 1200.0,
+  "SPL_dB": 96.5,
+  "price_usd": 319.0,
+  "source": "product_page",
+  "pe_title": "LaVoce SAF184.02 18\" Subwoofer 8 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "97dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/293-728--lavoce-saf184.02-specifications.pdf",
+  "drawing_url": null,
+  "data_warnings": [],
+  "dims": {
+   "outer_dia": 460,
+   "cutout_dia": 422.6,
+   "cutout_dia_rear": null,
+   "bolt_circle": 442,
+   "bolt_count": 8,
+   "bolt_hole_dia": 8,
+   "depth_total": 215.2,
+   "flange_thickness": 17.4,
+   "magnet_dia": 220,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 8.5,
+   "vc_dia": 100.0,
+   "basket_dia": 422.6
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the dimension drawing printed on the Lavoce spec sheet linked from PE (saved as 293-728--lavoce-saf184.02-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found). depth_total = overall depth incl. flange; depth behind mounting flange = 197.8 mm; flange_thickness derived as depth_total minus depth behind flange; cutout_dia = basket diameter dimensioned on side view (matches PE baffle cutout); magnet_dia = rear motor diameter on side view; displacement_L = driver displacement volume from the spec sheet",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://lavocespeakers.com/product/saf184-02/",
+   "changed": {
+    "Re": [
+     4.8,
+     4.9
+    ],
+    "Qes": [
+     0.46,
+     0.43
+    ],
+    "Qms": [
+     10.2,
+     6.48
+    ],
+    "Qts": [
+     0.44,
+     0.41
+    ],
+    "Vas_L": [
+     150.08,
+     136.63
+    ],
+    "Sd_cm2": [
+     1225.0,
+     1150.0
+    ],
+    "Mms_g": [
+     250.0,
+     239.2
+    ],
+    "Bl": [
+     24.9,
+     25.5
+    ],
+    "Le_mH": [
+     1.9,
+     1.69
+    ],
+    "SPL_dB": [
+     97.0,
+     96.5
+    ],
+    "dims.vc_dia": [
+     null,
+     100.0
+    ],
+    "dims.basket_dia": [
+     null,
+     422.6
+    ]
+   },
+   "why": "lavocespeakers.com product page (saf184-02, 8 ohm) spec table; dimensions from the page's dimension drawing (side view: basket diameter behind the flange = basket_dia, the flange's own thickness = overall depth minus depth behind the flange, motor diameter = magnet_dia)"
+  }
+ },
+ {
+  "brand": "Lavoce",
+  "model": "WAF154.00",
+  "sku": "293-725",
+  "url": "https://www.parts-express.com/LaVoce-WAF154.00-15-Subwoofer-8-Ohm-293-725",
+  "size_in": 15.0,
+  "nominal_ohms": 8.0,
+  "Fs": 38.0,
+  "Re": 5.8,
+  "Le_mH": 1.88,
+  "Qms": 5.7,
+  "Qes": 0.31,
+  "Qts": 0.29,
+  "Vas_L": 109.68,
+  "Sd_cm2": 855.0,
+  "Mms_g": 167.0,
+  "Bl": 27.3,
+  "Cms_mm_per_N": 0.1,
+  "Xmax_mm": 12.1,
+  "Pe_W": 1500.0,
+  "SPL_dB": 96.0,
+  "price_usd": 339.0,
+  "source": "product_page",
+  "pe_title": "LaVoce WAF154.00 15\" Subwoofer 8 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "96dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/293-725--lavoce-waf154.00-specifications.pdf",
+  "drawing_url": null,
+  "data_warnings": [],
+  "dims": {
+   "outer_dia": 393,
+   "cutout_dia": 353.8,
+   "cutout_dia_rear": null,
+   "bolt_circle": 373,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.3,
+   "depth_total": 196.3,
+   "flange_thickness": 14.3,
+   "magnet_dia": 220,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 5.4,
+   "vc_dia": 100.0,
+   "basket_dia": 353.8
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the dimension drawing printed on the Lavoce spec sheet linked from PE (saved as 293-725--lavoce-waf154.00-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found). depth_total = overall depth incl. flange; depth behind mounting flange = 182 mm; flange_thickness derived as depth_total minus depth behind flange; cutout_dia = basket diameter dimensioned on side view (matches PE baffle cutout); magnet_dia = rear motor diameter on side view; displacement_L = driver displacement volume from the spec sheet",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://lavocespeakers.com/product/waf154-00/",
+   "changed": {
+    "Vas_L": [
+     103.07,
+     109.68
+    ],
+    "Sd_cm2": [
+     830.0,
+     855.0
+    ],
+    "Le_mH": [
+     1.8,
+     1.88
+    ],
+    "dims.vc_dia": [
+     null,
+     100.0
+    ],
+    "dims.basket_dia": [
+     null,
+     353.8
+    ]
+   },
+   "why": "lavocespeakers.com product page (waf154-00, 8 ohm) spec table; dimensions from the page's dimension drawing (side view: basket diameter behind the flange = basket_dia, the flange's own thickness = overall depth minus depth behind the flange, motor diameter = magnet_dia)"
+  }
+ },
+ {
+  "brand": "Lavoce",
+  "model": "SAF184.50",
+  "sku": "293-752",
+  "url": "https://www.parts-express.com/LaVoce-SAF184.50-18-Professional-Subwoofer-Driver-8-Ohm-293-752",
+  "size_in": 18.0,
+  "nominal_ohms": 8.0,
+  "Fs": 36.0,
+  "Re": 5.4,
+  "Le_mH": 2.5,
+  "Qms": 5.59,
+  "Qes": 0.38,
+  "Qts": 0.36,
+  "Vas_L": 136.92,
+  "Sd_cm2": 1225.0,
+  "Mms_g": 300.11,
+  "Bl": 30.72,
+  "Cms_mm_per_N": 0.08,
+  "Xmax_mm": 12.5,
+  "Pe_W": 1800.0,
+  "SPL_dB": 96.0,
+  "price_usd": 449.0,
+  "source": "product_page",
+  "pe_title": "LaVoce SAF184.50 18\" Professional Subwoofer Driver 8 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "96.5dB 2.83V/1m",
+  "spec_sheet_url": "https://lavocespeakers.com/pdf/2004/saf184-50/",
+  "drawing_url": null,
+  "data_warnings": [
+   "no spec sheet on the PE product page; spec_sheet record from Lavoce official datasheet",
+   "PE 'Depth' 9.96 in (253 mm) is actually the magnet diameter; drawing overall depth is 224.8 mm",
+   "Lavoce datasheet differs materially from PE page: Vas 136.9 vs 162 L, Mms 300 vs 271 g, Cms 0.065 vs 0.08, Le 2.5 vs 2.8 mH, Qts 0.36 vs 0.33"
+  ],
+  "dims": {
+   "outer_dia": 460,
+   "cutout_dia": 422.6,
+   "cutout_dia_rear": null,
+   "bolt_circle": 442,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.5,
+   "depth_total": 224.8,
+   "flange_thickness": 17.4,
+   "magnet_dia": 253,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 8.46,
+   "vc_dia": 115.0,
+   "basket_dia": 422.6
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the dimension drawing printed on the Lavoce official datasheet (saved as 293-752--lavoce-saf184.50-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found). depth_total = overall depth incl. flange; depth behind mounting flange = 207.4 mm; flange_thickness derived as depth_total minus depth behind flange; cutout_dia = basket diameter dimensioned on side view (matches PE baffle cutout); magnet_dia = rear motor diameter on side view; displacement_L = driver displacement volume from the spec sheet; bolt holes are slots 6.5 x 9.5 mm (bolt_hole_dia = slot width)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://lavocespeakers.com/product/saf184-50/",
+   "changed": {
+    "Fs": [
+     35.0,
+     36.0
+    ],
+    "Re": [
+     5.55,
+     5.4
+    ],
+    "Qes": [
+     0.35,
+     0.38
+    ],
+    "Qms": [
+     5.4,
+     5.59
+    ],
+    "Qts": [
+     0.33,
+     0.36
+    ],
+    "Vas_L": [
+     161.97,
+     136.92
+    ],
+    "Mms_g": [
+     271.0,
+     300.11
+    ],
+    "Le_mH": [
+     2.8,
+     2.5
+    ],
+    "SPL_dB": [
+     96.5,
+     96.0
+    ],
+    "dims.vc_dia": [
+     null,
+     115.0
+    ],
+    "dims.basket_dia": [
+     null,
+     422.6
+    ]
+   },
+   "why": "lavocespeakers.com product page (saf184-50, 8 ohm) spec table; dimensions from the page's dimension drawing (side view: basket diameter behind the flange = basket_dia, the flange's own thickness = overall depth minus depth behind the flange, motor diameter = magnet_dia); the site T/S are a revision of the older PE datasheet (Vas_L 161.97 -> 136.92); the site response/impedance graph matches the new values; Fs: our rows differ (product_page=35.0, spec_sheet=36.0); Re: our rows differ (product_page=5.55, spec_sheet=5.4); Qes: our rows differ (product_page=0.35, spec_sheet=0.38); Qms: our rows differ (product_page=5.4, spec_sheet=5.59); Qts: our rows differ (product_page=0.33, spec_sheet=0.36); Vas_L: our rows differ (product_page=161.97, spec_sheet=136.92); Mms_g: our rows differ (product_page=271.0, spec_sheet=300.11); Le_mH: our rows differ (product_page=2.8, spec_sheet=2.5); SPL_dB: our rows differ (product_page=96.5, spec_sheet=96.0)"
+  }
+ },
+ {
+  "brand": "Lavoce",
+  "model": "SAF184.50",
+  "sku": "293-752",
+  "url": "https://www.parts-express.com/LaVoce-SAF184.50-18-Professional-Subwoofer-Driver-8-Ohm-293-752",
+  "size_in": 18.0,
+  "nominal_ohms": 8.0,
+  "Fs": 36.0,
+  "Re": 5.4,
+  "Le_mH": 2.5,
+  "Qms": 5.59,
+  "Qes": 0.38,
+  "Qts": 0.36,
+  "Vas_L": 136.92,
+  "Sd_cm2": 1220.0,
+  "Mms_g": 300.11,
+  "Bl": 30.9,
+  "Cms_mm_per_N": 0.065,
+  "Xmax_mm": 12.5,
+  "Pe_W": 1800.0,
+  "SPL_dB": 96.0,
+  "price_usd": 449.0,
+  "source": "spec_sheet",
+  "pe_title": "LaVoce SAF184.50 18\" Professional Subwoofer Driver 8 Ohm",
+  "pe_power_label": "AES",
+  "pe_sensitivity_ref": "96.5dB 2.83V/1m",
+  "spec_sheet_url": "https://lavocespeakers.com/pdf/2004/saf184-50/",
+  "diffs": {
+   "Fs": [
+    35.0,
+    36.0
+   ],
+   "Re": [
+    5.55,
+    5.4
+   ],
+   "Le_mH": [
+    2.8,
+    2.5
+   ],
+   "Qms": [
+    5.4,
+    5.59
+   ],
+   "Qes": [
+    0.35,
+    0.38
+   ],
+   "Qts": [
+    0.33,
+    0.36
+   ],
+   "Vas_L": [
+    161.97,
+    136.92
+   ],
+   "Mms_g": [
+    271.0,
+    300.11
+   ],
+   "Cms_mm_per_N": [
+    0.08,
+    0.065
+   ]
+  },
+  "drawing_url": null,
+  "data_warnings": [
+   "no spec sheet on the PE product page; spec_sheet record from Lavoce official datasheet",
+   "PE 'Depth' 9.96 in (253 mm) is actually the magnet diameter; drawing overall depth is 224.8 mm",
+   "Lavoce datasheet differs materially from PE page: Vas 136.9 vs 162 L, Mms 300 vs 271 g, Cms 0.065 vs 0.08, Le 2.5 vs 2.8 mH, Qts 0.36 vs 0.33"
+  ],
+  "dims": {
+   "outer_dia": 460,
+   "cutout_dia": 422.6,
+   "cutout_dia_rear": null,
+   "bolt_circle": 442,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.5,
+   "depth_total": 224.8,
+   "flange_thickness": 17.4,
+   "magnet_dia": 253,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 8.46,
+   "vc_dia": 115.0,
+   "basket_dia": 422.6
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the dimension drawing printed on the Lavoce official datasheet (saved as 293-752--lavoce-saf184.50-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found). depth_total = overall depth incl. flange; depth behind mounting flange = 207.4 mm; flange_thickness derived as depth_total minus depth behind flange; cutout_dia = basket diameter dimensioned on side view (matches PE baffle cutout); magnet_dia = rear motor diameter on side view; displacement_L = driver displacement volume from the spec sheet; bolt holes are slots 6.5 x 9.5 mm (bolt_hole_dia = slot width)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://lavocespeakers.com/product/saf184-50/",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     115.0
+    ],
+    "dims.basket_dia": [
+     null,
+     422.6
+    ]
+   },
+   "why": "lavocespeakers.com product page (saf184-50, 8 ohm) spec table; dimensions from the page's dimension drawing (side view: basket diameter behind the flange = basket_dia, the flange's own thickness = overall depth minus depth behind the flange, motor diameter = magnet_dia); the site T/S are a revision of the older PE datasheet (Vas_L 161.97 -> 136.92); the site response/impedance graph matches the new values; Fs: our rows differ (product_page=35.0, spec_sheet=36.0); Re: our rows differ (product_page=5.55, spec_sheet=5.4); Qes: our rows differ (product_page=0.35, spec_sheet=0.38); Qms: our rows differ (product_page=5.4, spec_sheet=5.59); Qts: our rows differ (product_page=0.33, spec_sheet=0.36); Vas_L: our rows differ (product_page=161.97, spec_sheet=136.92); Mms_g: our rows differ (product_page=271.0, spec_sheet=300.11); Le_mH: our rows differ (product_page=2.8, spec_sheet=2.5); SPL_dB: our rows differ (product_page=96.5, spec_sheet=96.0)"
+  }
+ },
+ {
+  "brand": "Lavoce",
+  "model": "SAN214.50",
+  "sku": "293-732",
+  "url": "https://www.parts-express.com/LaVoce-SAN214.50-21-Neodymium-Subwoofer-8-Ohm-293-732",
+  "size_in": 21.0,
+  "nominal_ohms": 8.0,
+  "Fs": 33.0,
+  "Re": 5.2,
+  "Le_mH": 4.7,
+  "Qms": 6.14,
+  "Qes": 0.29,
+  "Qts": 0.28,
+  "Vas_L": 218.27,
+  "Sd_cm2": 1661.0,
+  "Mms_g": 426.9,
+  "Bl": 39.0,
+  "Cms_mm_per_N": 0.06,
+  "Xmax_mm": 15.5,
+  "Pe_W": 1700.0,
+  "SPL_dB": 98.0,
+  "price_usd": 729.0,
+  "source": "product_page",
+  "pe_title": "LaVoce SAN214.50 21\" Neodymium Subwoofer 8 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "98.5dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/293-732--lavoce-san214.50-specifications.pdf",
+  "drawing_url": null,
+  "data_warnings": [],
+  "dims": {
+   "outer_dia": 547,
+   "cutout_dia": 507.3,
+   "cutout_dia_rear": null,
+   "bolt_circle": 525,
+   "bolt_count": 8,
+   "bolt_hole_dia": 8,
+   "depth_total": 258.7,
+   "flange_thickness": 17.5,
+   "magnet_dia": 168,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 10.3,
+   "vc_dia": 115.0,
+   "basket_dia": 507.3
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the dimension drawing printed on the Lavoce spec sheet linked from PE (saved as 293-732--lavoce-san214.50-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found). depth_total = overall depth incl. flange; depth behind mounting flange = 241.2 mm; flange_thickness derived as depth_total minus depth behind flange; cutout_dia = basket diameter dimensioned on side view (matches PE baffle cutout); magnet_dia = rear motor diameter on side view; displacement_L = driver displacement volume from the spec sheet; bolt holes are slots 8 x 9.5 mm (bolt_hole_dia = slot width)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://lavocespeakers.com/product/san214-50/",
+   "changed": {
+    "Fs": [
+     30.0,
+     33.0
+    ],
+    "Qes": [
+     0.28,
+     0.29
+    ],
+    "Qms": [
+     5.5,
+     6.14
+    ],
+    "Qts": [
+     0.26,
+     0.28
+    ],
+    "Vas_L": [
+     225.97,
+     218.27
+    ],
+    "Mms_g": [
+     388.0,
+     426.9
+    ],
+    "SPL_dB": [
+     98.5,
+     98.0
+    ],
+    "dims.vc_dia": [
+     null,
+     115.0
+    ],
+    "dims.basket_dia": [
+     null,
+     507.3
+    ]
+   },
+   "why": "lavocespeakers.com product page (san214-50, 8 ohm) spec table; dimensions from the page's dimension drawing (side view: basket diameter behind the flange = basket_dia, the flange's own thickness = overall depth minus depth behind the flange, motor diameter = magnet_dia)"
+  }
+ },
+ {
+  "brand": "Lavoce",
+  "model": "SSF102.50L",
+  "sku": "293-786",
+  "url": "https://www.parts-express.com/Lavoce-SSF102.50L-10-Paper-Cone-Subwoofer-293-786",
+  "size_in": 10.0,
+  "nominal_ohms": 8.0,
+  "Fs": 44.0,
+  "Re": 5.7,
+  "Le_mH": 1.33,
+  "Qms": 5.6,
+  "Qes": 0.53,
+  "Qts": 0.48,
+  "Vas_L": 30.68,
+  "Sd_cm2": 350.0,
+  "Mms_g": 75.02,
+  "Bl": 14.71,
+  "Cms_mm_per_N": 0.137,
+  "Xmax_mm": 11.5,
+  "Pe_W": 400.0,
+  "SPL_dB": 90.5,
+  "price_usd": 145.0,
+  "source": "product_page",
+  "pe_title": "LaVoce SSF102.50L 10\" Paper Cone Subwoofer",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "91.5dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/293-786--lavoce-ssf102.50l-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE 'Depth' 5.00 in = depth behind flange (127 mm); overall depth incl. flange is 138.8 mm"
+  ],
+  "dims": {
+   "outer_dia": 256.1,
+   "cutout_dia": 229.8,
+   "cutout_dia_rear": null,
+   "bolt_circle": 245,
+   "bolt_count": 8,
+   "bolt_hole_dia": 5.5,
+   "depth_total": 139.9,
+   "flange_thickness": 12.9,
+   "magnet_dia": 170,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 1.6,
+   "vc_dia": 65.0,
+   "basket_dia": 229.8
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the dimension drawing printed on the Lavoce spec sheet linked from PE (saved as 293-786--lavoce-ssf102.50l-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found). depth_total = overall depth incl. flange; depth behind mounting flange = 127 mm; flange_thickness derived as depth_total minus depth behind flange; cutout_dia = basket diameter dimensioned on side view (matches PE baffle cutout); magnet_dia = rear motor diameter on side view; displacement_L = driver displacement volume from the spec sheet; bolt holes are slots 5.5 x 8 mm (bolt_hole_dia = slot width)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://lavocespeakers.com/product/ssf102-50l/",
+   "changed": {
+    "Fs": [
+     50.0,
+     44.0
+    ],
+    "Re": [
+     5.5,
+     5.7
+    ],
+    "Qms": [
+     4.67,
+     5.6
+    ],
+    "Vas_L": [
+     25.49,
+     30.68
+    ],
+    "Sd_cm2": [
+     363.05,
+     350.0
+    ],
+    "Bl": [
+     15.54,
+     14.71
+    ],
+    "Le_mH": [
+     1.22,
+     1.33
+    ],
+    "SPL_dB": [
+     91.5,
+     90.5
+    ],
+    "dims.vc_dia": [
+     null,
+     65.0
+    ],
+    "dims.basket_dia": [
+     null,
+     229.8
+    ],
+    "dims.depth_total": [
+     138.8,
+     139.9
+    ],
+    "dims.flange_thickness": [
+     11.8,
+     12.9
+    ]
+   },
+   "why": "lavocespeakers.com product page (ssf102-50l, 8 ohm) spec table; dimensions from the page's dimension drawing (side view: basket diameter behind the flange = basket_dia, the flange's own thickness = overall depth minus depth behind the flange, motor diameter = magnet_dia); the site T/S are a revision of the older PE datasheet (Fs 50.0 -> 44.0, Vas_L 25.49 -> 30.68); the site response/impedance graph matches the new values"
+  }
+ },
+ {
+  "brand": "Lavoce",
+  "model": "SAN184.03",
+  "sku": "293-731",
+  "url": "https://www.parts-express.com/LaVoce-SAN184.03-18-Subwoofer-8-Ohm-293-731",
+  "size_in": 18.0,
+  "nominal_ohms": 8.0,
+  "Fs": 36.0,
+  "Re": 5.7,
+  "Le_mH": 2.1,
+  "Qms": 5.64,
+  "Qes": 0.44,
+  "Qts": 0.42,
+  "Vas_L": 159.99,
+  "Sd_cm2": 1225.0,
+  "Mms_g": 261.0,
+  "Bl": 27.2,
+  "Cms_mm_per_N": 0.07,
+  "Xmax_mm": 12.5,
+  "Pe_W": 1500.0,
+  "SPL_dB": 96.0,
+  "price_usd": 489.0,
+  "source": "product_page",
+  "pe_title": "LaVoce SAN184.03 18\" Neodymium Subwoofer 8 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "96dB 2.83V/1m",
+  "spec_sheet_url": "https://lavocespeakers.com/pdf/1994/san184-03/",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE's linked spec sheet (293-731--lavoce-san184.03-specifications.pdf) is actually the SAF184.03 (ferrite) sheet, byte-for-byte identical text to 293-730's; spec_sheet record uses the current Lavoce official SAN184.03 datasheet instead",
+   "Lavoce datasheet differs materially from PE page: Qms 5.64 vs 7.8, Xmax 12.5 vs 13 mm, Vas 158 vs 160 L, Re 5.7 vs 5.5 (PE values may be from an older revision)"
+  ],
+  "dims": {
+   "outer_dia": 460,
+   "cutout_dia": 422.6,
+   "cutout_dia_rear": null,
+   "bolt_circle": 442,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.2,
+   "depth_total": 225.1,
+   "flange_thickness": 17.4,
+   "magnet_dia": 150,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 7.8,
+   "vc_dia": 100.0,
+   "basket_dia": 422.6
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the dimension drawing printed on the Lavoce official datasheet (saved as 293-731--lavoce-san184.03-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found). depth_total = overall depth incl. flange; depth behind mounting flange = 207.7 mm; flange_thickness derived as depth_total minus depth behind flange; cutout_dia = basket diameter dimensioned on side view (matches PE baffle cutout); magnet_dia = rear motor diameter on side view; displacement_L = driver displacement volume from the spec sheet; bolt holes are slots 6.2 x 9.5 mm (bolt_hole_dia = slot width); Lavoce product page also shows a JPG drawing (KKG027_SAN184.03-8_REV.J.jpg), not downloaded (not a PDF)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://lavocespeakers.com/product/san184-03/",
+   "changed": {
+    "Re": [
+     5.5,
+     5.7
+    ],
+    "Qms": [
+     7.8,
+     5.64
+    ],
+    "Xmax_mm": [
+     13.0,
+     12.5
+    ],
+    "dims.vc_dia": [
+     null,
+     100.0
+    ],
+    "dims.basket_dia": [
+     null,
+     422.6
+    ]
+   },
+   "why": "lavocespeakers.com product page (san184-03, 8 ohm) spec table; dimensions from the page's dimension drawing (side view: basket diameter behind the flange = basket_dia, the flange's own thickness = overall depth minus depth behind the flange, motor diameter = magnet_dia); Re: our rows differ (product_page=5.5, spec_sheet=5.7); Qms: our rows differ (product_page=7.8, spec_sheet=5.64); Xmax_mm: our rows differ (product_page=13.0, spec_sheet=12.5)"
+  }
+ },
+ {
+  "brand": "Lavoce",
+  "model": "SAN184.03",
+  "sku": "293-731",
+  "url": "https://www.parts-express.com/LaVoce-SAN184.03-18-Subwoofer-8-Ohm-293-731",
+  "size_in": 18.0,
+  "nominal_ohms": 8.0,
+  "Fs": 36.0,
+  "Re": 5.7,
+  "Le_mH": 2.13,
+  "Qms": 5.64,
+  "Qes": 0.44,
+  "Qts": 0.41,
+  "Vas_L": 157.98,
+  "Sd_cm2": 1220.0,
+  "Mms_g": 259.28,
+  "Bl": 27.75,
+  "Cms_mm_per_N": 0.075,
+  "Xmax_mm": 12.5,
+  "Pe_W": 1500.0,
+  "SPL_dB": 96.0,
+  "price_usd": 489.0,
+  "source": "spec_sheet",
+  "pe_title": "LaVoce SAN184.03 18\" Neodymium Subwoofer 8 Ohm",
+  "pe_power_label": "AES",
+  "pe_sensitivity_ref": "96dB 2.83V/1m",
+  "spec_sheet_url": "https://lavocespeakers.com/pdf/1994/san184-03/",
+  "diffs": {
+   "Re": [
+    5.5,
+    5.7
+   ],
+   "Le_mH": [
+    2.1,
+    2.13
+   ],
+   "Qms": [
+    7.8,
+    5.64
+   ],
+   "Qts": [
+    0.42,
+    0.41
+   ],
+   "Vas_L": [
+    159.99,
+    157.98
+   ],
+   "Bl": [
+    27.2,
+    27.75
+   ],
+   "Xmax_mm": [
+    13.0,
+    12.5
+   ],
+   "Cms_mm_per_N": [
+    0.07,
+    0.075
+   ]
+  },
+  "drawing_url": null,
+  "data_warnings": [
+   "PE's linked spec sheet (293-731--lavoce-san184.03-specifications.pdf) is actually the SAF184.03 (ferrite) sheet, byte-for-byte identical text to 293-730's; spec_sheet record uses the current Lavoce official SAN184.03 datasheet instead",
+   "Lavoce datasheet differs materially from PE page: Qms 5.64 vs 7.8, Xmax 12.5 vs 13 mm, Vas 158 vs 160 L, Re 5.7 vs 5.5 (PE values may be from an older revision)"
+  ],
+  "dims": {
+   "outer_dia": 460,
+   "cutout_dia": 422.6,
+   "cutout_dia_rear": null,
+   "bolt_circle": 442,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.2,
+   "depth_total": 225.1,
+   "flange_thickness": 17.4,
+   "magnet_dia": 150,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 7.8,
+   "vc_dia": 100.0,
+   "basket_dia": 422.6
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the dimension drawing printed on the Lavoce official datasheet (saved as 293-731--lavoce-san184.03-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found). depth_total = overall depth incl. flange; depth behind mounting flange = 207.7 mm; flange_thickness derived as depth_total minus depth behind flange; cutout_dia = basket diameter dimensioned on side view (matches PE baffle cutout); magnet_dia = rear motor diameter on side view; displacement_L = driver displacement volume from the spec sheet; bolt holes are slots 6.2 x 9.5 mm (bolt_hole_dia = slot width); Lavoce product page also shows a JPG drawing (KKG027_SAN184.03-8_REV.J.jpg), not downloaded (not a PDF)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://lavocespeakers.com/product/san184-03/",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     100.0
+    ],
+    "dims.basket_dia": [
+     null,
+     422.6
+    ]
+   },
+   "why": "lavocespeakers.com product page (san184-03, 8 ohm) spec table; dimensions from the page's dimension drawing (side view: basket diameter behind the flange = basket_dia, the flange's own thickness = overall depth minus depth behind the flange, motor diameter = magnet_dia); Re: our rows differ (product_page=5.5, spec_sheet=5.7); Qms: our rows differ (product_page=7.8, spec_sheet=5.64); Xmax_mm: our rows differ (product_page=13.0, spec_sheet=12.5)"
+  }
+ },
+ {
+  "brand": "Lavoce",
+  "model": "SSF122.50L",
+  "sku": "293-788",
+  "url": "https://www.parts-express.com/LaVoce-SSF122.50L-12-Paper-Cone-Subwoofer-293-788",
+  "size_in": 12.0,
+  "nominal_ohms": 8.0,
+  "Fs": 42.0,
+  "Re": 5.4,
+  "Le_mH": 1.21,
+  "Qms": 5.36,
+  "Qes": 0.47,
+  "Qts": 0.43,
+  "Vas_L": 57.79,
+  "Sd_cm2": 530.9,
+  "Mms_g": 98.8,
+  "Bl": 17.64,
+  "Cms_mm_per_N": 0.154,
+  "Xmax_mm": 11.5,
+  "Pe_W": 400.0,
+  "SPL_dB": 93.5,
+  "price_usd": 179.0,
+  "source": "product_page",
+  "pe_title": "LaVoce SSF122.50L 12\" Paper Cone Subwoofer",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "93dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/293-788--lavoce-ssf122.50l-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE 'Depth' 5.47 in = depth behind flange (139 mm); overall depth incl. flange is 154.8 mm"
+  ],
+  "dims": {
+   "outer_dia": 310.4,
+   "cutout_dia": 281,
+   "cutout_dia_rear": null,
+   "bolt_circle": 297,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6,
+   "depth_total": 154.8,
+   "flange_thickness": 15.8,
+   "magnet_dia": 193,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 2.9,
+   "vc_dia": 65.0,
+   "basket_dia": 281
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the dimension drawing printed on the Lavoce spec sheet linked from PE (saved as 293-788--lavoce-ssf122.50l-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found). depth_total = overall depth incl. flange; depth behind mounting flange = 139 mm; flange_thickness derived as depth_total minus depth behind flange; cutout_dia = basket diameter dimensioned on side view (matches PE baffle cutout); magnet_dia = rear motor diameter on side view; displacement_L = driver displacement volume from the spec sheet; bolt holes are slots 6 x 8 mm (bolt_hole_dia = slot width)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://lavocespeakers.com/product/ssf122-50l/",
+   "changed": {
+    "Fs": [
+     41.0,
+     42.0
+    ],
+    "Qms": [
+     3.22,
+     5.36
+    ],
+    "Qts": [
+     0.41,
+     0.43
+    ],
+    "Vas_L": [
+     61.45,
+     57.79
+    ],
+    "Bl": [
+     17.1,
+     17.64
+    ],
+    "Le_mH": [
+     1.38,
+     1.21
+    ],
+    "SPL_dB": [
+     93.0,
+     93.5
+    ],
+    "dims.vc_dia": [
+     null,
+     65.0
+    ],
+    "dims.basket_dia": [
+     null,
+     281
+    ]
+   },
+   "why": "lavocespeakers.com product page (ssf122-50l, 8 ohm) spec table; dimensions from the page's dimension drawing (side view: basket diameter behind the flange = basket_dia, the flange's own thickness = overall depth minus depth behind the flange, motor diameter = magnet_dia)"
+  }
+ },
+ {
+  "brand": "Lavoce",
+  "model": "SSF082.00L",
+  "sku": "293-784",
+  "url": "https://www.parts-express.com/LaVoce-SSF082.00L-8-Paper-Cone-Subwoofer-293-784",
+  "size_in": 8.0,
+  "nominal_ohms": 8.0,
+  "Fs": 50.0,
+  "Re": 5.2,
+  "Le_mH": 2.51,
+  "Qms": 9.94,
+  "Qes": 0.46,
+  "Qts": 0.44,
+  "Vas_L": 10.14,
+  "Sd_cm2": 216.42,
+  "Mms_g": 68.6,
+  "Bl": 15.65,
+  "Cms_mm_per_N": 0.144,
+  "Xmax_mm": 9.2,
+  "Pe_W": 350.0,
+  "SPL_dB": 88.0,
+  "price_usd": 109.0,
+  "source": "product_page",
+  "pe_title": "LaVoce SSF082.00L 8\" Paper Cone Subwoofer",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "88dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/293-784--lavoce-ssf082.00l-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "Vas differs 1.1% only because PE publishes Vas rounded to 0.34 ft3 (9.63 L) vs sheet 9.52 L",
+   "PE 'Depth' 4.49 in = depth behind flange (114 mm); overall depth incl. flange is 122.6 mm"
+  ],
+  "dims": {
+   "outer_dia": 209,
+   "cutout_dia": 181.8,
+   "cutout_dia_rear": null,
+   "bolt_circle": 198.4,
+   "bolt_count": 8,
+   "bolt_hole_dia": 5.2,
+   "depth_total": 126.2,
+   "flange_thickness": 12.4,
+   "magnet_dia": 140,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 1.0,
+   "vc_dia": 51.0,
+   "basket_dia": 181.8
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the dimension drawing printed on the Lavoce spec sheet linked from PE (saved as 293-784--lavoce-ssf082.00l-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found). depth_total = overall depth incl. flange; depth behind mounting flange = 114 mm; flange_thickness derived as depth_total minus depth behind flange; cutout_dia = basket diameter dimensioned on side view (matches PE baffle cutout); magnet_dia = rear motor diameter on side view; displacement_L = driver displacement volume from the spec sheet; bolt holes are slots 5.2 x 9.0 mm (bolt_hole_dia = slot width)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://lavocespeakers.com/product/ssf082-00l/",
+   "changed": {
+    "Fs": [
+     52.0,
+     50.0
+    ],
+    "Qes": [
+     0.52,
+     0.46
+    ],
+    "Qts": [
+     0.49,
+     0.44
+    ],
+    "Vas_L": [
+     9.63,
+     10.14
+    ],
+    "Xmax_mm": [
+     9.0,
+     9.2
+    ],
+    "Mms_g": [
+     66.3,
+     68.6
+    ],
+    "Bl": [
+     14.67,
+     15.65
+    ],
+    "dims.vc_dia": [
+     null,
+     51.0
+    ],
+    "dims.bolt_circle": [
+     197,
+     198.4
+    ],
+    "dims.outer_dia": [
+     210.1,
+     209
+    ],
+    "dims.basket_dia": [
+     null,
+     181.8
+    ],
+    "dims.depth_total": [
+     122.6,
+     126.2
+    ],
+    "dims.flange_thickness": [
+     8.6,
+     12.4
+    ]
+   },
+   "why": "lavocespeakers.com product page (ssf082-00l, 8 ohm) spec table; dimensions from the page's dimension drawing (side view: basket diameter behind the flange = basket_dia, the flange's own thickness = overall depth minus depth behind the flange, motor diameter = magnet_dia); the site T/S are a revision of the older PE datasheet (Qts 0.49 -> 0.44); the site response/impedance graph matches the new values; Vas_L: our rows differ (product_page=9.63, spec_sheet=9.52)"
+  }
+ },
+ {
+  "brand": "Lavoce",
+  "model": "SSF082.00L",
+  "sku": "293-784",
+  "url": "https://www.parts-express.com/LaVoce-SSF082.00L-8-Paper-Cone-Subwoofer-293-784",
+  "size_in": 8.0,
+  "nominal_ohms": 8.0,
+  "Fs": 50.0,
+  "Re": 5.2,
+  "Le_mH": 2.51,
+  "Qms": 9.94,
+  "Qes": 0.46,
+  "Qts": 0.44,
+  "Vas_L": 10.14,
+  "Sd_cm2": 216.42,
+  "Mms_g": 68.6,
+  "Bl": 15.65,
+  "Cms_mm_per_N": 0.144,
+  "Xmax_mm": 9.2,
+  "Pe_W": 350.0,
+  "SPL_dB": 88.0,
+  "price_usd": 109.0,
+  "source": "spec_sheet",
+  "pe_title": "LaVoce SSF082.00L 8\" Paper Cone Subwoofer",
+  "pe_power_label": "AES",
+  "pe_sensitivity_ref": "88dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/293-784--lavoce-ssf082.00l-spec-sheet.pdf",
+  "diffs": {
+   "Vas_L": [
+    9.63,
+    9.52
+   ]
+  },
+  "drawing_url": null,
+  "data_warnings": [
+   "Vas differs 1.1% only because PE publishes Vas rounded to 0.34 ft3 (9.63 L) vs sheet 9.52 L",
+   "PE 'Depth' 4.49 in = depth behind flange (114 mm); overall depth incl. flange is 122.6 mm"
+  ],
+  "dims": {
+   "outer_dia": 209,
+   "cutout_dia": 181.8,
+   "cutout_dia_rear": null,
+   "bolt_circle": 198.4,
+   "bolt_count": 8,
+   "bolt_hole_dia": 5.2,
+   "depth_total": 126.2,
+   "flange_thickness": 12.4,
+   "magnet_dia": 140,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 1.0,
+   "vc_dia": 51.0,
+   "basket_dia": 181.8
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the dimension drawing printed on the Lavoce spec sheet linked from PE (saved as 293-784--lavoce-ssf082.00l-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found). depth_total = overall depth incl. flange; depth behind mounting flange = 114 mm; flange_thickness derived as depth_total minus depth behind flange; cutout_dia = basket diameter dimensioned on side view (matches PE baffle cutout); magnet_dia = rear motor diameter on side view; displacement_L = driver displacement volume from the spec sheet; bolt holes are slots 5.2 x 9.0 mm (bolt_hole_dia = slot width)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://lavocespeakers.com/product/ssf082-00l/",
+   "changed": {
+    "Fs": [
+     52.0,
+     50.0
+    ],
+    "Qes": [
+     0.52,
+     0.46
+    ],
+    "Qts": [
+     0.49,
+     0.44
+    ],
+    "Vas_L": [
+     9.52,
+     10.14
+    ],
+    "Xmax_mm": [
+     9.0,
+     9.2
+    ],
+    "Mms_g": [
+     66.3,
+     68.6
+    ],
+    "Bl": [
+     14.67,
+     15.65
+    ],
+    "dims.vc_dia": [
+     null,
+     51.0
+    ],
+    "dims.bolt_circle": [
+     197,
+     198.4
+    ],
+    "dims.outer_dia": [
+     210.1,
+     209
+    ],
+    "dims.basket_dia": [
+     null,
+     181.8
+    ],
+    "dims.depth_total": [
+     122.6,
+     126.2
+    ],
+    "dims.flange_thickness": [
+     8.6,
+     12.4
+    ]
+   },
+   "why": "lavocespeakers.com product page (ssf082-00l, 8 ohm) spec table; dimensions from the page's dimension drawing (side view: basket diameter behind the flange = basket_dia, the flange's own thickness = overall depth minus depth behind the flange, motor diameter = magnet_dia); the site T/S are a revision of the older PE datasheet (Qts 0.49 -> 0.44); the site response/impedance graph matches the new values; Vas_L: our rows differ (product_page=9.63, spec_sheet=9.52)"
+  }
+ },
+ {
+  "brand": "Lavoce",
+  "model": "SAF184.01",
+  "sku": "293-727",
+  "url": "https://www.parts-express.com/LaVoce-SAF184.01-18-Subwoofer-8-Ohm-293-727",
+  "size_in": 18.0,
+  "nominal_ohms": 8.0,
+  "Fs": 35.0,
+  "Re": 4.8,
+  "Le_mH": 1.52,
+  "Qms": 4.22,
+  "Qes": 0.33,
+  "Qts": 0.31,
+  "Vas_L": 192.78,
+  "Sd_cm2": 1160.0,
+  "Mms_g": 199.0,
+  "Bl": 25.6,
+  "Cms_mm_per_N": 0.11,
+  "Xmax_mm": 6.6,
+  "Pe_W": 700.0,
+  "SPL_dB": 98.0,
+  "price_usd": 295.0,
+  "source": "product_page",
+  "pe_title": "LaVoce SAF184.01 18\" Subwoofer 8 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "98dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/293-727--lavoce-saf184.01-specifications.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "spec sheet inch conversions for Xmax/Xmech/gap are inconsistent with the mm values (mm values used)"
+  ],
+  "dims": {
+   "outer_dia": 460,
+   "cutout_dia": 422.6,
+   "cutout_dia_rear": null,
+   "bolt_circle": 442,
+   "bolt_count": 8,
+   "bolt_hole_dia": 8,
+   "depth_total": 208,
+   "flange_thickness": 17.5,
+   "magnet_dia": 220,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 8.5,
+   "vc_dia": 100.0,
+   "basket_dia": 422.6
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the dimension drawing printed on the Lavoce spec sheet linked from PE (saved as 293-727--lavoce-saf184.01-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found). depth_total = overall depth incl. flange; depth behind mounting flange = 190.5 mm; flange_thickness derived as depth_total minus depth behind flange; cutout_dia = basket diameter dimensioned on side view (matches PE baffle cutout); magnet_dia = rear motor diameter on side view; displacement_L = driver displacement volume from the spec sheet",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://lavocespeakers.com/product/saf184-01/",
+   "changed": {
+    "Fs": [
+     33.0,
+     35.0
+    ],
+    "Re": [
+     4.9,
+     4.8
+    ],
+    "Qes": [
+     0.31,
+     0.33
+    ],
+    "Qms": [
+     8.7,
+     4.22
+    ],
+    "Qts": [
+     0.3,
+     0.31
+    ],
+    "Vas_L": [
+     220.87,
+     192.78
+    ],
+    "Xmax_mm": [
+     6.8,
+     6.6
+    ],
+    "Le_mH": [
+     1.6,
+     1.52
+    ],
+    "dims.vc_dia": [
+     null,
+     100.0
+    ],
+    "dims.basket_dia": [
+     null,
+     422.6
+    ]
+   },
+   "why": "lavocespeakers.com product page (saf184-01, 8 ohm) spec table; dimensions from the page's dimension drawing (side view: basket diameter behind the flange = basket_dia, the flange's own thickness = overall depth minus depth behind the flange, motor diameter = magnet_dia); the site T/S are a revision of the older PE datasheet (Vas_L 220.87 -> 192.78); the site response/impedance graph matches the new values"
+  }
+ },
+ {
+  "brand": "Lavoce",
+  "model": "SAF214.50",
+  "sku": "293-816",
+  "url": "https://www.parts-express.com/Lavoce-SAF214.50-21-Subwoofer-293-816",
+  "size_in": 21.0,
+  "nominal_ohms": 8.0,
+  "Fs": 32.0,
+  "Re": 5.5,
+  "Le_mH": 2.67,
+  "Qms": 5.16,
+  "Qes": 0.48,
+  "Qts": 0.44,
+  "Vas_L": 250.6,
+  "Sd_cm2": 1662.0,
+  "Mms_g": 397.88,
+  "Bl": 30.21,
+  "Cms_mm_per_N": null,
+  "Xmax_mm": 12.5,
+  "Pe_W": 2000.0,
+  "SPL_dB": 96.0,
+  "price_usd": 549.0,
+  "source": "product_page",
+  "pe_title": "LaVoce SAF214.50 21\" Subwoofer",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "95.5dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/293-816--lavoce-saf214.50-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "spec sheet Xmax 12.5 mm vs PE 12 mm",
+   "PE page omits Mms and Cms; spec sheet gives Mms 378.26 g, Cms 0.062 mm/N",
+   "Mms filled in from the spec sheet (PE page omits it)"
+  ],
+  "dims": {
+   "outer_dia": 547,
+   "cutout_dia": 507.3,
+   "cutout_dia_rear": null,
+   "bolt_circle": 525,
+   "bolt_count": 8,
+   "bolt_hole_dia": 9,
+   "depth_total": 249.6,
+   "flange_thickness": 17.5,
+   "magnet_dia": 253,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 11.85,
+   "vc_dia": 115.0,
+   "basket_dia": 507.3
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the dimension drawing printed on the Lavoce spec sheet linked from PE (saved as 293-816--lavoce-saf214.50-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found). depth_total = overall depth incl. flange; depth behind mounting flange = 232.1 mm; flange_thickness derived as depth_total minus depth behind flange; cutout_dia = basket diameter dimensioned on side view (matches PE baffle cutout); magnet_dia = rear motor diameter on side view; displacement_L = driver displacement volume from the spec sheet; bolt holes are slots 9 x 10.5 mm (bolt_hole_dia = slot width)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://lavocespeakers.com/product/saf214-50/",
+   "changed": {
+    "Fs": [
+     33.0,
+     32.0
+    ],
+    "Re": [
+     5.7,
+     5.5
+    ],
+    "Qes": [
+     0.52,
+     0.48
+    ],
+    "Qms": [
+     8.02,
+     5.16
+    ],
+    "Qts": [
+     0.49,
+     0.44
+    ],
+    "Vas_L": [
+     241.54,
+     250.6
+    ],
+    "Xmax_mm": [
+     12.0,
+     12.5
+    ],
+    "Mms_g": [
+     378.26,
+     397.88
+    ],
+    "Bl": [
+     29.2,
+     30.21
+    ],
+    "Le_mH": [
+     2.87,
+     2.67
+    ],
+    "SPL_dB": [
+     95.5,
+     96.0
+    ],
+    "dims.vc_dia": [
+     null,
+     115.0
+    ],
+    "dims.basket_dia": [
+     null,
+     507.3
+    ]
+   },
+   "why": "lavocespeakers.com product page (saf214-50, 8 ohm) spec table; dimensions from the page's dimension drawing (side view: basket diameter behind the flange = basket_dia, the flange's own thickness = overall depth minus depth behind the flange, motor diameter = magnet_dia); the site T/S are a revision of the older PE datasheet (Qts 0.49 -> 0.44); the site response/impedance graph matches the new values; Vas_L: our rows differ (product_page=241.54, spec_sheet=241.61); Xmax_mm: our rows differ (product_page=12.0, spec_sheet=12.5)"
+  }
+ },
+ {
+  "brand": "Lavoce",
+  "model": "SAF214.50",
+  "sku": "293-816",
+  "url": "https://www.parts-express.com/Lavoce-SAF214.50-21-Subwoofer-293-816",
+  "size_in": 21.0,
+  "nominal_ohms": 8.0,
+  "Fs": 32.0,
+  "Re": 5.5,
+  "Le_mH": 2.67,
+  "Qms": 5.16,
+  "Qes": 0.48,
+  "Qts": 0.44,
+  "Vas_L": 250.6,
+  "Sd_cm2": 1662.0,
+  "Mms_g": 397.88,
+  "Bl": 30.21,
+  "Cms_mm_per_N": 0.062,
+  "Xmax_mm": 12.5,
+  "Pe_W": 2000.0,
+  "SPL_dB": 96.0,
+  "price_usd": 549.0,
+  "source": "spec_sheet",
+  "pe_title": "LaVoce SAF214.50 21\" Subwoofer",
+  "pe_power_label": "AES",
+  "pe_sensitivity_ref": "95.5dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/293-816--lavoce-saf214.50-spec-sheet.pdf",
+  "diffs": {
+   "Xmax_mm": [
+    12.0,
+    12.5
+   ]
+  },
+  "drawing_url": null,
+  "data_warnings": [
+   "spec sheet Xmax 12.5 mm vs PE 12 mm",
+   "PE page omits Mms and Cms; spec sheet gives Mms 378.26 g, Cms 0.062 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 547,
+   "cutout_dia": 507.3,
+   "cutout_dia_rear": null,
+   "bolt_circle": 525,
+   "bolt_count": 8,
+   "bolt_hole_dia": 9,
+   "depth_total": 249.6,
+   "flange_thickness": 17.5,
+   "magnet_dia": 253,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 11.85,
+   "vc_dia": 115.0,
+   "basket_dia": 507.3
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the dimension drawing printed on the Lavoce spec sheet linked from PE (saved as 293-816--lavoce-saf214.50-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found). depth_total = overall depth incl. flange; depth behind mounting flange = 232.1 mm; flange_thickness derived as depth_total minus depth behind flange; cutout_dia = basket diameter dimensioned on side view (matches PE baffle cutout); magnet_dia = rear motor diameter on side view; displacement_L = driver displacement volume from the spec sheet; bolt holes are slots 9 x 10.5 mm (bolt_hole_dia = slot width)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://lavocespeakers.com/product/saf214-50/",
+   "changed": {
+    "Fs": [
+     33.0,
+     32.0
+    ],
+    "Re": [
+     5.7,
+     5.5
+    ],
+    "Qes": [
+     0.52,
+     0.48
+    ],
+    "Qms": [
+     8.02,
+     5.16
+    ],
+    "Qts": [
+     0.49,
+     0.44
+    ],
+    "Vas_L": [
+     241.61,
+     250.6
+    ],
+    "Mms_g": [
+     378.26,
+     397.88
+    ],
+    "Bl": [
+     29.2,
+     30.21
+    ],
+    "Le_mH": [
+     2.87,
+     2.67
+    ],
+    "SPL_dB": [
+     95.5,
+     96.0
+    ],
+    "dims.vc_dia": [
+     null,
+     115.0
+    ],
+    "dims.basket_dia": [
+     null,
+     507.3
+    ]
+   },
+   "why": "lavocespeakers.com product page (saf214-50, 8 ohm) spec table; dimensions from the page's dimension drawing (side view: basket diameter behind the flange = basket_dia, the flange's own thickness = overall depth minus depth behind the flange, motor diameter = magnet_dia); the site T/S are a revision of the older PE datasheet (Qts 0.49 -> 0.44); the site response/impedance graph matches the new values; Vas_L: our rows differ (product_page=241.54, spec_sheet=241.61); Xmax_mm: our rows differ (product_page=12.0, spec_sheet=12.5)"
+  }
+ },
+ {
+  "brand": "Lavoce",
+  "model": "WSF081.82",
+  "sku": "293-806",
+  "url": "https://www.parts-express.com/Lavoce-WSF081.82-8-Woofer-293-806",
+  "size_in": 8.0,
+  "nominal_ohms": 8.0,
+  "Fs": 79.0,
+  "Re": 5.7,
+  "Le_mH": 0.49,
+  "Qms": 2.95,
+  "Qes": 0.43,
+  "Qts": 0.38,
+  "Vas_L": 14.3,
+  "Sd_cm2": 220.0,
+  "Mms_g": 19.4,
+  "Bl": 11.25,
+  "Cms_mm_per_N": 0.209,
+  "Xmax_mm": 4.6,
+  "Pe_W": 150.0,
+  "SPL_dB": 95.5,
+  "price_usd": 69.0,
+  "source": "product_page",
+  "pe_title": "LaVoce WSF081.82 8\" Woofer",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "96dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/293-806--lavoce-wsf081.82-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "spec sheet Sd 220 cm2 vs PE 235.1 cm2 (6.4%)",
+   "PE page omits Mms; spec sheet gives 19.4 g",
+   "spec sheet lists a 16 ohm alternative impedance, not sold by PE",
+   "Mms filled in from the spec sheet (PE page omits it)"
+  ],
+  "dims": {
+   "outer_dia": 208,
+   "cutout_dia": 183.8,
+   "cutout_dia_rear": null,
+   "bolt_circle": 197,
+   "bolt_count": 8,
+   "bolt_hole_dia": 5.2,
+   "depth_total": 96,
+   "flange_thickness": 9.3,
+   "magnet_dia": 130,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 0.8,
+   "vc_dia": 45.0,
+   "basket_dia": 183.8
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the dimension drawing printed on the Lavoce spec sheet linked from PE (saved as 293-806--lavoce-wsf081.82-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found). depth_total = overall depth incl. flange; depth behind mounting flange = 86.7 mm; flange_thickness derived as depth_total minus depth behind flange; cutout_dia = basket diameter dimensioned on side view (matches PE baffle cutout); magnet_dia = rear motor diameter on side view; displacement_L = driver displacement volume from the spec sheet; bolt holes are slots 5.2 x 7 mm (bolt_hole_dia = slot width)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://lavocespeakers.com/product/wsf081-82/",
+   "changed": {
+    "Sd_cm2": [
+     235.1,
+     220.0
+    ],
+    "SPL_dB": [
+     96.0,
+     95.5
+    ],
+    "dims.vc_dia": [
+     null,
+     45.0
+    ],
+    "dims.basket_dia": [
+     null,
+     183.8
+    ]
+   },
+   "why": "lavocespeakers.com product page (wsf081-82, 8 ohm) spec table; dimensions from the page's dimension drawing (side view: basket diameter behind the flange = basket_dia, the flange's own thickness = overall depth minus depth behind the flange, motor diameter = magnet_dia); Sd_cm2: our rows differ (product_page=235.1, spec_sheet=220.0); SPL_dB: our rows differ (product_page=96.0, spec_sheet=95.5)"
+  }
+ },
+ {
+  "brand": "Lavoce",
+  "model": "WSF081.82",
+  "sku": "293-806",
+  "url": "https://www.parts-express.com/Lavoce-WSF081.82-8-Woofer-293-806",
+  "size_in": 8.0,
+  "nominal_ohms": 8.0,
+  "Fs": 79.0,
+  "Re": 5.7,
+  "Le_mH": 0.49,
+  "Qms": 2.95,
+  "Qes": 0.43,
+  "Qts": 0.38,
+  "Vas_L": 14.3,
+  "Sd_cm2": 220.0,
+  "Mms_g": 19.4,
+  "Bl": 11.25,
+  "Cms_mm_per_N": 0.209,
+  "Xmax_mm": 4.6,
+  "Pe_W": 150.0,
+  "SPL_dB": 95.5,
+  "price_usd": 69.0,
+  "source": "spec_sheet",
+  "pe_title": "LaVoce WSF081.82 8\" Woofer",
+  "pe_power_label": "AES",
+  "pe_sensitivity_ref": "96dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/293-806--lavoce-wsf081.82-spec-sheet.pdf",
+  "diffs": {
+   "Sd_cm2": [
+    235.1,
+    220.0
+   ]
+  },
+  "drawing_url": null,
+  "data_warnings": [
+   "spec sheet Sd 220 cm2 vs PE 235.1 cm2 (6.4%)",
+   "PE page omits Mms; spec sheet gives 19.4 g",
+   "spec sheet lists a 16 ohm alternative impedance, not sold by PE"
+  ],
+  "dims": {
+   "outer_dia": 208,
+   "cutout_dia": 183.8,
+   "cutout_dia_rear": null,
+   "bolt_circle": 197,
+   "bolt_count": 8,
+   "bolt_hole_dia": 5.2,
+   "depth_total": 96,
+   "flange_thickness": 9.3,
+   "magnet_dia": 130,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 0.8,
+   "vc_dia": 45.0,
+   "basket_dia": 183.8
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the dimension drawing printed on the Lavoce spec sheet linked from PE (saved as 293-806--lavoce-wsf081.82-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found). depth_total = overall depth incl. flange; depth behind mounting flange = 86.7 mm; flange_thickness derived as depth_total minus depth behind flange; cutout_dia = basket diameter dimensioned on side view (matches PE baffle cutout); magnet_dia = rear motor diameter on side view; displacement_L = driver displacement volume from the spec sheet; bolt holes are slots 5.2 x 7 mm (bolt_hole_dia = slot width)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://lavocespeakers.com/product/wsf081-82/",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     45.0
+    ],
+    "dims.basket_dia": [
+     null,
+     183.8
+    ]
+   },
+   "why": "lavocespeakers.com product page (wsf081-82, 8 ohm) spec table; dimensions from the page's dimension drawing (side view: basket diameter behind the flange = basket_dia, the flange's own thickness = overall depth minus depth behind the flange, motor diameter = magnet_dia); Sd_cm2: our rows differ (product_page=235.1, spec_sheet=220.0); SPL_dB: our rows differ (product_page=96.0, spec_sheet=95.5)"
+  }
+ },
+ {
+  "brand": "Lavoce",
+  "model": "WAF123.01",
+  "sku": "293-718",
+  "url": "https://www.parts-express.com/LaVoce-WAF123.01-12-Woofer-8-Ohm-293-718",
+  "size_in": 12.0,
+  "nominal_ohms": 8.0,
+  "Fs": 65.0,
+  "Re": 4.8,
+  "Le_mH": 0.74,
+  "Qms": 6.3,
+  "Qes": 0.42,
+  "Qts": 0.39,
+  "Vas_L": 38.24,
+  "Sd_cm2": 531.0,
+  "Mms_g": 63.0,
+  "Bl": 17.0,
+  "Cms_mm_per_N": 0.1,
+  "Xmax_mm": 7.5,
+  "Pe_W": 500.0,
+  "SPL_dB": 98.0,
+  "price_usd": 199.0,
+  "source": "product_page",
+  "pe_title": "LaVoce WAF123.01 12\" Ferrite Woofer 8 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "98dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/293-718--lavoce-waf123.01-specifications.pdf",
+  "drawing_url": null,
+  "data_warnings": [],
+  "dims": {
+   "outer_dia": 315,
+   "cutout_dia": 286.5,
+   "cutout_dia_rear": null,
+   "bolt_circle": 299,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.3,
+   "depth_total": 155.9,
+   "flange_thickness": 13.4,
+   "magnet_dia": 190,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 2.8,
+   "vc_dia": 75.0,
+   "basket_dia": 286.5
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the dimension drawing printed on the Lavoce spec sheet linked from PE (saved as 293-718--lavoce-waf123.01-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found). depth_total = overall depth incl. flange; depth behind mounting flange = 142.5 mm; flange_thickness derived as depth_total minus depth behind flange; cutout_dia = basket diameter dimensioned on side view (matches PE baffle cutout); magnet_dia = rear motor diameter on side view; displacement_L = driver displacement volume from the spec sheet",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://lavocespeakers.com/product/waf123-01/",
+   "changed": {
+    "Vas_L": [
+     41.91,
+     38.24
+    ],
+    "dims.vc_dia": [
+     null,
+     75.0
+    ],
+    "dims.bolt_circle": [
+     298,
+     299
+    ],
+    "dims.basket_dia": [
+     null,
+     286.5
+    ]
+   },
+   "why": "lavocespeakers.com product page (waf123-01, 8 ohm) spec table; dimensions from the page's dimension drawing (side view: basket diameter behind the flange = basket_dia, the flange's own thickness = overall depth minus depth behind the flange, motor diameter = magnet_dia)"
+  }
+ },
+ {
+  "brand": "Lavoce",
+  "model": "MAF082.00",
+  "sku": "293-748",
+  "url": "https://www.parts-express.com/LaVoce-MAF082.00-8-Professional-Midrange-Driver-8-Ohm-293-748",
+  "size_in": 8.0,
+  "nominal_ohms": 8.0,
+  "Fs": 85.0,
+  "Re": 5.8,
+  "Le_mH": 0.46,
+  "Qms": 3.11,
+  "Qes": 0.22,
+  "Qts": 0.2,
+  "Vas_L": 11.3,
+  "Sd_cm2": 220.0,
+  "Mms_g": 21.2,
+  "Bl": 17.36,
+  "Cms_mm_per_N": 0.2,
+  "Xmax_mm": 2.6,
+  "Pe_W": 200.0,
+  "SPL_dB": 98.5,
+  "price_usd": 119.0,
+  "source": "product_page",
+  "pe_title": "LaVoce MAF082.00 8\" Professional Midrange Driver 8 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "98.5dB 2.83V/1m",
+  "spec_sheet_url": "https://lavocespeakers.com/pdf/1839/maf082-00/",
+  "drawing_url": null,
+  "data_warnings": [
+   "no spec sheet on the PE product page; spec_sheet record from Lavoce official datasheet",
+   "PE 'Depth' 6.1 in (155 mm) is actually the magnet diameter; drawing overall depth is 92.8 mm",
+   "Lavoce datasheet differs materially from PE page: Fs 85 vs 77 Hz, Qms 3.11 vs 5.8, Qts 0.20 vs 0.18, Vas 11.3 vs 12.7 L, Sd 220 vs 214 cm2, Cms 0.165 vs 0.2",
+   "8in midrange / midbass (Lavoce calls it a midrange, 90-5000 Hz); Xmax only 2.6 mm"
+  ],
+  "dims": {
+   "outer_dia": 209.5,
+   "cutout_dia": 185.5,
+   "cutout_dia_rear": null,
+   "bolt_circle": 210.5,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.5,
+   "depth_total": 92.8,
+   "flange_thickness": 10.3,
+   "magnet_dia": 155,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 0.99,
+   "vc_dia": 51.0,
+   "basket_dia": 185.5
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the dimension drawing printed on the Lavoce official datasheet (saved as 293-748--lavoce-maf082.00-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found). depth_total = overall depth incl. flange; depth behind mounting flange = 82.5 mm; flange_thickness derived as depth_total minus depth behind flange; cutout_dia = basket diameter dimensioned on side view (matches PE baffle cutout); magnet_dia = rear motor diameter on side view; displacement_L = driver displacement volume from the spec sheet; octagonal frame: outer_dia 209.5 is across flats (corner-to-corner extent not dimensioned); bolt circle 210.5 per drawing (bolts sit in the octagon corners)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://lavocespeakers.com/product/maf082-00/",
+   "changed": {
+    "Fs": [
+     77.0,
+     85.0
+    ],
+    "Qes": [
+     0.19,
+     0.22
+    ],
+    "Qms": [
+     5.8,
+     3.11
+    ],
+    "Qts": [
+     0.18,
+     0.2
+    ],
+    "Vas_L": [
+     12.74,
+     11.3
+    ],
+    "Sd_cm2": [
+     214.0,
+     220.0
+    ],
+    "Mms_g": [
+     20.4,
+     21.2
+    ],
+    "Le_mH": [
+     0.52,
+     0.46
+    ],
+    "dims.vc_dia": [
+     null,
+     51.0
+    ],
+    "dims.basket_dia": [
+     null,
+     185.5
+    ]
+   },
+   "why": "lavocespeakers.com product page (maf082-00, 8 ohm) spec table; dimensions from the page's dimension drawing (side view: basket diameter behind the flange = basket_dia, the flange's own thickness = overall depth minus depth behind the flange, motor diameter = magnet_dia); the site T/S are a revision of the older PE datasheet (Vas_L 12.74 -> 11.3, Qts 0.18 -> 0.2); the site response/impedance graph matches the new values; Fs: our rows differ (product_page=77.0, spec_sheet=85.0); Qes: our rows differ (product_page=0.19, spec_sheet=0.22); Qms: our rows differ (product_page=5.8, spec_sheet=3.11); Qts: our rows differ (product_page=0.18, spec_sheet=0.2); Vas_L: our rows differ (product_page=12.74, spec_sheet=11.3); Sd_cm2: our rows differ (product_page=214.0, spec_sheet=220.0); Mms_g: our rows differ (product_page=20.4, spec_sheet=21.2); Le_mH: our rows differ (product_page=0.52, spec_sheet=0.46)"
+  }
+ },
+ {
+  "brand": "Lavoce",
+  "model": "MAF082.00",
+  "sku": "293-748",
+  "url": "https://www.parts-express.com/LaVoce-MAF082.00-8-Professional-Midrange-Driver-8-Ohm-293-748",
+  "size_in": 8.0,
+  "nominal_ohms": 8.0,
+  "Fs": 85.0,
+  "Re": 5.7,
+  "Le_mH": 0.46,
+  "Qms": 3.11,
+  "Qes": 0.22,
+  "Qts": 0.2,
+  "Vas_L": 11.3,
+  "Sd_cm2": 220.0,
+  "Mms_g": 21.2,
+  "Bl": 17.2,
+  "Cms_mm_per_N": 0.165,
+  "Xmax_mm": 2.6,
+  "Pe_W": 200.0,
+  "SPL_dB": 98.5,
+  "price_usd": 119.0,
+  "source": "spec_sheet",
+  "pe_title": "LaVoce MAF082.00 8\" Professional Midrange Driver 8 Ohm",
+  "pe_power_label": "AES",
+  "pe_sensitivity_ref": "98.5dB 2.83V/1m",
+  "spec_sheet_url": "https://lavocespeakers.com/pdf/1839/maf082-00/",
+  "diffs": {
+   "Fs": [
+    77.0,
+    85.0
+   ],
+   "Re": [
+    5.8,
+    5.7
+   ],
+   "Le_mH": [
+    0.52,
+    0.46
+   ],
+   "Qms": [
+    5.8,
+    3.11
+   ],
+   "Qes": [
+    0.19,
+    0.22
+   ],
+   "Qts": [
+    0.18,
+    0.2
+   ],
+   "Vas_L": [
+    12.74,
+    11.3
+   ],
+   "Sd_cm2": [
+    214.0,
+    220.0
+   ],
+   "Mms_g": [
+    20.4,
+    21.2
+   ],
+   "Cms_mm_per_N": [
+    0.2,
+    0.165
+   ]
+  },
+  "drawing_url": null,
+  "data_warnings": [
+   "no spec sheet on the PE product page; spec_sheet record from Lavoce official datasheet",
+   "PE 'Depth' 6.1 in (155 mm) is actually the magnet diameter; drawing overall depth is 92.8 mm",
+   "Lavoce datasheet differs materially from PE page: Fs 85 vs 77 Hz, Qms 3.11 vs 5.8, Qts 0.20 vs 0.18, Vas 11.3 vs 12.7 L, Sd 220 vs 214 cm2, Cms 0.165 vs 0.2",
+   "8in midrange / midbass (Lavoce calls it a midrange, 90-5000 Hz); Xmax only 2.6 mm"
+  ],
+  "dims": {
+   "outer_dia": 209.5,
+   "cutout_dia": 185.5,
+   "cutout_dia_rear": null,
+   "bolt_circle": 210.5,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.5,
+   "depth_total": 92.8,
+   "flange_thickness": 10.3,
+   "magnet_dia": 155,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 0.99,
+   "vc_dia": 51.0,
+   "basket_dia": 185.5
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the dimension drawing printed on the Lavoce official datasheet (saved as 293-748--lavoce-maf082.00-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found). depth_total = overall depth incl. flange; depth behind mounting flange = 82.5 mm; flange_thickness derived as depth_total minus depth behind flange; cutout_dia = basket diameter dimensioned on side view (matches PE baffle cutout); magnet_dia = rear motor diameter on side view; displacement_L = driver displacement volume from the spec sheet; octagonal frame: outer_dia 209.5 is across flats (corner-to-corner extent not dimensioned); bolt circle 210.5 per drawing (bolts sit in the octagon corners)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://lavocespeakers.com/product/maf082-00/",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     51.0
+    ],
+    "dims.basket_dia": [
+     null,
+     185.5
+    ]
+   },
+   "why": "lavocespeakers.com product page (maf082-00, 8 ohm) spec table; dimensions from the page's dimension drawing (side view: basket diameter behind the flange = basket_dia, the flange's own thickness = overall depth minus depth behind the flange, motor diameter = magnet_dia); the site T/S are a revision of the older PE datasheet (Vas_L 12.74 -> 11.3, Qts 0.18 -> 0.2); the site response/impedance graph matches the new values; Fs: our rows differ (product_page=77.0, spec_sheet=85.0); Qes: our rows differ (product_page=0.19, spec_sheet=0.22); Qms: our rows differ (product_page=5.8, spec_sheet=3.11); Qts: our rows differ (product_page=0.18, spec_sheet=0.2); Vas_L: our rows differ (product_page=12.74, spec_sheet=11.3); Sd_cm2: our rows differ (product_page=214.0, spec_sheet=220.0); Mms_g: our rows differ (product_page=20.4, spec_sheet=21.2); Le_mH: our rows differ (product_page=0.52, spec_sheet=0.46)"
+  }
+ },
+ {
+  "brand": "Lavoce",
+  "model": "WAF154.02",
+  "sku": "293-722",
+  "url": "https://www.parts-express.com/LaVoce-WAF154.02-15-Subwoofer-8-Ohm-293-722",
+  "size_in": 15.0,
+  "nominal_ohms": 8.0,
+  "Fs": 41.0,
+  "Re": 5.8,
+  "Le_mH": 1.7,
+  "Qms": 9.51,
+  "Qes": 0.42,
+  "Qts": 0.39,
+  "Vas_L": 104.65,
+  "Sd_cm2": 855.0,
+  "Mms_g": 148.8,
+  "Bl": 23.1,
+  "Cms_mm_per_N": 0.1,
+  "Xmax_mm": 7.6,
+  "Pe_W": 800.0,
+  "SPL_dB": 96.0,
+  "price_usd": 279.0,
+  "source": "product_page",
+  "pe_title": "LaVoce WAF154.02 15\" Subwoofer 8 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "96dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/293-722--lavoce-waf154.02-specifications.pdf",
+  "drawing_url": null,
+  "data_warnings": [],
+  "dims": {
+   "outer_dia": 393,
+   "cutout_dia": 353.8,
+   "cutout_dia_rear": null,
+   "bolt_circle": 373,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.3,
+   "depth_total": 172.8,
+   "flange_thickness": 14.3,
+   "magnet_dia": 200,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 4.6,
+   "vc_dia": 100.0,
+   "basket_dia": 353.8
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the dimension drawing printed on the Lavoce spec sheet linked from PE (saved as 293-722--lavoce-waf154.02-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found). depth_total = overall depth incl. flange; depth behind mounting flange = 158.5 mm; flange_thickness derived as depth_total minus depth behind flange; cutout_dia = basket diameter dimensioned on side view (matches PE baffle cutout); magnet_dia = rear motor diameter on side view; displacement_L = driver displacement volume from the spec sheet",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://lavocespeakers.com/product/waf154-02/",
+   "changed": {
+    "Fs": [
+     40.0,
+     41.0
+    ],
+    "Re": [
+     6.0,
+     5.8
+    ],
+    "Qms": [
+     7.2,
+     9.51
+    ],
+    "Vas_L": [
+     131.11,
+     104.65
+    ],
+    "Sd_cm2": [
+     830.0,
+     855.0
+    ],
+    "Xmax_mm": [
+     7.9,
+     7.6
+    ],
+    "Pe_W": [
+     1000.0,
+     800.0
+    ],
+    "dims.vc_dia": [
+     null,
+     100.0
+    ],
+    "dims.basket_dia": [
+     null,
+     353.8
+    ]
+   },
+   "why": "lavocespeakers.com product page (waf154-02, 8 ohm) spec table; dimensions from the page's dimension drawing (side view: basket diameter behind the flange = basket_dia, the flange's own thickness = overall depth minus depth behind the flange, motor diameter = magnet_dia); the site T/S are a revision of the older PE datasheet (Vas_L 131.11 -> 104.65); the site response/impedance graph matches the new values; Pe_W = AES power rating"
+  }
+ },
+ {
+  "brand": "Lavoce",
+  "model": "WAF153.00",
+  "sku": "293-720",
+  "url": "https://www.parts-express.com/LaVoce-WAF153.00-15-Woofer-8-Ohm-293-720",
+  "size_in": 15.0,
+  "nominal_ohms": 8.0,
+  "Fs": 43.0,
+  "Re": 4.7,
+  "Le_mH": 0.9,
+  "Qms": 9.0,
+  "Qes": 0.39,
+  "Qts": 0.37,
+  "Vas_L": 146.11,
+  "Sd_cm2": 855.0,
+  "Mms_g": 99.0,
+  "Bl": 17.8,
+  "Cms_mm_per_N": 0.14,
+  "Xmax_mm": 7.0,
+  "Pe_W": 500.0,
+  "SPL_dB": 99.0,
+  "price_usd": 239.0,
+  "source": "product_page",
+  "pe_title": "LaVoce WAF153.00 15\" Ferrite Woofer 8 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "99dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/293-720--lavoce-waf153.00-specifications.pdf",
+  "drawing_url": null,
+  "data_warnings": [],
+  "dims": {
+   "outer_dia": 393,
+   "cutout_dia": 353.8,
+   "cutout_dia_rear": null,
+   "bolt_circle": 373,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.3,
+   "depth_total": 174.4,
+   "flange_thickness": 14.4,
+   "magnet_dia": 190,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 4.8,
+   "vc_dia": 75.0,
+   "basket_dia": 353.8
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the dimension drawing printed on the Lavoce spec sheet linked from PE (saved as 293-720--lavoce-waf153.00-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found). depth_total = overall depth incl. flange; depth behind mounting flange = 160 mm; flange_thickness derived as depth_total minus depth behind flange; cutout_dia = basket diameter dimensioned on side view (matches PE baffle cutout); magnet_dia = rear motor diameter on side view; displacement_L = driver displacement volume from the spec sheet",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://lavocespeakers.com/product/waf153-00/",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     75.0
+    ],
+    "dims.basket_dia": [
+     null,
+     353.8
+    ]
+   },
+   "why": "lavocespeakers.com product page (waf153-00, 8 ohm) spec table; dimensions from the page's dimension drawing (side view: basket diameter behind the flange = basket_dia, the flange's own thickness = overall depth minus depth behind the flange, motor diameter = magnet_dia)"
+  }
+ },
+ {
+  "brand": "Lavoce",
+  "model": "WAF102.50",
+  "sku": "293-716",
+  "url": "https://www.parts-express.com/LaVoce-WAF102.50-10-Woofer-293-716",
+  "size_in": 10.0,
+  "nominal_ohms": 8.0,
+  "Fs": 74.0,
+  "Re": 5.7,
+  "Le_mH": 0.68,
+  "Qms": 4.01,
+  "Qes": 0.42,
+  "Qts": 0.38,
+  "Vas_L": 23.5,
+  "Sd_cm2": 347.0,
+  "Mms_g": 33.7,
+  "Bl": 14.62,
+  "Cms_mm_per_N": 0.14,
+  "Xmax_mm": 5.0,
+  "Pe_W": 250.0,
+  "SPL_dB": 97.0,
+  "price_usd": 159.0,
+  "source": "product_page",
+  "pe_title": "LaVoce WAF102.50 10\" Ferrite Woofer",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "98dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/293-716--lavoce-waf102.50-specifications.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "spec sheet is titled WAF102.50A"
+  ],
+  "dims": {
+   "outer_dia": 261,
+   "cutout_dia": 231.6,
+   "cutout_dia_rear": null,
+   "bolt_circle": 246,
+   "bolt_count": 8,
+   "bolt_hole_dia": 5.2,
+   "depth_total": 111.3,
+   "flange_thickness": 13.3,
+   "magnet_dia": 156,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 1.6,
+   "vc_dia": 65.0,
+   "basket_dia": 231.6
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the dimension drawing printed on the Lavoce spec sheet linked from PE (saved as 293-716--lavoce-waf102.50-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found). depth_total = overall depth incl. flange; depth behind mounting flange = 101 mm; flange_thickness derived as depth_total minus depth behind flange; cutout_dia = basket diameter dimensioned on side view (matches PE baffle cutout); magnet_dia = rear motor diameter on side view; displacement_L = driver displacement volume from the spec sheet",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://lavocespeakers.com/product/waf102-50/",
+   "changed": {
+    "Fs": [
+     71.0,
+     74.0
+    ],
+    "Re": [
+     5.5,
+     5.7
+    ],
+    "Qes": [
+     0.33,
+     0.42
+    ],
+    "Qms": [
+     5.3,
+     4.01
+    ],
+    "Qts": [
+     0.31,
+     0.38
+    ],
+    "Mms_g": [
+     34.6,
+     33.7
+    ],
+    "Bl": [
+     16.0,
+     14.62
+    ],
+    "Le_mH": [
+     0.8,
+     0.68
+    ],
+    "SPL_dB": [
+     98.0,
+     97.0
+    ],
+    "dims.vc_dia": [
+     null,
+     65.0
+    ],
+    "dims.displacement_L": [
+     1.5,
+     1.6
+    ],
+    "dims.magnet_dia": [
+     155,
+     156
+    ],
+    "dims.basket_dia": [
+     null,
+     231.6
+    ],
+    "dims.depth_total": [
+     114.3,
+     111.3
+    ]
+   },
+   "why": "lavocespeakers.com product page (waf102-50, 8 ohm) spec table; dimensions from the page's dimension drawing (side view: basket diameter behind the flange = basket_dia, the flange's own thickness = overall depth minus depth behind the flange, motor diameter = magnet_dia); the site T/S are a revision of the older PE datasheet (Qts 0.31 -> 0.38); the site response/impedance graph matches the new values"
+  }
+ },
+ {
+  "brand": "Lavoce",
+  "model": "WAN102.50",
+  "sku": "293-717",
+  "url": "https://www.parts-express.com/LaVoce-WAN102.50-10-Neodymium-Woofer-8-Ohm-293-717",
+  "size_in": 10.0,
+  "nominal_ohms": 8.0,
+  "Fs": 77.0,
+  "Re": 5.6,
+  "Le_mH": 0.52,
+  "Qms": 4.7,
+  "Qes": 0.38,
+  "Qts": 0.35,
+  "Vas_L": 22.4,
+  "Sd_cm2": 343.0,
+  "Mms_g": 32.6,
+  "Bl": 15.3,
+  "Cms_mm_per_N": 0.13,
+  "Xmax_mm": 5.1,
+  "Pe_W": 300.0,
+  "SPL_dB": 97.0,
+  "price_usd": 179.0,
+  "source": "product_page",
+  "pe_title": "LaVoce WAN102.50 10\" Neodymium Woofer 8 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "97dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/293-717--lavoce-wan102.50-specifications.pdf",
+  "drawing_url": null,
+  "data_warnings": [],
+  "dims": {
+   "outer_dia": 261,
+   "cutout_dia": 231.6,
+   "cutout_dia_rear": null,
+   "bolt_circle": 246,
+   "bolt_count": 8,
+   "bolt_hole_dia": 5.2,
+   "depth_total": 109.6,
+   "flange_thickness": 13.3,
+   "magnet_dia": 98,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 1.2,
+   "vc_dia": 65.0,
+   "basket_dia": 231.6
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the dimension drawing printed on the Lavoce spec sheet linked from PE (saved as 293-717--lavoce-wan102.50-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found). depth_total = overall depth incl. flange; depth behind mounting flange = 96.3 mm; flange_thickness derived as depth_total minus depth behind flange; cutout_dia = basket diameter dimensioned on side view (matches PE baffle cutout); magnet_dia = rear motor diameter on side view; displacement_L = driver displacement volume from the spec sheet",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://lavocespeakers.com/product/wan102-50/",
+   "changed": {
+    "Vas_L": [
+     21.52,
+     22.4
+    ],
+    "Le_mH": [
+     0.5,
+     0.52
+    ],
+    "dims.vc_dia": [
+     null,
+     65.0
+    ],
+    "dims.basket_dia": [
+     null,
+     231.6
+    ]
+   },
+   "why": "lavocespeakers.com product page (wan102-50, 8 ohm) spec table; dimensions from the page's dimension drawing (side view: basket diameter behind the flange = basket_dia, the flange's own thickness = overall depth minus depth behind the flange, motor diameter = magnet_dia)"
+  }
+ },
+ {
+  "brand": "Lavoce",
+  "model": "WAN082.50",
+  "sku": "293-715",
+  "url": "https://www.parts-express.com/LaVoce-WAN082.50-8-Neodymium-Woofer-8-Ohm-293-715",
+  "size_in": 8.0,
+  "nominal_ohms": 8.0,
+  "Fs": 75.0,
+  "Re": 6.8,
+  "Le_mH": 0.8,
+  "Qms": 3.7,
+  "Qes": 0.36,
+  "Qts": 0.33,
+  "Vas_L": 10.52,
+  "Sd_cm2": 227.0,
+  "Mms_g": 30.0,
+  "Bl": 16.4,
+  "Cms_mm_per_N": 0.14,
+  "Xmax_mm": 4.1,
+  "Pe_W": 250.0,
+  "SPL_dB": 94.0,
+  "price_usd": 149.0,
+  "source": "product_page",
+  "pe_title": "LaVoce WAN082.50 8\" Neodymium Woofer 8 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "94dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/293-715--lavoce-wan082.50-specifications.pdf",
+  "drawing_url": null,
+  "data_warnings": [],
+  "dims": {
+   "outer_dia": 214,
+   "cutout_dia": 185.5,
+   "cutout_dia_rear": null,
+   "bolt_circle": 200,
+   "bolt_count": 8,
+   "bolt_hole_dia": 5.2,
+   "depth_total": 99.3,
+   "flange_thickness": 9.3,
+   "magnet_dia": 88,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 0.6,
+   "vc_dia": 65.0,
+   "basket_dia": 185.5
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the dimension drawing printed on the Lavoce spec sheet linked from PE (saved as 293-715--lavoce-wan082.50-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found). depth_total = overall depth incl. flange; depth behind mounting flange = 90 mm; flange_thickness derived as depth_total minus depth behind flange; cutout_dia = basket diameter dimensioned on side view (matches PE baffle cutout); magnet_dia = rear motor diameter on side view; displacement_L = driver displacement volume from the spec sheet",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://lavocespeakers.com/product/wan082-50/",
+   "changed": {
+    "Vas_L": [
+     9.91,
+     10.52
+    ],
+    "dims.vc_dia": [
+     null,
+     65.0
+    ],
+    "dims.basket_dia": [
+     null,
+     185.5
+    ]
+   },
+   "why": "lavocespeakers.com product page (wan082-50, 8 ohm) spec table; dimensions from the page's dimension drawing (side view: basket diameter behind the flange = basket_dia, the flange's own thickness = overall depth minus depth behind the flange, motor diameter = magnet_dia)"
+  }
+ },
+ {
+  "brand": "Lavoce",
+  "model": "WSF102.00",
+  "sku": "293-808",
+  "url": "https://www.parts-express.com/Lavoce-WSF102.00-10-Woofer-293-808",
+  "size_in": 10.0,
+  "nominal_ohms": 8.0,
+  "Fs": 65.0,
+  "Re": 5.2,
+  "Le_mH": 0.5,
+  "Qms": 5.73,
+  "Qes": 0.48,
+  "Qts": 0.45,
+  "Vas_L": 34.55,
+  "Sd_cm2": 353.0,
+  "Mms_g": 30.4,
+  "Bl": 11.62,
+  "Cms_mm_per_N": 0.196,
+  "Xmax_mm": 5.3,
+  "Pe_W": 175.0,
+  "SPL_dB": 97.0,
+  "price_usd": 85.0,
+  "source": "product_page",
+  "pe_title": "LaVoce WSF102.00 10\" Woofer",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "96.5dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/293-808--lavoce-wsf102.00-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE page omits Mms; spec sheet gives 30.4 g (not carried into a spec_sheet record because no PE T/S value differs >1%)",
+   "Mms filled in from the spec sheet (PE page omits it)"
+  ],
+  "dims": {
+   "outer_dia": 257.5,
+   "cutout_dia": 232.5,
+   "cutout_dia_rear": null,
+   "bolt_circle": 245,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6,
+   "depth_total": 109,
+   "flange_thickness": 9,
+   "magnet_dia": 140,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 1.2,
+   "vc_dia": 51.0,
+   "basket_dia": 232.5
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the dimension drawing printed on the Lavoce spec sheet linked from PE (saved as 293-808--lavoce-wsf102.00-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found). depth_total = overall depth incl. flange; depth behind mounting flange = 100 mm; flange_thickness derived as depth_total minus depth behind flange; cutout_dia = basket diameter dimensioned on side view (matches PE baffle cutout); magnet_dia = rear motor diameter on side view; displacement_L = driver displacement volume from the spec sheet",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://lavocespeakers.com/product/wsf102-00/",
+   "changed": {
+    "SPL_dB": [
+     96.5,
+     97.0
+    ],
+    "dims.vc_dia": [
+     null,
+     51.0
+    ],
+    "dims.bolt_circle": [
+     244.4,
+     245
+    ],
+    "dims.basket_dia": [
+     null,
+     232.5
+    ]
+   },
+   "why": "lavocespeakers.com product page (wsf102-00, 8 ohm) spec table; dimensions from the page's dimension drawing (side view: basket diameter behind the flange = basket_dia, the flange's own thickness = overall depth minus depth behind the flange, motor diameter = magnet_dia)"
+  }
+ },
+ {
+  "brand": "Lavoce",
+  "model": "WAN123.00",
+  "sku": "293-719",
+  "url": "https://www.parts-express.com/LaVoce-WAN123.00-12-Neodymium-Woofer-8-Ohm-293-719",
+  "size_in": 12.0,
+  "nominal_ohms": 8.0,
+  "Fs": 49.0,
+  "Re": 4.8,
+  "Le_mH": 0.7,
+  "Qms": 6.54,
+  "Qes": 0.28,
+  "Qts": 0.27,
+  "Vas_L": 68.8,
+  "Sd_cm2": 531.0,
+  "Mms_g": 61.0,
+  "Bl": 17.8,
+  "Cms_mm_per_N": 0.17,
+  "Xmax_mm": 7.0,
+  "Pe_W": 500.0,
+  "SPL_dB": 99.0,
+  "price_usd": 249.0,
+  "source": "product_page",
+  "pe_title": "LaVoce WAN123.00 12\" Neodymium Woofer 8 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "99dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/293-719--lavoce-wan123.00-specifications.pdf",
+  "drawing_url": null,
+  "data_warnings": [],
+  "dims": {
+   "outer_dia": 315,
+   "cutout_dia": 284.3,
+   "cutout_dia_rear": null,
+   "bolt_circle": 299,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.3,
+   "depth_total": 154.4,
+   "flange_thickness": 13.4,
+   "magnet_dia": 122,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 2.4,
+   "vc_dia": 75.0,
+   "basket_dia": 286.5
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the dimension drawing printed on the Lavoce spec sheet linked from PE (saved as 293-719--lavoce-wan123.00-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found). depth_total = overall depth incl. flange; depth behind mounting flange = 141 mm; flange_thickness derived as depth_total minus depth behind flange; cutout_dia = basket diameter dimensioned on side view (matches PE baffle cutout); magnet_dia = rear motor diameter on side view; displacement_L = driver displacement volume from the spec sheet",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://lavocespeakers.com/product/wan123-00/",
+   "changed": {
+    "Fs": [
+     48.0,
+     49.0
+    ],
+    "Qms": [
+     6.2,
+     6.54
+    ],
+    "Qts": [
+     0.26,
+     0.27
+    ],
+    "Vas_L": [
+     73.06,
+     68.8
+    ],
+    "dims.vc_dia": [
+     null,
+     75.0
+    ],
+    "dims.bolt_circle": [
+     298,
+     299
+    ],
+    "dims.basket_dia": [
+     null,
+     286.5
+    ]
+   },
+   "why": "lavocespeakers.com product page (wan123-00, 8 ohm) spec table; dimensions from the page's dimension drawing (side view: basket diameter behind the flange = basket_dia, the flange's own thickness = overall depth minus depth behind the flange, motor diameter = magnet_dia); our cutout_dia 284.3 is smaller than the drawing basket diameter 286.5 (Lavoce gives no cutout; not changed)"
+  }
+ },
+ {
+  "brand": "Lavoce",
+  "model": "WXF15.400",
+  "sku": "293-810",
+  "url": "https://www.parts-express.com/Lavoce-WXF15.400-15-Woofer-293-810",
+  "size_in": 15.0,
+  "nominal_ohms": 8.0,
+  "Fs": 35.0,
+  "Re": 5.6,
+  "Le_mH": 0.99,
+  "Qms": 4.09,
+  "Qes": 0.27,
+  "Qts": 0.26,
+  "Vas_L": 257.12,
+  "Sd_cm2": 855.3,
+  "Mms_g": 82.8,
+  "Bl": 19.4,
+  "Cms_mm_per_N": 0.248,
+  "Xmax_mm": 6.1,
+  "Pe_W": 400.0,
+  "SPL_dB": 99.5,
+  "price_usd": 189.0,
+  "source": "product_page",
+  "pe_title": "LaVoce WXF15.400 15\" Woofer",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "99.5dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/293-810--lavoce-wxf15.400-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE page omits Mms; spec sheet gives 82.8 g (not carried into a spec_sheet record because no PE T/S value differs >1%)",
+   "Mms filled in from the spec sheet (PE page omits it)"
+  ],
+  "dims": {
+   "outer_dia": 385,
+   "cutout_dia": 354,
+   "cutout_dia_rear": null,
+   "bolt_circle": 370,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7,
+   "depth_total": 156.1,
+   "flange_thickness": 10.3,
+   "magnet_dia": 190,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 4.26,
+   "vc_dia": 75.0,
+   "basket_dia": 354
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the dimension drawing printed on the Lavoce spec sheet linked from PE (saved as 293-810--lavoce-wxf15.400-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found). depth_total = overall depth incl. flange; depth behind mounting flange = 145.8 mm; flange_thickness derived as depth_total minus depth behind flange; cutout_dia = basket diameter dimensioned on side view (matches PE baffle cutout); magnet_dia = rear motor diameter on side view; displacement_L = driver displacement volume from the spec sheet",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://lavocespeakers.com/product/wxf15-400/",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     75.0
+    ],
+    "dims.basket_dia": [
+     null,
+     354
+    ]
+   },
+   "why": "lavocespeakers.com product page (wxf15-400, 8 ohm) spec table; dimensions from the page's dimension drawing (side view: basket diameter behind the flange = basket_dia, the flange's own thickness = overall depth minus depth behind the flange, motor diameter = magnet_dia)"
+  }
+ },
+ {
+  "brand": "Lavoce",
+  "model": "WAF124.01",
+  "sku": "293-812",
+  "url": "https://www.parts-express.com/Lavoce-WAF124.01-12-Woofer-293-812",
+  "size_in": 12.0,
+  "nominal_ohms": 8.0,
+  "Fs": 43.0,
+  "Re": 5.1,
+  "Le_mH": 1.45,
+  "Qms": 4.1,
+  "Qes": 0.23,
+  "Qts": 0.22,
+  "Vas_L": 53.24,
+  "Sd_cm2": 540.0,
+  "Mms_g": 102.6,
+  "Bl": 25.62,
+  "Cms_mm_per_N": 0.129,
+  "Xmax_mm": 8.3,
+  "Pe_W": 1000.0,
+  "SPL_dB": 96.5,
+  "price_usd": 289.0,
+  "source": "product_page",
+  "pe_title": "LaVoce WAF124.01 12\" Woofer",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "96.5dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/293-812--lavoce-waf124.01-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE page omits Mms; spec sheet gives 107.5 g (not carried into a spec_sheet record because no PE T/S value differs >1%)",
+   "Mms filled in from the spec sheet (PE page omits it)"
+  ],
+  "dims": {
+   "outer_dia": 315,
+   "cutout_dia": 286.5,
+   "cutout_dia_rear": null,
+   "bolt_circle": 299,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7,
+   "depth_total": 139.4,
+   "flange_thickness": 11.3,
+   "magnet_dia": 220,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 3.2,
+   "vc_dia": 100.0,
+   "basket_dia": 286.5
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the dimension drawing printed on the Lavoce spec sheet linked from PE (saved as 293-812--lavoce-waf124.01-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found). depth_total = overall depth incl. flange; depth behind mounting flange = 128.1 mm; flange_thickness derived as depth_total minus depth behind flange; cutout_dia = basket diameter dimensioned on side view (matches PE baffle cutout); magnet_dia = rear motor diameter on side view; displacement_L = driver displacement volume from the spec sheet; bolt holes are slots 7 x 9 mm (bolt_hole_dia = slot width)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://lavocespeakers.com/product/waf124-01/",
+   "changed": {
+    "Fs": [
+     42.0,
+     43.0
+    ],
+    "Qes": [
+     0.22,
+     0.23
+    ],
+    "Qms": [
+     5.72,
+     4.1
+    ],
+    "Xmax_mm": [
+     9.0,
+     8.3
+    ],
+    "Mms_g": [
+     107.5,
+     102.6
+    ],
+    "Le_mH": [
+     1.58,
+     1.45
+    ],
+    "dims.vc_dia": [
+     null,
+     100.0
+    ],
+    "dims.basket_dia": [
+     null,
+     286.5
+    ]
+   },
+   "why": "lavocespeakers.com product page (waf124-01, 8 ohm) spec table; dimensions from the page's dimension drawing (side view: basket diameter behind the flange = basket_dia, the flange's own thickness = overall depth minus depth behind the flange, motor diameter = magnet_dia)"
+  }
+ },
+ {
+  "brand": "Lavoce",
+  "model": "WAN153.00",
+  "sku": "293-721",
+  "url": "https://www.parts-express.com/LaVoce-WAN153.00-15-Woofer-8-Ohm-293-721",
+  "size_in": 15.0,
+  "nominal_ohms": 8.0,
+  "Fs": 43.0,
+  "Re": 4.7,
+  "Le_mH": 0.75,
+  "Qms": 9.5,
+  "Qes": 0.43,
+  "Qts": 0.41,
+  "Vas_L": 137.05,
+  "Sd_cm2": 850.0,
+  "Mms_g": 100.0,
+  "Bl": 17.3,
+  "Cms_mm_per_N": 0.13,
+  "Xmax_mm": 7.0,
+  "Pe_W": 500.0,
+  "SPL_dB": 98.5,
+  "price_usd": 269.0,
+  "source": "product_page",
+  "pe_title": "LaVoce WAN153.00 15\" Neodymium Woofer 8 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "98.5dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/293-721--lavoce-wan153.00-specifications.pdf",
+  "drawing_url": null,
+  "data_warnings": [],
+  "dims": {
+   "outer_dia": 393,
+   "cutout_dia": 353.8,
+   "cutout_dia_rear": null,
+   "bolt_circle": 373,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.3,
+   "depth_total": 172.9,
+   "flange_thickness": 14.4,
+   "magnet_dia": 122,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 4.9,
+   "vc_dia": 75.0,
+   "basket_dia": 353.8
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the dimension drawing printed on the Lavoce spec sheet linked from PE (saved as 293-721--lavoce-wan153.00-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found). depth_total = overall depth incl. flange; depth behind mounting flange = 158.5 mm; flange_thickness derived as depth_total minus depth behind flange; cutout_dia = basket diameter dimensioned on side view (matches PE baffle cutout); magnet_dia = rear motor diameter on side view; displacement_L = driver displacement volume from the spec sheet",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://lavocespeakers.com/product/wan153-00/",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     75.0
+    ],
+    "dims.basket_dia": [
+     null,
+     353.8
+    ]
+   },
+   "why": "lavocespeakers.com product page (wan153-00, 8 ohm) spec table; dimensions from the page's dimension drawing (side view: basket diameter behind the flange = basket_dia, the flange's own thickness = overall depth minus depth behind the flange, motor diameter = magnet_dia)"
+  }
+ }
+]

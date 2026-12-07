@@ -1,0 +1,2329 @@
+[
+ {
+  "brand": "Celestion",
+  "model": "FTR18-4080FD",
+  "sku": "294-2014",
+  "url": "https://www.parts-express.com/Celestion-FTR18-4080FD-18-Professional-Speaker-1000W-294-2014",
+  "size_in": 18.0,
+  "nominal_ohms": 8.0,
+  "Fs": 25.2,
+  "Re": 5.6,
+  "Le_mH": 1.5,
+  "Qms": 4.75,
+  "Qes": 0.3,
+  "Qts": 0.28,
+  "Vas_L": 408.61,
+  "Sd_cm2": 1134.12,
+  "Mms_g": 177.8,
+  "Bl": 22.81,
+  "Cms_mm_per_N": 0.23,
+  "Xmax_mm": 8.5,
+  "Pe_W": 1000.0,
+  "SPL_dB": 97.0,
+  "price_usd": 325.0,
+  "source": "product_page",
+  "pe_title": "Celestion FTR18-4080FD 18\" Professional Cast Frame Speaker 1,000W",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "97dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/294-2014--ftr18-4080fd-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "spec sheet differs from PE page by >1%: Qes PE 0.3 vs sheet 0.304 (1.3%); Qts PE 0.28 vs sheet 0.286 (2.1%)",
+   "PE 'Overall Outside Diameter' 18.19 in (462 mm) vs spec sheet overall diameter 452 mm / 17.8 in",
+   "sheet gives effective diameter D only (no Sd); spec_sheet record keeps PE Sd (consistent with D = 380 mm)"
+  ],
+  "dims": {
+   "outer_dia": 452,
+   "cutout_dia": 416,
+   "cutout_dia_rear": null,
+   "bolt_circle": null,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7,
+   "depth_total": 205,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": 380,
+   "displacement_L": null,
+   "vc_dia": 100.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims from the Mounting Information table on the Celestion spec sheet (no dimension drawing; PE has no technical drawing for this SKU). Mounting slots 10 x 7 mm (bolt_hole_dia = slot width); mounting PCD given only as a range 429-440 mm, so bolt_circle left null; cone_dia_effective = sheet's effective diameter D (0.38 m)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/ftr18-4080fd/",
+   "changed": {
+    "Xmax_mm": [
+     6.0,
+     8.5
+    ],
+    "dims.vc_dia": [
+     null,
+     100.0
+    ]
+   },
+   "why": "celestion.com product page (ftr18-4080fd); Xmax: Celestion now defines Xmax = 0.5*(Hvc-Hg) + 0.25*Hg (the older sheets: (Hvc-Hg)/2), so the site value is larger for the same motor"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "FTR18-4080FD",
+  "sku": "294-2014",
+  "url": "https://www.parts-express.com/Celestion-FTR18-4080FD-18-Professional-Speaker-1000W-294-2014",
+  "size_in": 18.0,
+  "nominal_ohms": 8.0,
+  "Fs": 25.2,
+  "Re": 5.62,
+  "Le_mH": 1.5,
+  "Qms": 4.75,
+  "Qes": 0.304,
+  "Qts": 0.286,
+  "Vas_L": 408.72,
+  "Sd_cm2": 1134.12,
+  "Mms_g": 177.812,
+  "Bl": 22.81,
+  "Cms_mm_per_N": 0.23,
+  "Xmax_mm": 8.5,
+  "Pe_W": 1000.0,
+  "SPL_dB": 97.0,
+  "price_usd": 325.0,
+  "source": "spec_sheet",
+  "pe_title": "Celestion FTR18-4080FD 18\" Professional Cast Frame Speaker 1,000W",
+  "pe_power_label": "AES",
+  "pe_sensitivity_ref": "97dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/294-2014--ftr18-4080fd-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "spec sheet differs from PE page by >1%: Qes PE 0.3 vs sheet 0.304 (1.3%); Qts PE 0.28 vs sheet 0.286 (2.1%)",
+   "PE 'Overall Outside Diameter' 18.19 in (462 mm) vs spec sheet overall diameter 452 mm / 17.8 in",
+   "sheet gives effective diameter D only (no Sd); spec_sheet record keeps PE Sd (consistent with D = 380 mm)"
+  ],
+  "dims": {
+   "outer_dia": 452,
+   "cutout_dia": 416,
+   "cutout_dia_rear": null,
+   "bolt_circle": null,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7,
+   "depth_total": 205,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": 380,
+   "displacement_L": null,
+   "vc_dia": 100.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims from the Mounting Information table on the Celestion spec sheet (no dimension drawing; PE has no technical drawing for this SKU). Mounting slots 10 x 7 mm (bolt_hole_dia = slot width); mounting PCD given only as a range 429-440 mm, so bolt_circle left null; cone_dia_effective = sheet's effective diameter D (0.38 m)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/ftr18-4080fd/",
+   "changed": {
+    "Xmax_mm": [
+     6.0,
+     8.5
+    ],
+    "dims.vc_dia": [
+     null,
+     100.0
+    ]
+   },
+   "why": "celestion.com product page (ftr18-4080fd); Xmax: Celestion now defines Xmax = 0.5*(Hvc-Hg) + 0.25*Hg (the older sheets: (Hvc-Hg)/2), so the site value is larger for the same motor"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "CF1840JD",
+  "sku": "294-2102",
+  "url": "https://www.parts-express.com/Celestion-CF1840JD-18-1200-Watt-Professional-Woofer-294-2102",
+  "size_in": 18.0,
+  "nominal_ohms": 8.0,
+  "Fs": 37.0,
+  "Re": 5.29,
+  "Le_mH": 1.16,
+  "Qms": 4.37,
+  "Qes": 0.44,
+  "Qts": 0.4,
+  "Vas_L": 154.89,
+  "Sd_cm2": 1134.0,
+  "Mms_g": 217.4,
+  "Bl": 24.76,
+  "Cms_mm_per_N": 0.09,
+  "Xmax_mm": 12.5,
+  "Pe_W": 1200.0,
+  "SPL_dB": 97.0,
+  "price_usd": 335.0,
+  "source": "product_page",
+  "pe_title": "Celestion CF1840JD 18\" 1200 Watt Professional Woofer 8 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "97dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/294-2102--cf1840jd-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE page lists voice coil diameter 8 in; spec sheet says 100 mm / 4 in"
+  ],
+  "dims": {
+   "outer_dia": 460,
+   "cutout_dia": 414,
+   "cutout_dia_rear": null,
+   "bolt_circle": null,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7,
+   "depth_total": 220.35,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": 380,
+   "displacement_L": null,
+   "vc_dia": 100.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims from the Mounting Information table on the Celestion spec sheet (no dimension drawing; PE has no technical drawing for this SKU). Mounting slots 11 x 7 mm (bolt_hole_dia = slot width); mounting PCD given only as a range 432-441 mm, so bolt_circle left null (PE lists bolt circle 17.25 in = 438 mm); cone_dia_effective = sheet's effective diameter D (0.38 m)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/cf1840jd/",
+   "changed": {
+    "Xmax_mm": [
+     10.0,
+     12.5
+    ],
+    "dims.vc_dia": [
+     null,
+     100.0
+    ]
+   },
+   "why": "celestion.com product page (cf1840jd); Xmax: Celestion now defines Xmax = 0.5*(Hvc-Hg) + 0.25*Hg (the older sheets: (Hvc-Hg)/2), so the site value is larger for the same motor"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "PULSE XL 15.25",
+  "sku": "294-2508",
+  "url": "https://www.parts-express.com/Celestion-PULSE-XL-15.25-15-700-Watt-Professional-Woofer-8-Ohm-294-2508",
+  "size_in": 15.0,
+  "nominal_ohms": 8.0,
+  "Fs": 39.9,
+  "Re": 6.66,
+  "Le_mH": 1.14,
+  "Qms": 12.216,
+  "Qes": 0.72,
+  "Qts": 0.68,
+  "Vas_L": 193.12,
+  "Sd_cm2": 855.3,
+  "Mms_g": 85.273,
+  "Bl": 14.1,
+  "Cms_mm_per_N": 0.187,
+  "Xmax_mm": 8.0,
+  "Pe_W": 700.0,
+  "SPL_dB": 97.0,
+  "price_usd": 169.0,
+  "source": "product_page",
+  "pe_title": "Celestion PULSE XL 15.25 15\" 700 Watt Professional Woofer 8 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "97dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/294-2508--celestion%20-%20pulse-xl-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "Celestion classes the PULSE XL range as bass guitar speakers (full T/S published; PE lists it as a pro woofer)"
+  ],
+  "dims": {
+   "outer_dia": 385,
+   "cutout_dia": 353,
+   "cutout_dia_rear": null,
+   "bolt_circle": 370,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.4,
+   "depth_total": 168,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 2.5
+  },
+  "dims_source": "product_page",
+  "dims_notes": "spec sheet has no mounting information and PE has no technical drawing; dims taken from Celestion's official product page (celestion.com/product/pulse-xl-15.25): diameter 385 mm, cut-out 353 mm, hole 6.4 mm, PCD 370 mm, 8 holes, overall depth 168 mm, chassis depth incl. gasket 116.3 mm (magnet depth on that page is garbled '13.74in', left null)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/pulse-xl-15-25/",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     2.5
+    ]
+   },
+   "why": "celestion.com product page (pulse-xl-15-25)"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "TSQ1845",
+  "sku": "294-2504",
+  "url": "https://www.parts-express.com/Celestion-TSQ1845-18-1-800-Watt-Neodymium-Subwoofer-8-Ohm-294-2504",
+  "size_in": 18.0,
+  "nominal_ohms": 8.0,
+  "Fs": 35.0,
+  "Re": 5.0,
+  "Le_mH": 3.06,
+  "Qms": 8.712,
+  "Qes": 0.3,
+  "Qts": 0.29,
+  "Vas_L": 118.93,
+  "Sd_cm2": 1134.0,
+  "Mms_g": 316.0,
+  "Bl": 33.8,
+  "Cms_mm_per_N": 0.065,
+  "Xmax_mm": 15.0,
+  "Pe_W": 1800.0,
+  "SPL_dB": 96.5,
+  "price_usd": 599.0,
+  "source": "product_page",
+  "pe_title": "Celestion TSQ1845 Ten Squared Series 18\" Neodymium Subwoofer 8 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "96.5dB 2.83V/1m",
+  "spec_sheet_url": "https://celestion.com/product-brochure-pdf.php?id=8994",
+  "drawing_url": null,
+  "data_warnings": [
+   "no spec sheet on the PE product page (PE only links an enclosure build plan named 'tsq1945-user-manual'); sheet_checked against Celestion's official datasheet",
+   "PE 'Depth' 9.5 in (241 mm) vs Celestion overall depth 247 mm"
+  ],
+  "dims": {
+   "outer_dia": 460,
+   "cutout_dia": 415,
+   "cutout_dia_rear": null,
+   "bolt_circle": null,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7,
+   "depth_total": 247,
+   "flange_thickness": 13,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 115.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims from the Mounting Information table on Celestion's official TSQ1845 datasheet (saved as 294-2504--celestion-tsq1845-spec-sheet.pdf); PE has no spec sheet or technical drawing for this SKU. Mounting holes 7 x 12 mm (bolt_hole_dia = slot width); PCD given only as a range 431-439 mm, so bolt_circle left null; flange_thickness = flange & gasket thickness",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/tsq1845/",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     115.0
+    ]
+   },
+   "why": "celestion.com product page (tsq1845)"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "PULSE XL 10.20",
+  "sku": "294-2506",
+  "url": "https://www.parts-express.com/Celestion-PULSE-XL-10.20-10-200-Watt-Professional-Woofer-8-Ohm-294-2506",
+  "size_in": 10.0,
+  "nominal_ohms": 8.0,
+  "Fs": 37.5,
+  "Re": 5.8,
+  "Le_mH": 1.2,
+  "Qms": 6.678,
+  "Qes": 0.493,
+  "Qts": 0.459,
+  "Vas_L": 76.46,
+  "Sd_cm2": 346.4,
+  "Mms_g": 39.8,
+  "Bl": 10.51,
+  "Cms_mm_per_N": 0.453,
+  "Xmax_mm": 8.25,
+  "Pe_W": 400.0,
+  "SPL_dB": 92.0,
+  "price_usd": 109.0,
+  "source": "product_page",
+  "pe_title": "Celestion PULSE XL 10.20 10\" 200 Watt Professional Woofer 8 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "92dB 2.83V/1m",
+  "spec_sheet_url": "https://celestion.com/product-brochure-pdf.php?id=9496",
+  "drawing_url": null,
+  "data_warnings": [
+   "no spec sheet on the PE product page; sheet_checked against Celestion's official datasheet",
+   "PE title says '200 Watt' but PE spec table and Celestion say 400 W",
+   "Celestion classes the PULSE XL range as bass guitar speakers (full T/S published; PE lists it as a pro woofer)"
+  ],
+  "dims": {
+   "outer_dia": 256,
+   "cutout_dia": 233.2,
+   "cutout_dia_rear": null,
+   "bolt_circle": 245.4,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.4,
+   "depth_total": 108,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": 36,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 2.0
+  },
+  "dims_source": "product_page",
+  "dims_notes": "no PE spec sheet or drawing, and Celestion's datasheet (saved as 294-2506--celestion-pulse-xl-10.20-spec-sheet.pdf) has no mounting info; dims taken from Celestion's official product page (celestion.com/product/pulse-xl-10.20): diameter 256 mm, cut-out 233.2 mm, hole 6.4 mm, PCD 245.4 mm, 8 holes, overall depth 108 mm, chassis depth incl. gasket 79 mm, magnet depth 36 mm",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/pulse-xl-10-20/",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     2.0
+    ]
+   },
+   "why": "celestion.com product page (pulse-xl-10-20)"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "TF1225e",
+  "sku": "294-2080",
+  "url": "https://www.parts-express.com/Celestion-TF1225e-12-Professional-Speaker-300W-294-2080",
+  "size_in": 12.0,
+  "nominal_ohms": 8.0,
+  "Fs": 52.6,
+  "Re": 6.42,
+  "Le_mH": 1.32,
+  "Qms": 3.51,
+  "Qes": 0.37,
+  "Qts": 0.33,
+  "Vas_L": 67.68,
+  "Sd_cm2": 531.3,
+  "Mms_g": 54.01,
+  "Bl": 17.66,
+  "Cms_mm_per_N": 0.17,
+  "Xmax_mm": 5.25,
+  "Pe_W": 300.0,
+  "SPL_dB": 96.0,
+  "price_usd": 135.0,
+  "source": "product_page",
+  "pe_title": "Celestion TF1225e 12\" Professional Speaker 300W",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "96dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/294-2080--tf1225e-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [],
+  "dims": {
+   "outer_dia": 309,
+   "cutout_dia": 283,
+   "cutout_dia_rear": null,
+   "bolt_circle": 297,
+   "bolt_count": 4,
+   "bolt_hole_dia": 7.9,
+   "depth_total": 139,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": 260,
+   "displacement_L": null,
+   "vc_dia": 64.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims from the Mounting Information table on the Celestion spec sheet (no dimension drawing; PE has no technical drawing for this SKU); 4 mounting holes dia 7.9 mm on 297 mm PCD; cone_dia_effective = sheet's effective diameter D (0.26 m)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/tf1225e/",
+   "changed": {
+    "Xmax_mm": [
+     3.5,
+     5.25
+    ],
+    "dims.vc_dia": [
+     null,
+     64.0
+    ]
+   },
+   "why": "celestion.com product page (tf1225e); Xmax: Celestion now defines Xmax = 0.5*(Hvc-Hg) + 0.25*Hg (the older sheets: (Hvc-Hg)/2), so the site value is larger for the same motor"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "TF0818",
+  "sku": "294-2060",
+  "url": "https://www.parts-express.com/Celestion-TF0818-8-Professional-Speaker-150W-294-2060",
+  "size_in": 8.0,
+  "nominal_ohms": 8.0,
+  "Fs": 100.0,
+  "Re": 6.72,
+  "Le_mH": 0.75,
+  "Qms": 3.31,
+  "Qes": 0.49,
+  "Qts": 0.43,
+  "Vas_L": 9.34,
+  "Sd_cm2": 226.8,
+  "Mms_g": 19.57,
+  "Bl": 12.95,
+  "Cms_mm_per_N": 0.13,
+  "Xmax_mm": 5.0,
+  "Pe_W": 100.0,
+  "SPL_dB": 94.0,
+  "price_usd": 85.0,
+  "source": "product_page",
+  "pe_title": "Celestion TF0818 8\" Professional Speaker 150W",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "94dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/294-2060--tf0818-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "spec sheet differs from PE page by >1%: Vas PE 9.34 vs sheet 9.441 (1.1%)",
+   "Vas differs 1.1% only because PE publishes Vas rounded to 0.33 ft3 (9.34 L) vs sheet 9.441 L",
+   "spec sheet overall depth is self-inconsistent: '99mm/3.54in' (3.54 in = 90 mm; PE also says 3.54 in); depth_total uses the mm value 99",
+   "sheet gives effective diameter D only (no Sd); spec_sheet record keeps PE Sd (consistent with D = 170 mm)"
+  ],
+  "dims": {
+   "outer_dia": 208,
+   "cutout_dia": 183,
+   "cutout_dia_rear": null,
+   "bolt_circle": null,
+   "bolt_count": 4,
+   "bolt_hole_dia": 5.5,
+   "depth_total": 99,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": 170,
+   "displacement_L": null,
+   "vc_dia": 44.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims from the Mounting Information table on the Celestion spec sheet (no dimension drawing; PE has no technical drawing for this SKU). Mounting slots 9.5 x 5.5 mm (bolt_hole_dia = slot width); PCD given only as a range 195-199 mm, so bolt_circle left null; cone_dia_effective = sheet's effective diameter D (0.17 m)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/tf0818/",
+   "changed": {
+    "Xmax_mm": [
+     3.5,
+     5.0
+    ],
+    "dims.vc_dia": [
+     null,
+     44.0
+    ]
+   },
+   "why": "celestion.com product page (tf0818); Xmax: Celestion now defines Xmax = 0.5*(Hvc-Hg) + 0.25*Hg (the older sheets: (Hvc-Hg)/2), so the site value is larger for the same motor"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "TF0818",
+  "sku": "294-2060",
+  "url": "https://www.parts-express.com/Celestion-TF0818-8-Professional-Speaker-150W-294-2060",
+  "size_in": 8.0,
+  "nominal_ohms": 8.0,
+  "Fs": 100.0,
+  "Re": 6.72,
+  "Le_mH": 0.75,
+  "Qms": 3.311,
+  "Qes": 0.493,
+  "Qts": 0.429,
+  "Vas_L": 9.441,
+  "Sd_cm2": 226.8,
+  "Mms_g": 19.57,
+  "Bl": 12.95,
+  "Cms_mm_per_N": 0.13,
+  "Xmax_mm": 5.0,
+  "Pe_W": 100.0,
+  "SPL_dB": 94.0,
+  "price_usd": 85.0,
+  "source": "spec_sheet",
+  "pe_title": "Celestion TF0818 8\" Professional Speaker 150W",
+  "pe_power_label": "AES",
+  "pe_sensitivity_ref": "94dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/294-2060--tf0818-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "spec sheet differs from PE page by >1%: Vas PE 9.34 vs sheet 9.441 (1.1%)",
+   "Vas differs 1.1% only because PE publishes Vas rounded to 0.33 ft3 (9.34 L) vs sheet 9.441 L",
+   "spec sheet overall depth is self-inconsistent: '99mm/3.54in' (3.54 in = 90 mm; PE also says 3.54 in); depth_total uses the mm value 99",
+   "sheet gives effective diameter D only (no Sd); spec_sheet record keeps PE Sd (consistent with D = 170 mm)"
+  ],
+  "dims": {
+   "outer_dia": 208,
+   "cutout_dia": 183,
+   "cutout_dia_rear": null,
+   "bolt_circle": null,
+   "bolt_count": 4,
+   "bolt_hole_dia": 5.5,
+   "depth_total": 99,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": 170,
+   "displacement_L": null,
+   "vc_dia": 44.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims from the Mounting Information table on the Celestion spec sheet (no dimension drawing; PE has no technical drawing for this SKU). Mounting slots 9.5 x 5.5 mm (bolt_hole_dia = slot width); PCD given only as a range 195-199 mm, so bolt_circle left null; cone_dia_effective = sheet's effective diameter D (0.17 m)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/tf0818/",
+   "changed": {
+    "Xmax_mm": [
+     3.5,
+     5.0
+    ],
+    "dims.vc_dia": [
+     null,
+     44.0
+    ]
+   },
+   "why": "celestion.com product page (tf0818); Xmax: Celestion now defines Xmax = 0.5*(Hvc-Hg) + 0.25*Hg (the older sheets: (Hvc-Hg)/2), so the site value is larger for the same motor"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "TSQ2460",
+  "sku": "294-2521",
+  "url": "https://www.parts-express.com/Celestion-TSQ2460-24-Neodymium-Subwoofer-8-Ohm-294-2521",
+  "size_in": 24.0,
+  "nominal_ohms": 8.0,
+  "Fs": 29.0,
+  "Re": 5.29,
+  "Le_mH": 3.13,
+  "Qms": 11.34,
+  "Qes": 0.354,
+  "Qts": 0.343,
+  "Vas_L": 310.59,
+  "Sd_cm2": 2239.0,
+  "Mms_g": 648.0,
+  "Bl": 42.71,
+  "Cms_mm_per_N": 0.057,
+  "Xmax_mm": 18.75,
+  "Pe_W": 2400.0,
+  "SPL_dB": 98.0,
+  "price_usd": 1499.0,
+  "source": "product_page",
+  "pe_title": "Celestion TSQ2460 Ten Squared Series 24\" Neodymium Subwoofer 8 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "98dB 2.83V/1m",
+  "spec_sheet_url": "https://celestion.com/product-brochure-pdf.php?id=11357",
+  "drawing_url": "https://www.parts-express.com/pedocs/tech-diagrams/294-2521--celestion-tsq2460-technical-drawing.pdf",
+  "data_warnings": [
+   "spec sheet differs from PE page by >1%: Re PE 5.1 vs sheet 5.29 (3.6%); Qms PE 10.3 vs sheet 11.34 (9.2%); Qes PE 0.31 vs sheet 0.354 (12.4%); Qts PE 0.3 vs sheet 0.343 (12.5%); Vas PE 403.8 vs sheet 310.59 (30.0%); Mms PE 530 vs sheet 648 (18.2%); Bl PE 40.5 vs sheet 42.71 (5.2%); Le PE 2.5 vs sheet 3.13 (20.1%); Cms PE 0.057 vs sheet 0.044 (29.5%)",
+   "PE's linked spec sheet (294-2521--celestion-tsq2460-specifications.pdf) is labelled '4, 8 ohm' but shows the 4-ohm parameters (Re 3.17, Mms 717.2 g, Vas 344.5 L); spec_sheet record uses Celestion's official TSQ2460-8 (8 ohm) datasheet instead",
+   "PE page T/S match neither Celestion 8-ohm nor 4-ohm data: PE Re 5.1 / Mms 530 g / Qms 10.3 / Qes 0.31 / Vas 403.8 L / Bl 40.5 / Le 2.5 vs Celestion 8-ohm Re 5.29 / Mms 648 g / Qms 11.34 / Qes 0.354 / Vas 310.6 L / Bl 42.71 / Le 3.13 (PE values may be from an older revision)",
+   "Celestion now rates the TSQ2460-8 at 2500 W AES; PE says 2400 W RMS",
+   "PE technical drawing is actually enclosure panel plans (Celestion 24-inch bass reflex cabinet), not a driver dimension drawing"
+  ],
+  "dims": {
+   "outer_dia": 627,
+   "cutout_dia": 573,
+   "cutout_dia_rear": null,
+   "bolt_circle": null,
+   "bolt_count": 8,
+   "bolt_hole_dia": 8.5,
+   "depth_total": 281.0,
+   "flange_thickness": 21,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 152.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "PE's 'technical drawing' (saved as 294-2521--celestion-tsq2460-technical-drawing.pdf) is a set of enclosure panel drawings, not a driver drawing, so dims come from the Mounting Information table on Celestion's TSQ2460-8 datasheet (saved as 294-2521--celestion-tsq2460-8-spec-sheet.pdf; PE's own spec sheet 294-2521--celestion-tsq2460-spec-sheet.pdf gives the same figures except cut-out 571 mm). Mounting holes 8.5 x 9 mm; PCD given only as a range 596.3-606 mm, so bolt_circle left null; flange_thickness = flange & gasket thickness",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/tsq2460-8/",
+   "changed": {
+    "Re": [
+     5.1,
+     5.29
+    ],
+    "Qes": [
+     0.31,
+     0.354
+    ],
+    "Qms": [
+     10.3,
+     11.34
+    ],
+    "Qts": [
+     0.3,
+     0.343
+    ],
+    "Vas_L": [
+     403.8,
+     310.59
+    ],
+    "Mms_g": [
+     530.0,
+     648.0
+    ],
+    "Bl": [
+     40.5,
+     42.71
+    ],
+    "Le_mH": [
+     2.5,
+     3.13
+    ],
+    "dims.depth_total": [
+     280,
+     281.0
+    ],
+    "dims.vc_dia": [
+     null,
+     152.0
+    ]
+   },
+   "why": "celestion.com product page (tsq2460-8); Re: our rows differ (product_page=5.1, spec_sheet=5.29); Qes: our rows differ (product_page=0.31, spec_sheet=0.354); Qms: our rows differ (product_page=10.3, spec_sheet=11.34); Qts: our rows differ (product_page=0.3, spec_sheet=0.343); Vas_L: our rows differ (product_page=403.8, spec_sheet=310.59); Mms_g: our rows differ (product_page=530.0, spec_sheet=648.0); Bl: our rows differ (product_page=40.5, spec_sheet=42.71); Le_mH: our rows differ (product_page=2.5, spec_sheet=3.13)"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "TSQ2460",
+  "sku": "294-2521",
+  "url": "https://www.parts-express.com/Celestion-TSQ2460-24-Neodymium-Subwoofer-8-Ohm-294-2521",
+  "size_in": 24.0,
+  "nominal_ohms": 8.0,
+  "Fs": 29.0,
+  "Re": 5.29,
+  "Le_mH": 3.13,
+  "Qms": 11.34,
+  "Qes": 0.354,
+  "Qts": 0.343,
+  "Vas_L": 310.59,
+  "Sd_cm2": 2239.0,
+  "Mms_g": 648.0,
+  "Bl": 42.71,
+  "Cms_mm_per_N": 0.044,
+  "Xmax_mm": 18.75,
+  "Pe_W": 2500.0,
+  "SPL_dB": 98.0,
+  "price_usd": 1499.0,
+  "source": "spec_sheet",
+  "pe_title": "Celestion TSQ2460 Ten Squared Series 24\" Neodymium Subwoofer 8 Ohm",
+  "pe_power_label": "AES",
+  "pe_sensitivity_ref": "98dB 2.83V/1m",
+  "spec_sheet_url": "https://celestion.com/product-brochure-pdf.php?id=11357",
+  "drawing_url": "https://www.parts-express.com/pedocs/tech-diagrams/294-2521--celestion-tsq2460-technical-drawing.pdf",
+  "data_warnings": [
+   "spec sheet differs from PE page by >1%: Re PE 5.1 vs sheet 5.29 (3.6%); Qms PE 10.3 vs sheet 11.34 (9.2%); Qes PE 0.31 vs sheet 0.354 (12.4%); Qts PE 0.3 vs sheet 0.343 (12.5%); Vas PE 403.8 vs sheet 310.59 (30.0%); Mms PE 530 vs sheet 648 (18.2%); Bl PE 40.5 vs sheet 42.71 (5.2%); Le PE 2.5 vs sheet 3.13 (20.1%); Cms PE 0.057 vs sheet 0.044 (29.5%)",
+   "PE's linked spec sheet (294-2521--celestion-tsq2460-specifications.pdf) is labelled '4, 8 ohm' but shows the 4-ohm parameters (Re 3.17, Mms 717.2 g, Vas 344.5 L); spec_sheet record uses Celestion's official TSQ2460-8 (8 ohm) datasheet instead",
+   "PE page T/S match neither Celestion 8-ohm nor 4-ohm data: PE Re 5.1 / Mms 530 g / Qms 10.3 / Qes 0.31 / Vas 403.8 L / Bl 40.5 / Le 2.5 vs Celestion 8-ohm Re 5.29 / Mms 648 g / Qms 11.34 / Qes 0.354 / Vas 310.6 L / Bl 42.71 / Le 3.13 (PE values may be from an older revision)",
+   "Celestion now rates the TSQ2460-8 at 2500 W AES; PE says 2400 W RMS",
+   "PE technical drawing is actually enclosure panel plans (Celestion 24-inch bass reflex cabinet), not a driver dimension drawing"
+  ],
+  "dims": {
+   "outer_dia": 627,
+   "cutout_dia": 573,
+   "cutout_dia_rear": null,
+   "bolt_circle": null,
+   "bolt_count": 8,
+   "bolt_hole_dia": 8.5,
+   "depth_total": 281.0,
+   "flange_thickness": 21,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 152.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "PE's 'technical drawing' (saved as 294-2521--celestion-tsq2460-technical-drawing.pdf) is a set of enclosure panel drawings, not a driver drawing, so dims come from the Mounting Information table on Celestion's TSQ2460-8 datasheet (saved as 294-2521--celestion-tsq2460-8-spec-sheet.pdf; PE's own spec sheet 294-2521--celestion-tsq2460-spec-sheet.pdf gives the same figures except cut-out 571 mm). Mounting holes 8.5 x 9 mm; PCD given only as a range 596.3-606 mm, so bolt_circle left null; flange_thickness = flange & gasket thickness",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/tsq2460-8/",
+   "changed": {
+    "dims.depth_total": [
+     280,
+     281.0
+    ],
+    "dims.vc_dia": [
+     null,
+     152.0
+    ]
+   },
+   "why": "celestion.com product page (tsq2460-8); Re: our rows differ (product_page=5.1, spec_sheet=5.29); Qes: our rows differ (product_page=0.31, spec_sheet=0.354); Qms: our rows differ (product_page=10.3, spec_sheet=11.34); Qts: our rows differ (product_page=0.3, spec_sheet=0.343); Vas_L: our rows differ (product_page=403.8, spec_sheet=310.59); Mms_g: our rows differ (product_page=530.0, spec_sheet=648.0); Bl: our rows differ (product_page=40.5, spec_sheet=42.71); Le_mH: our rows differ (product_page=2.5, spec_sheet=3.13)"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "TF1530",
+  "sku": "294-2092",
+  "url": "https://www.parts-express.com/Celestion-TF1530-15-Professional-Speaker-400W-294-2092",
+  "size_in": 15.0,
+  "nominal_ohms": 8.0,
+  "Fs": 42.0,
+  "Re": 5.82,
+  "Le_mH": 0.96,
+  "Qms": 2.728,
+  "Qes": 0.31,
+  "Qts": 0.28,
+  "Vas_L": 162.26,
+  "Sd_cm2": 855.0,
+  "Mms_g": 91.65,
+  "Bl": 21.22,
+  "Cms_mm_per_N": 0.16,
+  "Xmax_mm": 4.0,
+  "Pe_W": 400.0,
+  "SPL_dB": 99.0,
+  "price_usd": 169.0,
+  "source": "product_page",
+  "pe_title": "Celestion TF1530 15\" Professional Speaker 400W",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "99dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/294-2092--tf1530-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [],
+  "dims": {
+   "outer_dia": 385,
+   "cutout_dia": 352,
+   "cutout_dia_rear": null,
+   "bolt_circle": 369,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.2,
+   "depth_total": 163,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": 330,
+   "displacement_L": null,
+   "vc_dia": 75.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims from the Mounting Information table on the Celestion spec sheet (no dimension drawing; PE has no technical drawing for this SKU). Mounting slots 9.2 x 6.2 mm (bolt_hole_dia = slot width) on 369 mm PCD; cone_dia_effective = sheet's effective diameter D (0.33 m)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/tf1530/",
+   "changed": {
+    "Qms": [
+     2.28,
+     2.728
+    ],
+    "Xmax_mm": [
+     2.0,
+     4.0
+    ],
+    "dims.vc_dia": [
+     null,
+     75.0
+    ]
+   },
+   "why": "celestion.com product page (tf1530); Xmax: Celestion now defines Xmax = 0.5*(Hvc-Hg) + 0.25*Hg (the older sheets: (Hvc-Hg)/2), so the site value is larger for the same motor"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "PULSE XL 12.20",
+  "sku": "294-2507",
+  "url": "https://www.parts-express.com/Celestion-PULSE-XL-12.20-12-500-Watt-Professional-Woofer-8-Ohm-294-2507",
+  "size_in": 12.0,
+  "nominal_ohms": 8.0,
+  "Fs": 35.1,
+  "Re": 5.8,
+  "Le_mH": 1.31,
+  "Qms": 6.087,
+  "Qes": 0.548,
+  "Qts": 0.503,
+  "Vas_L": 152.91,
+  "Sd_cm2": 530.9,
+  "Mms_g": 53.55,
+  "Bl": 11.21,
+  "Cms_mm_per_N": 0.384,
+  "Xmax_mm": 8.25,
+  "Pe_W": 500.0,
+  "SPL_dB": 94.0,
+  "price_usd": 129.0,
+  "source": "product_page",
+  "pe_title": "Celestion PULSE XL 12.20 12\" 500 Watt Professional Woofer 8 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "94dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/celestion-pulse-xl-12.20-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "Celestion classes the PULSE XL range as bass guitar speakers (full T/S published; PE lists it as a pro woofer)",
+   "spec sheet chassis depth '91mm / 10.74in' is self-inconsistent (mm value used in notes)"
+  ],
+  "dims": {
+   "outer_dia": 311.4,
+   "cutout_dia": 281.4,
+   "cutout_dia_rear": null,
+   "bolt_circle": 297.5,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.4,
+   "depth_total": 135,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": 36,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 2.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims from the Mounting Information table on the Celestion spec sheet (no dimension drawing; PE has no technical drawing for this SKU): diameter 311.4 mm, cut-out 281.4 mm, hole 6.4 mm, PCD 297.5 mm, 8 holes, overall depth 135 mm, chassis depth incl. gasket 91 mm, magnet depth 36 mm",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/pulse-xl-12-20/",
+   "changed": {
+    "Le_mH": [
+     0.31,
+     1.31
+    ],
+    "dims.vc_dia": [
+     null,
+     2.0
+    ]
+   },
+   "why": "celestion.com product page (pulse-xl-12-20)"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "FTR12-3070C",
+  "sku": "294-2000",
+  "url": "https://www.parts-express.com/Celestion-FTR12-3070C-12-Professional-Speaker-350W-294-2000",
+  "size_in": 12.0,
+  "nominal_ohms": 8.0,
+  "Fs": 65.1,
+  "Re": 5.59,
+  "Le_mH": 1.09,
+  "Qms": 2.8,
+  "Qes": 0.36,
+  "Qts": 0.32,
+  "Vas_L": 43.61,
+  "Sd_cm2": 531.3,
+  "Mms_g": 54.61,
+  "Bl": 18.58,
+  "Cms_mm_per_N": 0.01,
+  "Xmax_mm": 5.5,
+  "Pe_W": 350.0,
+  "SPL_dB": 96.0,
+  "price_usd": 189.0,
+  "source": "product_page",
+  "pe_title": "Celestion FTR12-3070C 12\" Professional Cast Frame Speaker 350W",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "96dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/294-2000--ftr12-3070c-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "spec sheet differs from PE page by >1%: Cms PE 0.01 vs sheet 0.011 (9.1%)",
+   "Cms differs: PE 0.01 mm/N vs sheet 0.011 mm/N; both look 10x too small (Vas 43.7 L with Sd ~531 cm2, and Fs 65.1 Hz with Mms 54.6 g, both imply Cms ~0.11 mm/N)",
+   "sheet gives effective diameter D only (no Sd); spec_sheet record keeps PE Sd (consistent with D = 260 mm)"
+  ],
+  "dims": {
+   "outer_dia": 318,
+   "cutout_dia": 286,
+   "cutout_dia_rear": null,
+   "bolt_circle": null,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7,
+   "depth_total": 102,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": 260,
+   "displacement_L": null,
+   "vc_dia": 75.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims from the Mounting Information table on the Celestion spec sheet (no dimension drawing; PE has no technical drawing for this SKU). Mounting slots 10 x 7 mm (bolt_hole_dia = slot width); PCD given only as a range 298-304 mm, so bolt_circle left null; cone_dia_effective = sheet's effective diameter D (0.26 m)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/ftr12-3070c/",
+   "changed": {
+    "Xmax_mm": [
+     3.0,
+     5.5
+    ],
+    "dims.vc_dia": [
+     null,
+     75.0
+    ]
+   },
+   "why": "celestion.com product page (ftr12-3070c); Xmax: Celestion now defines Xmax = 0.5*(Hvc-Hg) + 0.25*Hg (the older sheets: (Hvc-Hg)/2), so the site value is larger for the same motor"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "FTR12-3070C",
+  "sku": "294-2000",
+  "url": "https://www.parts-express.com/Celestion-FTR12-3070C-12-Professional-Speaker-350W-294-2000",
+  "size_in": 12.0,
+  "nominal_ohms": 8.0,
+  "Fs": 65.1,
+  "Re": 5.59,
+  "Le_mH": 1.09,
+  "Qms": 2.804,
+  "Qes": 0.36,
+  "Qts": 0.32,
+  "Vas_L": 43.7,
+  "Sd_cm2": 531.3,
+  "Mms_g": 54.611,
+  "Bl": 18.58,
+  "Cms_mm_per_N": 0.011,
+  "Xmax_mm": 5.5,
+  "Pe_W": 350.0,
+  "SPL_dB": 96.0,
+  "price_usd": 189.0,
+  "source": "spec_sheet",
+  "pe_title": "Celestion FTR12-3070C 12\" Professional Cast Frame Speaker 350W",
+  "pe_power_label": "AES",
+  "pe_sensitivity_ref": "96dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/294-2000--ftr12-3070c-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "spec sheet differs from PE page by >1%: Cms PE 0.01 vs sheet 0.011 (9.1%)",
+   "Cms differs: PE 0.01 mm/N vs sheet 0.011 mm/N; both look 10x too small (Vas 43.7 L with Sd ~531 cm2, and Fs 65.1 Hz with Mms 54.6 g, both imply Cms ~0.11 mm/N)",
+   "sheet gives effective diameter D only (no Sd); spec_sheet record keeps PE Sd (consistent with D = 260 mm)"
+  ],
+  "dims": {
+   "outer_dia": 318,
+   "cutout_dia": 286,
+   "cutout_dia_rear": null,
+   "bolt_circle": null,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7,
+   "depth_total": 102,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": 260,
+   "displacement_L": null,
+   "vc_dia": 75.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims from the Mounting Information table on the Celestion spec sheet (no dimension drawing; PE has no technical drawing for this SKU). Mounting slots 10 x 7 mm (bolt_hole_dia = slot width); PCD given only as a range 298-304 mm, so bolt_circle left null; cone_dia_effective = sheet's effective diameter D (0.26 m)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/ftr12-3070c/",
+   "changed": {
+    "Xmax_mm": [
+     3.0,
+     5.5
+    ],
+    "dims.vc_dia": [
+     null,
+     75.0
+    ]
+   },
+   "why": "celestion.com product page (ftr12-3070c); Xmax: Celestion now defines Xmax = 0.5*(Hvc-Hg) + 0.25*Hg (the older sheets: (Hvc-Hg)/2), so the site value is larger for the same motor"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "CF1230BMB",
+  "sku": "294-1971",
+  "url": "https://www.parts-express.com/Celestion-CF1230BMB-12-Extended-Excursion-Midbass-Driver-8-Ohm-294-1971",
+  "size_in": 12.0,
+  "nominal_ohms": 8.0,
+  "Fs": 43.4,
+  "Re": 5.84,
+  "Le_mH": 0.713,
+  "Qms": 4.451,
+  "Qes": 0.417,
+  "Qts": 0.381,
+  "Vas_L": 60.6,
+  "Sd_cm2": 530.93,
+  "Mms_g": 88.41,
+  "Bl": 18.38,
+  "Cms_mm_per_N": 0.152,
+  "Xmax_mm": 7.0,
+  "Pe_W": 350.0,
+  "SPL_dB": 96.0,
+  "price_usd": 235.0,
+  "source": "product_page",
+  "pe_title": "Celestion CF1230BMB 12\" Extended Excursion Midbass Driver 8 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "96dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/294-1971--celestion-cf1230bmb-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "Celestion also lists a 16 ohm version; PE sells only the 8 ohm"
+  ],
+  "dims": {
+   "outer_dia": 315,
+   "cutout_dia": 285.6,
+   "cutout_dia_rear": null,
+   "bolt_circle": null,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.5,
+   "depth_total": 155.5,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 75.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims from the Mounting Information table on the Celestion spec sheet (no dimension drawing; PE has no technical drawing for this SKU). Mounting holes 10 x 6.5 mm (bolt_hole_dia = slot width); PCD given only as a range 294-300 mm, so bolt_circle left null",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/cf1230bmb-bass-midbass-driver/",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     75.0
+    ]
+   },
+   "why": "celestion.com product page (cf1230bmb-bass-midbass-driver)"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "TSQ2145",
+  "sku": "294-2520",
+  "url": "https://www.parts-express.com/Celestion-TSQ21-21-Neodymium-Subwoofer-8-Ohm-294-2520",
+  "size_in": 21.0,
+  "nominal_ohms": 8.0,
+  "Fs": 30.0,
+  "Re": 5.0,
+  "Le_mH": 3.91,
+  "Qms": 8.393,
+  "Qes": 0.359,
+  "Qts": 0.344,
+  "Vas_L": 253.72,
+  "Sd_cm2": 1661.9,
+  "Mms_g": 435.2,
+  "Bl": 33.8,
+  "Cms_mm_per_N": 0.065,
+  "Xmax_mm": 15.0,
+  "Pe_W": 1800.0,
+  "SPL_dB": 97.0,
+  "price_usd": 699.0,
+  "source": "product_page",
+  "pe_title": "Celestion TSQ2145 Ten Squared Series 21\" Neodymium Subwoofer 8 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "97dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/294-2520--celestion-tsq2145-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "spec sheet Xmax '15mm / 0.46in' is self-inconsistent (15 mm = 0.59 in); mm value used"
+  ],
+  "dims": {
+   "outer_dia": 547.0,
+   "cutout_dia": 505,
+   "cutout_dia_rear": null,
+   "bolt_circle": null,
+   "bolt_count": 8,
+   "bolt_hole_dia": 8.5,
+   "depth_total": 255.0,
+   "flange_thickness": 19.3,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 115.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims from the Mounting Information table on the Celestion spec sheet (no dimension drawing; PE has no technical drawing for this SKU). Mounting holes 8.5 x 10 mm (bolt_hole_dia = slot width); PCD given only as a range 525-528 mm, so bolt_circle left null; flange_thickness = flange & gasket thickness",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/tsq2145/",
+   "changed": {
+    "dims.outer_dia": [
+     541,
+     547.0
+    ],
+    "dims.depth_total": [
+     250,
+     255.0
+    ],
+    "dims.flange_thickness": [
+     17,
+     19.3
+    ],
+    "dims.vc_dia": [
+     null,
+     115.0
+    ]
+   },
+   "why": "celestion.com product page (tsq2145); flange_thickness = Celestion's 'Flange & gasket thickness'"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "CF1025BMB",
+  "sku": "294-1970",
+  "url": "https://www.parts-express.com/Celestion-CF1025BMB-8-Professional-Midrange-Driver-8-Ohm-294-1970",
+  "size_in": 10.0,
+  "nominal_ohms": 8.0,
+  "Fs": 40.9,
+  "Re": 6.04,
+  "Le_mH": 1.15,
+  "Qms": 7.952,
+  "Qes": 0.371,
+  "Qts": 0.355,
+  "Vas_L": 46.16,
+  "Sd_cm2": 346.36,
+  "Mms_g": 55.865,
+  "Bl": 15.28,
+  "Cms_mm_per_N": 0.271,
+  "Xmax_mm": 6.65,
+  "Pe_W": 300.0,
+  "SPL_dB": 92.5,
+  "price_usd": 189.0,
+  "source": "product_page",
+  "pe_title": "Celestion CF1025BMB 10\" Extended Excursion Midbass Driver 8 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "92.5dB 2.83V/1m",
+  "spec_sheet_url": "https://celestion.com/product-brochure-pdf.php?id=8601",
+  "drawing_url": null,
+  "data_warnings": [
+   "spec sheet differs from PE page by >1%: Xmax PE 4.65 vs sheet 6.65 (30.1%)",
+   "no spec sheet on the PE product page; sheet_checked against Celestion's official datasheet",
+   "Xmax: PE 4.65 mm vs Celestion 6.65 mm (Celestion formula 0.5*(Hvc-Hg)+0.25*Hg with Hvc 17.3, Hg 8; PE figure equals (Hvc-Hg)/2)",
+   "PE page omits baffle cutout; Celestion gives 233.8 mm",
+   "Cms filled in from the spec sheet (PE page omits it)"
+  ],
+  "dims": {
+   "outer_dia": 265,
+   "cutout_dia": 233.8,
+   "cutout_dia_rear": null,
+   "bolt_circle": null,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.5,
+   "depth_total": 124.5,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 64.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims from the Mounting Information table on Celestion's official CF1025BMB datasheet (saved as 294-1970--celestion-cf1025bmb-spec-sheet.pdf); PE has no spec sheet or technical drawing for this SKU. Mounting holes 8 x 6.5 mm (bolt_hole_dia = slot width); PCD given only as a range 244.5-247.5 mm, so bolt_circle left null",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/cf1025bmb/",
+   "changed": {
+    "Xmax_mm": [
+     4.65,
+     6.65
+    ],
+    "dims.vc_dia": [
+     null,
+     64.0
+    ]
+   },
+   "why": "celestion.com product page (cf1025bmb); Xmax: Celestion now defines Xmax = 0.5*(Hvc-Hg) + 0.25*Hg (the older sheets: (Hvc-Hg)/2), so the site value is larger for the same motor; Xmax_mm: our rows differ (product_page=4.65, spec_sheet=6.65)"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "CF1025BMB",
+  "sku": "294-1970",
+  "url": "https://www.parts-express.com/Celestion-CF1025BMB-8-Professional-Midrange-Driver-8-Ohm-294-1970",
+  "size_in": 10.0,
+  "nominal_ohms": 8.0,
+  "Fs": 40.9,
+  "Re": 6.04,
+  "Le_mH": 1.15,
+  "Qms": 7.952,
+  "Qes": 0.371,
+  "Qts": 0.355,
+  "Vas_L": 46.1,
+  "Sd_cm2": 346.36,
+  "Mms_g": 55.865,
+  "Bl": 15.28,
+  "Cms_mm_per_N": 0.271,
+  "Xmax_mm": 6.65,
+  "Pe_W": 300.0,
+  "SPL_dB": 92.5,
+  "price_usd": 189.0,
+  "source": "spec_sheet",
+  "pe_title": "Celestion CF1025BMB 10\" Extended Excursion Midbass Driver 8 Ohm",
+  "pe_power_label": "AES",
+  "pe_sensitivity_ref": "92.5dB 2.83V/1m",
+  "spec_sheet_url": "https://celestion.com/product-brochure-pdf.php?id=8601",
+  "drawing_url": null,
+  "data_warnings": [
+   "spec sheet differs from PE page by >1%: Xmax PE 4.65 vs sheet 6.65 (30.1%)",
+   "no spec sheet on the PE product page; sheet_checked against Celestion's official datasheet",
+   "Xmax: PE 4.65 mm vs Celestion 6.65 mm (Celestion formula 0.5*(Hvc-Hg)+0.25*Hg with Hvc 17.3, Hg 8; PE figure equals (Hvc-Hg)/2)",
+   "PE page omits baffle cutout; Celestion gives 233.8 mm",
+   "Cms filled in from the spec sheet (PE page omits it)"
+  ],
+  "dims": {
+   "outer_dia": 265,
+   "cutout_dia": 233.8,
+   "cutout_dia_rear": null,
+   "bolt_circle": null,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.5,
+   "depth_total": 124.5,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 64.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims from the Mounting Information table on Celestion's official CF1025BMB datasheet (saved as 294-1970--celestion-cf1025bmb-spec-sheet.pdf); PE has no spec sheet or technical drawing for this SKU. Mounting holes 8 x 6.5 mm (bolt_hole_dia = slot width); PCD given only as a range 244.5-247.5 mm, so bolt_circle left null",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/cf1025bmb/",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     64.0
+    ]
+   },
+   "why": "celestion.com product page (cf1025bmb); Xmax: Celestion now defines Xmax = 0.5*(Hvc-Hg) + 0.25*Hg (the older sheets: (Hvc-Hg)/2), so the site value is larger for the same motor; Xmax_mm: our rows differ (product_page=4.65, spec_sheet=6.65)"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "TF1220",
+  "sku": "294-2074",
+  "url": "https://www.parts-express.com/Celestion-TF1220-12-Professional-Speaker-150W-294-2074",
+  "size_in": 12.0,
+  "nominal_ohms": 8.0,
+  "Fs": 55.8,
+  "Re": 5.46,
+  "Le_mH": 0.71,
+  "Qms": 3.33,
+  "Qes": 0.44,
+  "Qts": 0.39,
+  "Vas_L": 72.77,
+  "Sd_cm2": 531.3,
+  "Mms_g": 44.51,
+  "Bl": 13.91,
+  "Cms_mm_per_N": 0.18,
+  "Xmax_mm": 4.0,
+  "Pe_W": 150.0,
+  "SPL_dB": 97.0,
+  "price_usd": 109.0,
+  "source": "product_page",
+  "pe_title": "Celestion TF1220 12\" Professional Speaker 150W",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "97dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/294-2074--tf1220-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [],
+  "dims": {
+   "outer_dia": 309,
+   "cutout_dia": 283,
+   "cutout_dia_rear": null,
+   "bolt_circle": 297,
+   "bolt_count": 4,
+   "bolt_hole_dia": 7.9,
+   "depth_total": 131,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": 260,
+   "displacement_L": null,
+   "vc_dia": 50.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims from the Mounting Information table on the Celestion spec sheet (no dimension drawing; PE has no technical drawing for this SKU); 4 mounting holes dia 7.9 mm on 297 mm PCD; cone_dia_effective = sheet's effective diameter D (0.26 m)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/tf1220/",
+   "changed": {
+    "Xmax_mm": [
+     2.0,
+     4.0
+    ],
+    "dims.vc_dia": [
+     null,
+     50.0
+    ]
+   },
+   "why": "celestion.com product page (tf1220); Xmax: Celestion now defines Xmax = 0.5*(Hvc-Hg) + 0.25*Hg (the older sheets: (Hvc-Hg)/2), so the site value is larger for the same motor"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "Truvox 1525",
+  "sku": "294-2514",
+  "url": "https://www.parts-express.com/Celestion-Truvox-1525-15-Midbass-Woofer-8-Ohm-294-2514",
+  "size_in": 15.0,
+  "nominal_ohms": 8.0,
+  "Fs": 49.0,
+  "Re": 6.58,
+  "Le_mH": 0.703,
+  "Qms": 12.918,
+  "Qes": 0.803,
+  "Qts": 0.756,
+  "Vas_L": 135.35,
+  "Sd_cm2": 855.3,
+  "Mms_g": 80.772,
+  "Bl": 14.273,
+  "Cms_mm_per_N": 0.131,
+  "Xmax_mm": 4.75,
+  "Pe_W": 400.0,
+  "SPL_dB": 96.0,
+  "price_usd": 139.0,
+  "source": "product_page",
+  "pe_title": "Celestion Truvox 1525 15\" Midbass Woofer 8 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "96dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/294-2514--celestion-truvox-1525-spec-sheet",
+  "drawing_url": null,
+  "data_warnings": [],
+  "dims": {
+   "outer_dia": 384,
+   "cutout_dia": 352,
+   "cutout_dia_rear": null,
+   "bolt_circle": null,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.2,
+   "depth_total": 151.7,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 64.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims from the Mounting Information table on the Celestion spec sheet (no dimension drawing; PE has no technical drawing for this SKU). Mounting holes 6.2 x 9.2 mm (bolt_hole_dia = slot width); PCD given only as a range 366-372 mm, so bolt_circle left null",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/truvox-1525/",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     64.0
+    ]
+   },
+   "why": "celestion.com product page (truvox-1525)"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "FTR12-4080DL",
+  "sku": "294-1973",
+  "url": "https://www.parts-express.com/Celestion-FTR12-4080DL-12-Subwoofer-4-Ohm-294-1973",
+  "size_in": 12.0,
+  "nominal_ohms": 8.0,
+  "Fs": 28.9,
+  "Re": 6.24,
+  "Le_mH": 2.07,
+  "Qms": 2.466,
+  "Qes": 0.345,
+  "Qts": 0.303,
+  "Vas_L": 68.53,
+  "Sd_cm2": 530.93,
+  "Mms_g": 176.07,
+  "Bl": 24.05,
+  "Cms_mm_per_N": 0.17,
+  "Xmax_mm": 13.6,
+  "Pe_W": 700.0,
+  "SPL_dB": 88.0,
+  "price_usd": 310.0,
+  "source": "product_page",
+  "pe_title": "Celestion FTR12-4080DL 12\" Subwoofer 8 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "88dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/294-1973--celestion-ftr12-4080dl-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE product URL says '4-Ohm' but the PE title, spec table and sheet are 8 ohm (Celestion lists 4 ohm as an additional impedance; PE sells only this SKU)"
+  ],
+  "dims": {
+   "outer_dia": 313,
+   "cutout_dia": 282,
+   "cutout_dia_rear": null,
+   "bolt_circle": null,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7,
+   "depth_total": 169,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 100.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims from the Mounting Information table on the Celestion spec sheet (no dimension drawing; PE has no technical drawing for this SKU). Mounting holes 10 x 7 mm (bolt_hole_dia = slot width); PCD given only as a range 291-301 mm, so bolt_circle left null",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/ftr12-4080dl/",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     100.0
+    ]
+   },
+   "why": "celestion.com product page (ftr12-4080dl)"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "Truvox 1225",
+  "sku": "294-2513",
+  "url": "https://www.parts-express.com/Celestion-Truvox-1225-12-Midbass-Woofer-8-Ohm-294-2513",
+  "size_in": 12.0,
+  "nominal_ohms": 8.0,
+  "Fs": 60.3,
+  "Re": 6.38,
+  "Le_mH": 0.68,
+  "Qms": 7.389,
+  "Qes": 0.681,
+  "Qts": 0.623,
+  "Vas_L": 54.09,
+  "Sd_cm2": 530.93,
+  "Mms_g": 51.39,
+  "Bl": 13.51,
+  "Cms_mm_per_N": 0.14,
+  "Xmax_mm": 4.75,
+  "Pe_W": 300.0,
+  "SPL_dB": 96.0,
+  "price_usd": 119.0,
+  "source": "product_page",
+  "pe_title": "Celestion Truvox 1225 12\" Midbass Woofer 8 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "96dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/294-2513--celestion-truvox-1225-spec-sheet",
+  "drawing_url": null,
+  "data_warnings": [],
+  "dims": {
+   "outer_dia": 305.6,
+   "cutout_dia": 284.5,
+   "cutout_dia_rear": null,
+   "bolt_circle": 294.4,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.4,
+   "depth_total": 131.4,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 64.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims from the Mounting Information table on the Celestion spec sheet (no dimension drawing; PE has no technical drawing for this SKU); 8 holes dia 6.4 mm on 294.4 mm PCD",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/truvox-1225/",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     64.0
+    ]
+   },
+   "why": "celestion.com product page (truvox-1225)"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "TF1020",
+  "sku": "294-2070",
+  "url": "https://www.parts-express.com/Celestion-TF1020-10-Professional-Speaker-150W-294-2070",
+  "size_in": 10.0,
+  "nominal_ohms": 8.0,
+  "Fs": 69.4,
+  "Re": 5.45,
+  "Le_mH": 0.6,
+  "Qms": 2.45,
+  "Qes": 0.37,
+  "Qts": 0.32,
+  "Vas_L": 28.88,
+  "Sd_cm2": 346.6,
+  "Mms_g": 31.1,
+  "Bl": 14.1,
+  "Cms_mm_per_N": 0.17,
+  "Xmax_mm": 4.0,
+  "Pe_W": 150.0,
+  "SPL_dB": 97.0,
+  "price_usd": 99.0,
+  "source": "product_page",
+  "pe_title": "Celestion TF1020 10\" Professional Speaker 150W",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "97dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/294-2070--tf1020-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [],
+  "dims": {
+   "outer_dia": 256,
+   "cutout_dia": 229,
+   "cutout_dia_rear": null,
+   "bolt_circle": 245,
+   "bolt_count": 4,
+   "bolt_hole_dia": 6,
+   "depth_total": 110,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": 210,
+   "displacement_L": null,
+   "vc_dia": 50.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims from the Mounting Information table on the Celestion spec sheet (no dimension drawing; PE has no technical drawing for this SKU). Mounting slots 8 x 6 mm (bolt_hole_dia = slot width) on 245 mm PCD; cone_dia_effective = sheet's effective diameter D (0.21 m)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/tf1020/",
+   "changed": {
+    "Xmax_mm": [
+     2.0,
+     4.0
+    ],
+    "dims.vc_dia": [
+     null,
+     50.0
+    ]
+   },
+   "why": "celestion.com product page (tf1020); Xmax: Celestion now defines Xmax = 0.5*(Hvc-Hg) + 0.25*Hg (the older sheets: (Hvc-Hg)/2), so the site value is larger for the same motor"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "K12H-200TC",
+  "sku": "294-2082",
+  "url": "https://www.parts-express.com/Celestion-K12H-200TC-12-200-Watt-Full-Range-Professional-Wo-294-2082",
+  "size_in": 12.0,
+  "nominal_ohms": 8.0,
+  "Fs": 62.3,
+  "Re": 5.81,
+  "Le_mH": 0.63,
+  "Qms": 2.8,
+  "Qes": 0.43,
+  "Qts": 0.37,
+  "Vas_L": 64.0,
+  "Sd_cm2": 530.3,
+  "Mms_g": 40.57,
+  "Bl": 14.63,
+  "Cms_mm_per_N": 0.16,
+  "Xmax_mm": 4.0,
+  "Pe_W": 200.0,
+  "SPL_dB": 98.0,
+  "price_usd": 105.0,
+  "source": "product_page",
+  "pe_title": "Celestion K12H-200TC 12\" 200 Watt Full-Range Professional Woofer 8 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "98dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/294-2082--k12h-200tc-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "spec sheet differs from PE page by >1%: Qts PE 0.37 vs sheet 0.374 (1.1%)",
+   "twin-cone full-range driver (secondary whizzer cone, single voice coil; Celestion files it under 'Coaxial/Twin Cone'); included as a 12in woofer, not a true coaxial",
+   "Qts differs 1.1% only because PE rounds to 0.37 (sheet 0.374)",
+   "sheet gives effective diameter D only (no Sd); spec_sheet record keeps PE Sd (consistent with D = 260 mm)"
+  ],
+  "dims": {
+   "outer_dia": 309,
+   "cutout_dia": 283,
+   "cutout_dia_rear": null,
+   "bolt_circle": 297,
+   "bolt_count": 4,
+   "bolt_hole_dia": 7.9,
+   "depth_total": 130.3,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": 260,
+   "displacement_L": null,
+   "vc_dia": 50.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims from the Mounting Information table on the Celestion spec sheet (no dimension drawing; PE has no technical drawing for this SKU); 4 mounting holes dia 7.9 mm on 297 mm PCD; cone_dia_effective = sheet's effective diameter D (0.26 m)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/k12h-200tc/",
+   "changed": {
+    "Xmax_mm": [
+     2.0,
+     4.0
+    ],
+    "dims.vc_dia": [
+     null,
+     50.0
+    ]
+   },
+   "why": "celestion.com product page (k12h-200tc); Xmax: Celestion now defines Xmax = 0.5*(Hvc-Hg) + 0.25*Hg (the older sheets: (Hvc-Hg)/2), so the site value is larger for the same motor"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "K12H-200TC",
+  "sku": "294-2082",
+  "url": "https://www.parts-express.com/Celestion-K12H-200TC-12-200-Watt-Full-Range-Professional-Wo-294-2082",
+  "size_in": 12.0,
+  "nominal_ohms": 8.0,
+  "Fs": 62.3,
+  "Re": 5.81,
+  "Le_mH": 0.63,
+  "Qms": 2.804,
+  "Qes": 0.432,
+  "Qts": 0.374,
+  "Vas_L": 64.1,
+  "Sd_cm2": 530.3,
+  "Mms_g": 40.57,
+  "Bl": 14.63,
+  "Cms_mm_per_N": 0.16,
+  "Xmax_mm": 4.0,
+  "Pe_W": 200.0,
+  "SPL_dB": 98.0,
+  "price_usd": 105.0,
+  "source": "spec_sheet",
+  "pe_title": "Celestion K12H-200TC 12\" 200 Watt Full-Range Professional Woofer 8 Ohm",
+  "pe_power_label": "AES",
+  "pe_sensitivity_ref": "98dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/294-2082--k12h-200tc-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "spec sheet differs from PE page by >1%: Qts PE 0.37 vs sheet 0.374 (1.1%)",
+   "twin-cone full-range driver (secondary whizzer cone, single voice coil; Celestion files it under 'Coaxial/Twin Cone'); included as a 12in woofer, not a true coaxial",
+   "Qts differs 1.1% only because PE rounds to 0.37 (sheet 0.374)",
+   "sheet gives effective diameter D only (no Sd); spec_sheet record keeps PE Sd (consistent with D = 260 mm)"
+  ],
+  "dims": {
+   "outer_dia": 309,
+   "cutout_dia": 283,
+   "cutout_dia_rear": null,
+   "bolt_circle": 297,
+   "bolt_count": 4,
+   "bolt_hole_dia": 7.9,
+   "depth_total": 130.3,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": 260,
+   "displacement_L": null,
+   "vc_dia": 50.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims from the Mounting Information table on the Celestion spec sheet (no dimension drawing; PE has no technical drawing for this SKU); 4 mounting holes dia 7.9 mm on 297 mm PCD; cone_dia_effective = sheet's effective diameter D (0.26 m)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/k12h-200tc/",
+   "changed": {
+    "Xmax_mm": [
+     2.0,
+     4.0
+    ],
+    "dims.vc_dia": [
+     null,
+     50.0
+    ]
+   },
+   "why": "celestion.com product page (k12h-200tc); Xmax: Celestion now defines Xmax = 0.5*(Hvc-Hg) + 0.25*Hg (the older sheets: (Hvc-Hg)/2), so the site value is larger for the same motor"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "PowerProX18",
+  "sku": "294-1996",
+  "url": "https://www.parts-express.com/Celestion-PowerProX18-18-Professional-Subwoofer-294-1996",
+  "size_in": 18.0,
+  "nominal_ohms": 8.0,
+  "Fs": 34.8,
+  "Re": 5.1,
+  "Le_mH": 1.61,
+  "Qms": 3.147,
+  "Qes": 0.431,
+  "Qts": 0.379,
+  "Vas_L": 188.87,
+  "Sd_cm2": 1210.0,
+  "Mms_g": 229.98,
+  "Bl": 24.38,
+  "Cms_mm_per_N": 0.091,
+  "Xmax_mm": 9.5,
+  "Pe_W": 1200.0,
+  "SPL_dB": 97.0,
+  "price_usd": 325.0,
+  "source": "product_page",
+  "pe_title": "Celestion PowerProX18 18\" Professional Subwoofer",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "97dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/294-1996--powerprox-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "spec sheet differs from PE page by >1%: Sd PE 187.6 vs sheet 1210 (84.5%)",
+   "PE Sd 187.6 cm2 is wrong (it is the sheet's in2 figure); sheet Sd 1210 cm2",
+   "PE spec table omits nominal diameter; size_in 18 taken from the PE title",
+   "Sd corrected from 187.6 (the in² figure) to 1210 cm² per the spec sheet"
+  ],
+  "dims": {
+   "outer_dia": 460,
+   "cutout_dia": 414,
+   "cutout_dia_rear": null,
+   "bolt_circle": null,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7,
+   "depth_total": 225,
+   "flange_thickness": 16.2,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 100.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims from the Mounting Information table on the Celestion spec sheet (no dimension drawing; PE has no technical drawing for this SKU). Mounting holes 11 x 7 mm (bolt_hole_dia = slot width); PCD given only as a range 432-441 mm, so bolt_circle left null",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/powerprox18/",
+   "changed": {
+    "Xmax_mm": [
+     9.3,
+     9.5
+    ],
+    "dims.flange_thickness": [
+     null,
+     16.2
+    ],
+    "dims.vc_dia": [
+     null,
+     100.0
+    ]
+   },
+   "why": "celestion.com product page (powerprox18); Xmax: Celestion now defines Xmax = 0.5*(Hvc-Hg) + 0.25*Hg (the older sheets: (Hvc-Hg)/2), so the site value is larger for the same motor; flange_thickness = Celestion's 'Flange & gasket thickness'"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "PowerProX18",
+  "sku": "294-1996",
+  "url": "https://www.parts-express.com/Celestion-PowerProX18-18-Professional-Subwoofer-294-1996",
+  "size_in": 18.0,
+  "nominal_ohms": 8.0,
+  "Fs": 34.8,
+  "Re": 5.1,
+  "Le_mH": 1.61,
+  "Qms": 3.147,
+  "Qes": 0.431,
+  "Qts": 0.379,
+  "Vas_L": 188.9,
+  "Sd_cm2": 1210.0,
+  "Mms_g": 229.98,
+  "Bl": 24.38,
+  "Cms_mm_per_N": 0.091,
+  "Xmax_mm": 9.5,
+  "Pe_W": 1200.0,
+  "SPL_dB": 97.0,
+  "price_usd": 325.0,
+  "source": "spec_sheet",
+  "pe_title": "Celestion PowerProX18 18\" Professional Subwoofer",
+  "pe_power_label": "AES",
+  "pe_sensitivity_ref": "97dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/294-1996--powerprox-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "spec sheet differs from PE page by >1%: Sd PE 187.6 vs sheet 1210 (84.5%)",
+   "PE Sd 187.6 cm2 is wrong (it is the sheet's in2 figure); sheet Sd 1210 cm2",
+   "PE spec table omits nominal diameter; size_in 18 taken from the PE title"
+  ],
+  "dims": {
+   "outer_dia": 460,
+   "cutout_dia": 414,
+   "cutout_dia_rear": null,
+   "bolt_circle": null,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7,
+   "depth_total": 225,
+   "flange_thickness": 16.2,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 100.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims from the Mounting Information table on the Celestion spec sheet (no dimension drawing; PE has no technical drawing for this SKU). Mounting holes 11 x 7 mm (bolt_hole_dia = slot width); PCD given only as a range 432-441 mm, so bolt_circle left null",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/powerprox18/",
+   "changed": {
+    "Xmax_mm": [
+     9.3,
+     9.5
+    ],
+    "dims.flange_thickness": [
+     null,
+     16.2
+    ],
+    "dims.vc_dia": [
+     null,
+     100.0
+    ]
+   },
+   "why": "celestion.com product page (powerprox18); Xmax: Celestion now defines Xmax = 0.5*(Hvc-Hg) + 0.25*Hg (the older sheets: (Hvc-Hg)/2), so the site value is larger for the same motor; flange_thickness = Celestion's 'Flange & gasket thickness'"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "TF1225",
+  "sku": "294-2078",
+  "url": "https://www.parts-express.com/Celestion-TF1225-12-Professional-Speaker-250W-294-2078",
+  "size_in": 12.0,
+  "nominal_ohms": 8.0,
+  "Fs": 55.6,
+  "Re": 5.08,
+  "Le_mH": 0.86,
+  "Qms": 3.11,
+  "Qes": 0.42,
+  "Qts": 0.37,
+  "Vas_L": 67.39,
+  "Sd_cm2": 531.3,
+  "Mms_g": 48.52,
+  "Bl": 14.32,
+  "Cms_mm_per_N": 0.17,
+  "Xmax_mm": 4.5,
+  "Pe_W": 250.0,
+  "SPL_dB": 97.0,
+  "price_usd": 129.0,
+  "source": "product_page",
+  "pe_title": "Celestion TF1225 12\" Professional Speaker 250W",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "97dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/294-2078--tf1225-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [],
+  "dims": {
+   "outer_dia": 309,
+   "cutout_dia": 283,
+   "cutout_dia_rear": null,
+   "bolt_circle": 297,
+   "bolt_count": 4,
+   "bolt_hole_dia": 7.9,
+   "depth_total": 130,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": 260,
+   "displacement_L": null,
+   "vc_dia": 64.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims from the Mounting Information table on the Celestion spec sheet (no dimension drawing; PE has no technical drawing for this SKU); 4 mounting holes dia 7.9 mm on 297 mm PCD; cone_dia_effective = sheet's effective diameter D (0.26 m)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/tf1225/",
+   "changed": {
+    "Xmax_mm": [
+     2.5,
+     4.5
+    ],
+    "dims.vc_dia": [
+     null,
+     64.0
+    ]
+   },
+   "why": "celestion.com product page (tf1225); Xmax: Celestion now defines Xmax = 0.5*(Hvc-Hg) + 0.25*Hg (the older sheets: (Hvc-Hg)/2), so the site value is larger for the same motor"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "Truvox 0820",
+  "sku": "294-2512",
+  "url": "https://www.parts-express.com/Celestion-Truvox-0820-8-Midbass-Woofer-8-Ohm-294-2512",
+  "size_in": 8.0,
+  "nominal_ohms": 8.0,
+  "Fs": 74.1,
+  "Re": 6.06,
+  "Le_mH": 0.543,
+  "Qms": 6.304,
+  "Qes": 0.417,
+  "Qts": 0.39,
+  "Vas_L": 17.27,
+  "Sd_cm2": 226.98,
+  "Mms_g": 19.49,
+  "Bl": 11.51,
+  "Cms_mm_per_N": 0.24,
+  "Xmax_mm": 5.0,
+  "Pe_W": 250.0,
+  "SPL_dB": 96.0,
+  "price_usd": 79.0,
+  "source": "product_page",
+  "pe_title": "Celestion Truvox 0820 8\" Midbass Woofer 8 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "96dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/294-2512--celestion-truvox-0820-spec-sheet",
+  "drawing_url": null,
+  "data_warnings": [
+   "spec sheet differs from PE page by >1%: Bl PE 1.51 vs sheet 11.51 (86.9%)",
+   "PE Bl 1.51 T·m is a typo; spec sheet Bl 11.51 T·m",
+   "Bl corrected from 1.51 to 11.51 T·m per the spec sheet (dropped digit)"
+  ],
+  "dims": {
+   "outer_dia": 208.5,
+   "cutout_dia": 184,
+   "cutout_dia_rear": null,
+   "bolt_circle": null,
+   "bolt_count": 8,
+   "bolt_hole_dia": 5.5,
+   "depth_total": 94,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 50.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims from the Mounting Information table on the Celestion spec sheet (no dimension drawing; PE has no technical drawing for this SKU). Mounting holes 5.5 x 9.4 mm (bolt_hole_dia = slot width); PCD given only as a range 193-201 mm, so bolt_circle left null",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/truvox-0820/",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     50.0
+    ]
+   },
+   "why": "celestion.com product page (truvox-0820)"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "Truvox 0820",
+  "sku": "294-2512",
+  "url": "https://www.parts-express.com/Celestion-Truvox-0820-8-Midbass-Woofer-8-Ohm-294-2512",
+  "size_in": 8.0,
+  "nominal_ohms": 8.0,
+  "Fs": 74.1,
+  "Re": 6.06,
+  "Le_mH": 0.543,
+  "Qms": 6.304,
+  "Qes": 0.417,
+  "Qts": 0.39,
+  "Vas_L": 17.25,
+  "Sd_cm2": 226.98,
+  "Mms_g": 19.49,
+  "Bl": 11.51,
+  "Cms_mm_per_N": 0.24,
+  "Xmax_mm": 5.0,
+  "Pe_W": 250.0,
+  "SPL_dB": 96.0,
+  "price_usd": 79.0,
+  "source": "spec_sheet",
+  "pe_title": "Celestion Truvox 0820 8\" Midbass Woofer 8 Ohm",
+  "pe_power_label": "AES",
+  "pe_sensitivity_ref": "96dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/294-2512--celestion-truvox-0820-spec-sheet",
+  "drawing_url": null,
+  "data_warnings": [
+   "spec sheet differs from PE page by >1%: Bl PE 1.51 vs sheet 11.51 (86.9%)",
+   "PE Bl 1.51 T·m is a typo; spec sheet Bl 11.51 T·m"
+  ],
+  "dims": {
+   "outer_dia": 208.5,
+   "cutout_dia": 184,
+   "cutout_dia_rear": null,
+   "bolt_circle": null,
+   "bolt_count": 8,
+   "bolt_hole_dia": 5.5,
+   "depth_total": 94,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 50.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims from the Mounting Information table on the Celestion spec sheet (no dimension drawing; PE has no technical drawing for this SKU). Mounting holes 5.5 x 9.4 mm (bolt_hole_dia = slot width); PCD given only as a range 193-201 mm, so bolt_circle left null",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/truvox-0820/",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     50.0
+    ]
+   },
+   "why": "celestion.com product page (truvox-0820)"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "TF1525e",
+  "sku": "294-2088",
+  "url": "https://www.parts-express.com/Celestion-TF1525e-15-Professional-Speaker-300W-294-2088",
+  "size_in": 15.0,
+  "nominal_ohms": 8.0,
+  "Fs": 47.5,
+  "Re": 6.82,
+  "Le_mH": 1.31,
+  "Qms": 4.49,
+  "Qes": 0.53,
+  "Qts": 0.47,
+  "Vas_L": 141.87,
+  "Sd_cm2": 855.0,
+  "Mms_g": 82.07,
+  "Bl": 17.78,
+  "Cms_mm_per_N": 0.14,
+  "Xmax_mm": 5.25,
+  "Pe_W": 300.0,
+  "SPL_dB": 97.0,
+  "price_usd": 145.0,
+  "source": "product_page",
+  "pe_title": "Celestion TF1525e 15\" Professional Speaker 300W",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "97dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/294-2088--tf1525e-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "spec sheet prints Mms as '82071g' (typo for 82.071 g)"
+  ],
+  "dims": {
+   "outer_dia": 385,
+   "cutout_dia": 352,
+   "cutout_dia_rear": null,
+   "bolt_circle": 369,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.2,
+   "depth_total": 163,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": 330,
+   "displacement_L": null,
+   "vc_dia": 64.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims from the Mounting Information table on the Celestion spec sheet (no dimension drawing; PE has no technical drawing for this SKU). Mounting slots 9.2 x 6.2 mm (bolt_hole_dia = slot width) on 369 mm PCD; cone_dia_effective = sheet's effective diameter D (0.33 m)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/tf1525e/",
+   "changed": {
+    "Xmax_mm": [
+     3.5,
+     5.25
+    ],
+    "dims.vc_dia": [
+     null,
+     64.0
+    ]
+   },
+   "why": "celestion.com product page (tf1525e); Xmax: Celestion now defines Xmax = 0.5*(Hvc-Hg) + 0.25*Hg (the older sheets: (Hvc-Hg)/2), so the site value is larger for the same motor"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "CF0820M",
+  "sku": "294-1968",
+  "url": "https://www.parts-express.com/Celestion-CF0820M-8-Professional-Midrange-Driver-8-Ohm-294-1968",
+  "size_in": 8.0,
+  "nominal_ohms": 8.0,
+  "Fs": 202.0,
+  "Re": 5.39,
+  "Le_mH": 0.12,
+  "Qms": 1.784,
+  "Qes": 0.831,
+  "Qts": 0.567,
+  "Vas_L": 2.12,
+  "Sd_cm2": 226.98,
+  "Mms_g": 21.38,
+  "Bl": 13.27,
+  "Cms_mm_per_N": 0.03,
+  "Xmax_mm": 3.5,
+  "Pe_W": 250.0,
+  "SPL_dB": 98.0,
+  "price_usd": 135.0,
+  "source": "product_page",
+  "pe_title": "Celestion CF0820M 8\" Professional Midrange Driver 8 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "98dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/294-1968--cf0820m-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "spec sheet differs from PE page by >1%: Vas PE 1.98 vs sheet 2.12 (6.6%)",
+   "dedicated 8in midrange (Fs 202 Hz, Xmax 1.5 mm), not a woofer; included because it is an 8in cone driver in PE's pro woofer/midrange category (useful for horn-loaded mids)",
+   "Vas differs 7% only because PE publishes Vas rounded to 0.07 ft3 (1.98 L) vs sheet 2.12 L"
+  ],
+  "dims": {
+   "outer_dia": 215,
+   "cutout_dia": 187,
+   "cutout_dia_rear": null,
+   "bolt_circle": null,
+   "bolt_count": 8,
+   "bolt_hole_dia": 5.6,
+   "depth_total": 113,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 50.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims from the Mounting Information table on the Celestion spec sheet (no dimension drawing; PE has no technical drawing for this SKU). Mounting holes 7 x 5.6 mm (bolt_hole_dia = slot width); PCD given only as a range 197-200 mm, so bolt_circle left null",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/cf0820m/",
+   "changed": {
+    "Vas_L": [
+     1.98,
+     2.12
+    ],
+    "Xmax_mm": [
+     1.5,
+     3.5
+    ],
+    "dims.vc_dia": [
+     null,
+     50.0
+    ]
+   },
+   "why": "celestion.com product page (cf0820m); Xmax: Celestion now defines Xmax = 0.5*(Hvc-Hg) + 0.25*Hg (the older sheets: (Hvc-Hg)/2), so the site value is larger for the same motor; Vas_L: our rows differ (product_page=1.98, spec_sheet=2.12)"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "CF0820M",
+  "sku": "294-1968",
+  "url": "https://www.parts-express.com/Celestion-CF0820M-8-Professional-Midrange-Driver-8-Ohm-294-1968",
+  "size_in": 8.0,
+  "nominal_ohms": 8.0,
+  "Fs": 202.0,
+  "Re": 5.39,
+  "Le_mH": 0.12,
+  "Qms": 1.784,
+  "Qes": 0.831,
+  "Qts": 0.567,
+  "Vas_L": 2.12,
+  "Sd_cm2": 226.98,
+  "Mms_g": 21.38,
+  "Bl": 13.27,
+  "Cms_mm_per_N": 0.03,
+  "Xmax_mm": 3.5,
+  "Pe_W": 250.0,
+  "SPL_dB": 98.0,
+  "price_usd": 135.0,
+  "source": "spec_sheet",
+  "pe_title": "Celestion CF0820M 8\" Professional Midrange Driver 8 Ohm",
+  "pe_power_label": "AES",
+  "pe_sensitivity_ref": "98dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/294-1968--cf0820m-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "spec sheet differs from PE page by >1%: Vas PE 1.98 vs sheet 2.12 (6.6%)",
+   "dedicated 8in midrange (Fs 202 Hz, Xmax 1.5 mm), not a woofer; included because it is an 8in cone driver in PE's pro woofer/midrange category (useful for horn-loaded mids)",
+   "Vas differs 7% only because PE publishes Vas rounded to 0.07 ft3 (1.98 L) vs sheet 2.12 L"
+  ],
+  "dims": {
+   "outer_dia": 215,
+   "cutout_dia": 187,
+   "cutout_dia_rear": null,
+   "bolt_circle": null,
+   "bolt_count": 8,
+   "bolt_hole_dia": 5.6,
+   "depth_total": 113,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 50.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims from the Mounting Information table on the Celestion spec sheet (no dimension drawing; PE has no technical drawing for this SKU). Mounting holes 7 x 5.6 mm (bolt_hole_dia = slot width); PCD given only as a range 197-200 mm, so bolt_circle left null",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/cf0820m/",
+   "changed": {
+    "Xmax_mm": [
+     1.5,
+     3.5
+    ],
+    "dims.vc_dia": [
+     null,
+     50.0
+    ]
+   },
+   "why": "celestion.com product page (cf0820m); Xmax: Celestion now defines Xmax = 0.5*(Hvc-Hg) + 0.25*Hg (the older sheets: (Hvc-Hg)/2), so the site value is larger for the same motor; Vas_L: our rows differ (product_page=1.98, spec_sheet=2.12)"
+  }
+ },
+ {
+  "brand": "Celestion",
+  "model": "CF0820BMB",
+  "sku": "294-1966",
+  "url": "https://www.parts-express.com/Celestion-CF0820BMB-8-Professional-Midrange-Driver-8-Ohm-294-1966",
+  "size_in": 8.0,
+  "nominal_ohms": 8.0,
+  "Fs": 50.5,
+  "Re": 5.45,
+  "Le_mH": 0.78,
+  "Qms": 5.095,
+  "Qes": 0.394,
+  "Qts": 0.366,
+  "Vas_L": 22.37,
+  "Sd_cm2": 226.98,
+  "Mms_g": 32.35,
+  "Bl": 11.92,
+  "Cms_mm_per_N": 0.31,
+  "Xmax_mm": 7.25,
+  "Pe_W": 250.0,
+  "SPL_dB": 93.0,
+  "price_usd": 135.0,
+  "source": "product_page",
+  "pe_title": "Celestion CF0820BMB 8\" Extended Excursion Midbass Driver 8 Ohm",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "93dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/294-1966--cf0820bmb-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [],
+  "dims": {
+   "outer_dia": 215,
+   "cutout_dia": 187,
+   "cutout_dia_rear": null,
+   "bolt_circle": null,
+   "bolt_count": 8,
+   "bolt_hole_dia": 5.6,
+   "depth_total": 108,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 50.0
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims from the Mounting Information table on the Celestion spec sheet (no dimension drawing; PE has no technical drawing for this SKU). Mounting holes 7 x 5.6 mm (bolt_hole_dia = slot width); PCD given only as a range 197-200 mm, so bolt_circle left null",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://celestion.com/product/cf0820bmb/",
+   "changed": {
+    "Xmax_mm": [
+     5.25,
+     7.25
+    ],
+    "dims.vc_dia": [
+     null,
+     50.0
+    ]
+   },
+   "why": "celestion.com product page (cf0820bmb); Xmax: Celestion now defines Xmax = 0.5*(Hvc-Hg) + 0.25*Hg (the older sheets: (Hvc-Hg)/2), so the site value is larger for the same motor"
+  }
+ }
+]

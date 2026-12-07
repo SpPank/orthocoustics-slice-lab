@@ -1,0 +1,15 @@
+{
+  "name": "slice-horn-lab",
+  "private": true,
+  "description": "Draw a cabinet's boards in side view and simulate it like Hornresp, in the browser.",
+  "scripts": {
+    "build": "node build.js",
+    "serve": "node serve.js",
+    "test": "node test/validate.js && node test/drawn_vs_hornresp.js",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "prettier": "3.10.1"
+  }
+}

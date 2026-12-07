@@ -1,0 +1,368 @@
+// src/app/31-menus.js: The menu bar's Edit menu (Undo, Redo, Add a tool, Preferences), the View menu (fit, side, grid,
+// layout) and the Preferences window,
+// where the toolbar's shortcut keys can be changed. Preferences is not modal: the page stays as it is behind it,
+// and a click outside it closes it. Ctrl+, (Cmd+, on a Mac) opens it.
+// One of the app's parts: build.js joins src/app/*.js in order inside one function, so they share one scope.
+
+// ---------------------------------------------------------------- menus
+const MAC = /Mac|iPhone|iPad/.test(navigator.platform || '');
+const MOD = MAC ? '⌘' : 'Ctrl+';
+const KEY_NAMES = {
+  select: 'Select & move',
+  panel: 'Panel (board)',
+  fabric: 'See-through wall',
+  arc: 'Curved board',
+  box: 'Box shell',
+  path: 'Air path',
+  fiber: 'Fiberglass',
+  tube: 'Round port',
+  fit: 'Zoom to fit',
+  autopath: 'Automatic air paths',
+  center: 'Centre paths',
+  v3d: '3-D view',
+  align: 'Align ends',
+};
+function renderEditMenu() {
+  const kb = (k) => `<span class="mkey">${esc(k)}</span>`;
+  $('editMenu').innerHTML =
+    `<button role="menuitem" data-m="undo">Undo ${kb(MOD + 'Z')}</button>` +
+    `<button role="menuitem" data-m="redo">Redo ${kb(MOD + 'Y')}</button>` +
+    '<hr>' +
+    '<div class="msub"><button role="menuitem" aria-haspopup="true">Add <span class="mkey">▸</span></button>' +
+    '<div class="menupop msubpop" role="menu">' +
+    ORDER.filter((id) => TOOLS.some((t) => t.id === id))
+      .map((id) => `<button role="menuitem" data-tool="${id}">${esc(KEY_NAMES[id])} ${kb(keyOf(id))}</button>`)
+      .join('') +
+    '</div></div>' +
+    '<hr>' +
+    `<button role="menuitem" data-m="prefs">Preferences… ${kb(MOD + ',')}</button>`;
+}
+/** the presets (the hidden Start from list), as menu items (its groups as headings) */
+function presetItems() {
+  const it = (o) => `<button role="menuitem" data-preset="${esc(o.value)}">${esc(o.textContent)}</button>`;
+  let h = '';
+  for (const n of $('preset').children)
+    if (n.tagName === 'OPTGROUP') h += `<div class="menuhead">${esc(n.label)}</div>` + [...n.children].map(it).join('');
+    else if (n.value) h += it(n);
+  return h;
+}
+/** File → New: a fresh project with one empty design (Ctrl+Z brings the last cabinet back) */
+function newDesign() {
+  commit();
+  freshProject(baseDesign('Untitled'));
+  UI.mode = 'cabinet'; // (New opens in Cabinet mode; set before the solve)
+  sel = [];
+  refit3d();
+  fit();
+  changed();
+  setPickerText();
+  renderSnap();
+  renderViewSide();
+  setMode('cabinet');
+}
+function renderFileMenu() {
+  const many = proj.cabs.length > 1;
+  $('fileMenu').innerHTML =
+    `<button role="menuitem" data-f="new">New</button>` +
+    '<div class="msub"><button role="menuitem" aria-haspopup="true">New from Preset <span class="mkey">▸</span></button>' +
+    `<div class="menupop msubpop" role="menu">${presetItems()}</div></div>` +
+    '<hr>' +
+    `<button role="menuitem" data-f="open">Open…</button>` +
+    `<button role="menuitem" data-f="paste">Paste design…</button>` +
+    '<hr>' +
+    `<button role="menuitem" data-f="save">${many ? `Save project (${proj.cabs.length} cabinets)` : 'Save (.json)'}</button>` +
+    (many ? `<button role="menuitem" data-f="saveOne">Save this cabinet</button>` : '') +
+    `<button role="menuitem" data-f="copy">Copy JSON</button>` +
+    '<hr>' +
+    `<button role="menuitem" data-f="dxf">Side profile (.dxf)</button>` +
+    `<button role="menuitem" data-f="csv">Response (.csv)</button>` +
+    `<button role="menuitem" data-f="cut">Cut list</button>` +
+    `<button role="menuitem" data-f="report">Hornresp numbers</button>`;
+}
+function renderViewMenu() {
+  const kb = (k) => `<span class="mkey">${esc(k)}</span>`,
+    item = (attr, text, on, extra) =>
+      `<button role="menuitemradio" aria-checked="${!!on}" ${attr}><span>${on ? '●' : '<i></i>'} ${esc(text)}</span>${extra || ''}</button>`,
+    l = layoutNow();
+  $('viewMenu').innerHTML =
+    '<div class="menusect">Drawing window</div>' +
+    `<button role="menuitem" data-v="fit">Zoom to fit ${kb(keyOf('fit'))}</button>` +
+    '<hr>' +
+    VIEW_LIST.map(
+      ([head, names]) =>
+        `<div class="menuhead">${head}</div>` +
+        names
+          .map((n) =>
+            item(`data-view="${n}"`, n, viewOf(activeVp === '2d' || activeVp == null ? '2d' : activeVp) === n),
+          )
+          .join(''),
+    ).join('') +
+    '<hr>' +
+    '<div class="msub"><button role="menuitem" aria-haspopup="true">Grid <span class="mkey">▸</span></button>' +
+    '<div class="menupop msubpop" role="menu">' +
+    Object.entries(SNAPS)
+      .map(([k, v]) => item(`data-snap="${k}"`, v.label, design.snap === k))
+      .join('') +
+    '</div></div>' +
+    item('data-dims="1"', 'Overall dimensions', !UI.hideDims) +
+    '<hr>' +
+    item('data-layout="2d"', 'Drawing only', l === '2d') +
+    item('data-layout="split"', 'Drawing and 3-D view', l === 'split', kb(keyOf('v3d'))) +
+    item('data-layout="four"', '4 viewports', l === 'four') +
+    '<hr><div class="menusect">Side panel</div>' +
+    item('data-panel="showGraph"', 'Graph', UI.showGraph !== false) +
+    item('data-panel="showList"', 'Outliner', UI.showList !== false) +
+    item('data-panel="showDsp"', 'DSP', UI.showDsp) +
+    item('data-panel="showCab"', 'Cabinet', UI.showCab !== false) +
+    item('data-panel="showProps"', 'Properties', UI.showProps !== false) +
+    (appMode() === 'cabinet' ? '' : item('data-panel="showSys"', 'System', UI.showSys !== false)) +
+    item('data-panel="showMic"', 'Mic', UI.showMic);
+}
+const MENUS = [
+  ['btnFile', 'fileMenu', renderFileMenu],
+  ['btnEdit', 'editMenu', renderEditMenu],
+  ['btnView', 'viewMenu', renderViewMenu],
+];
+/** open one of the menu bar's menus (its pop-up's id), closing the others; null closes them all */
+function openMenu(id) {
+  for (const [btn, pop, render] of MENUS) {
+    const on = pop === id;
+    if (on) render();
+    $(pop).hidden = !on;
+    $(btn).setAttribute('aria-expanded', String(on));
+  }
+}
+for (const [btn, pop] of MENUS)
+  $(btn).onclick = (e) => {
+    e.stopPropagation();
+    openMenu($(pop).hidden ? pop : null);
+  };
+$('viewMenu').onclick = (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const { v, view: name, snap, layout, panel, dims, mode } = b.dataset;
+  if (v === 'fit') (fit(), draw());
+  else if (name) showView(name, activeVp);
+  else if (mode) setMode(mode);
+  else if (dims) {
+    UI.hideDims = !UI.hideDims;
+    saveUI();
+    draw();
+  } else if (panel) {
+    UI[panel] = /^show(Obj|Cab|Sys|List|Graph|Props)$/.test(panel) ? UI[panel] === false : !UI[panel]; // (these start on)
+    if (panel === 'showProps' && UI.showProps !== false) UI.showObj = true; // (what Properties draws from)
+    saveUI();
+    refreshSide();
+    drawChart();
+  } else if (snap) $('snapSeg').querySelector(`[data-snap=${snap}]`).click();
+  else if (layout) setLayout(layout);
+  else return; // "Grid" itself: its list opens beside it
+  openMenu(null);
+};
+$('fileMenu').onclick = (e) => {
+  const b = e.target.closest('button'),
+    f = b && b.dataset.f;
+  if (b && b.dataset.preset) {
+    // (the same as picking it in Start from)
+    openMenu(null);
+    const s = $('preset');
+    s.value = b.dataset.preset;
+    return s.onchange({ target: s });
+  }
+  if (!f) return;
+  openMenu(null);
+  if (f === 'new') newDesign();
+  else if (f === 'open') $('fileIn').click();
+  else if (f === 'paste') setTimeout(pasteDesign, 0);
+  else if (f === 'save') downloadProject();
+  else if (f === 'saveOne') downloadCabinet();
+  else if (f === 'copy') (copyText(JSON.stringify(design)), flash('Copied'));
+  else if (f === 'dxf') download(fileSafe(design.name) + '_profile.dxf', toDXF(), 'application/dxf');
+  else if (f === 'csv') download(fileSafe(design.name) + '_response.csv', toCSV(), 'text/csv');
+  else if (f === 'cut') cutList();
+  else if (f === 'report') report();
+};
+$('editMenu').onclick = (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.m === 'undo') doUndo();
+  else if (b.dataset.m === 'redo') doRedo();
+  else if (b.dataset.m === 'prefs') setTimeout(openPrefs, 0);
+  else if (b.dataset.tool) pickTool(b.dataset.tool);
+  else return; // "Add" itself: its list opens beside it
+  openMenu(null);
+};
+document.addEventListener('pointerdown', (e) => {
+  if (MENUS.some(([, pop]) => !$(pop).hidden) && !e.target.closest('.menubar')) openMenu(null);
+});
+
+// ---- Preferences
+let prefsEl = null,
+  keyWait = null; // the shortcut waiting for its new key
+function openPrefs() {
+  openMenu(null);
+  if (prefsEl) return;
+  prefsEl = document.createElement('div');
+  prefsEl.className = 'prefs';
+  prefsEl.setAttribute('role', 'dialog');
+  prefsEl.setAttribute('aria-label', 'Preferences');
+  document.body.appendChild(prefsEl);
+  renderPrefs();
+}
+function closePrefs() {
+  if (!prefsEl) return;
+  prefsEl.remove();
+  prefsEl = null;
+  keyWait = null;
+}
+function renderPrefs() {
+  if (!prefsEl) return;
+  prefsEl.innerHTML =
+    '<h3>Preferences</h3><h4>Toolbar and shortcut keys</h4>' +
+    '<p class="note">Drag a tool to move it on the toolbar. Each key stays with its place: a tool takes the key of the place you drop it in. Click a key, then press the new one.</p>' +
+    '<div class="prefcols"><div class="prefkeys">' +
+    ORDER.map(
+      (id) =>
+        `<div class="prefrow" data-id="${id}"><i aria-hidden="true">⠿</i><span>${esc(KEY_NAMES[id])}</span></div>`,
+    ).join('') +
+    '</div><div class="prefslots">' +
+    KEYS.map(
+      (k, i) =>
+        `<button class="kbd prefkey ${keyWait === i ? 'wait' : ''}" data-k="${i}">${keyWait === i ? 'press a key…' : esc(k.toUpperCase())}</button>`,
+    ).join('') +
+    '</div></div><div class="row"><button data-reset>Reset to defaults</button></div>' +
+    '<h4>Drawing</h4>' +
+    `<label class="row"><input type="checkbox" id="showLbl" ${design.labelsAlways ? 'checked' : ''}> Always show the boards' names</label>` +
+    `<label class="row"><input type="checkbox" id="dsAutoPath" ${design.autoPaths ? 'checked' : ''}> Find air paths automatically from the boards (mouths and vents)</label>` +
+    `<label class="row"><input type="checkbox" id="dsAuto" ${design.autoCenter ? 'checked' : ''}> Centre hand-drawn paths in their channel</label>` +
+    '<div class="row"><button class="primary" data-close>Done</button></div>';
+  // the drawing's settings (kept with the design, so each cabinet has its own)
+  $('showLbl').onchange = (e) => {
+    design.labelsAlways = e.target.checked;
+    draw();
+  };
+  $('dsAutoPath').onchange = (e) => {
+    commit();
+    design.autoPaths = e.target.checked;
+    design.autoMute = [];
+    renderTools();
+    changed();
+  };
+  $('dsAuto').onchange = (e) => {
+    commit();
+    design.autoCenter = e.target.checked;
+    changed();
+  };
+  prefsEl.querySelectorAll('.prefrow').forEach(dragRow);
+  prefsEl.querySelectorAll('.prefkey').forEach((b) => (b.onclick = () => ((keyWait = +b.dataset.k), renderPrefs())));
+  prefsEl.querySelector('[data-reset]').onclick = () => {
+    LS.set('shl.order', '');
+    loadOrder('');
+    KEYS = [...SLOT_DEFAULTS];
+    saveKeys();
+  };
+  prefsEl.querySelector('[data-close]').onclick = closePrefs;
+}
+/** drag a row up or down: the list reorders under the pointer, and the toolbar follows when it is let go */
+function dragRow(row) {
+  row.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest('button')) return;
+    e.preventDefault();
+    const list = row.parentElement;
+    row.classList.add('drag');
+    const move = (ev) => {
+      const next = [...list.children].find((r) => {
+        const b = r.getBoundingClientRect();
+        return r !== row && ev.clientY < b.top + b.height / 2;
+      });
+      if (next !== row.nextElementSibling) list.insertBefore(row, next || null);
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      row.classList.remove('drag');
+      LS.set('shl.order', JSON.stringify([...list.children].map((r) => r.dataset.id)));
+      loadOrder(LS.get('shl.order'));
+      renderTools();
+      renderPrefs();
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  });
+}
+function saveKeys() {
+  LS.set('shl.keys', KEYS.some((k, i) => k !== SLOT_DEFAULTS[i]) ? JSON.stringify(KEYS) : '');
+  applyKeys();
+  renderTools();
+  renderPrefs();
+}
+// a click outside the window closes it (the page behind is not dimmed or blocked)
+document.addEventListener('pointerdown', (e) => {
+  if (prefsEl && !prefsEl.contains(e.target) && !e.target.closest('.menubar')) closePrefs();
+});
+// Ctrl / Cmd + , opens Preferences; while a shortcut waits for its key, the next key is it (Esc cancels)
+window.addEventListener(
+  'keydown',
+  (e) => {
+    if (keyWait != null) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === 'Escape') keyWait = null;
+      else if (e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const k = e.key.toLowerCase(),
+          had = KEYS.findIndex((v, n) => n !== keyWait && v.toLowerCase() === k);
+        if (had >= 0) KEYS[had] = KEYS[keyWait]; // the two swap
+        KEYS[keyWait] = k;
+        keyWait = null;
+        saveKeys();
+        return;
+      } else return;
+      renderPrefs();
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key === ',') {
+      e.preventDefault();
+      e.stopPropagation();
+      prefsEl ? closePrefs() : openPrefs();
+    }
+  },
+  true,
+);
+
+// ---- the mode, in the top bar: Cabinet (one cabinet), System (cabinets in a stack), Room (acoustics and the room)
+function setMode(mode) {
+  if (MODES_LOCKED) mode = 'cabinet';
+  if (mode !== 'room' && typeof NZ !== 'undefined' && NZ && NZ.on) noiseStop(); // (listening is Room mode's)
+  UI.mode = mode;
+  saveUI();
+  renderCabTabs(); // (it redraws this switch too)
+  refreshSide();
+  refreshLegend();
+  draw();
+}
+/** the mode switch: the mode in force lit, also when it is worked out from the project (UI.mode left empty) */
+function renderModeSeg() {
+  const el = $('modeSeg');
+  if (!el) return;
+  const now = appMode();
+  el.innerHTML = [
+    ['cabinet', 'Cabinet', 'One cabinet'],
+    ['system', 'System', 'under construction'],
+    ['room', 'Room', 'under construction'],
+  ]
+    .map(
+      ([k, name, tip]) =>
+        `<button type="button" data-mode="${k}" class="${now === k ? 'on' : ''}" aria-pressed="${now === k}" title="${tip}">${name}</button>`,
+    )
+    .join('');
+}
+$('modeSeg').onclick = (e) => {
+  const b = e.target.closest('button[data-mode]');
+  if (!b) return;
+  // (System and Room are still being built: a click shows what they are, as hovering does, and stays in Cabinet)
+  if (b.dataset.mode !== 'cabinet') return flash(b.title);
+  if (b.dataset.mode !== appMode()) setMode(b.dataset.mode);
+};
+renderModeSeg();

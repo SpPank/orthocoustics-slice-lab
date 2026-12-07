@@ -1,0 +1,1770 @@
+// src/app/21-viewports-3d.js: Viewports (Right, Top, Perspective, Front): layout, docking, maximizing; building and
+// syncing the 3-D scene (Horn3D) and picking in it.
+// One of the app's parts: build.js joins src/app/*.js in order inside one function, so they share one scope.
+
+// ================================================================ viewports and the 3-D view
+// The side-view drawing is one viewport; Top, Perspective and Front are WebGL views of the same boards extruded across
+// the cabinet width (window.Horn3D). Layouts: '2d' drawing only, '3d' one 3-D view, 'split' drawing + Perspective,
+// 'four' Rhino's 4View (Top | Perspective over Front | drawing).
+// Every viewport is the same: any of the views can be picked in it. The 2-D ones (Left, Right, Top, Bottom, Front,
+// Back) are the drawing, edited by the same code as the main one (withPane swaps a viewport's canvas in); the 3-D
+// ones (Perspective, Orthographic) are the WebGL scene. Each has a canvas for each (.c2, .c3).
+const VPS = [
+  { id: 'top', el: $('vpTop'), view: 'Top' },
+  { id: 'persp', el: $('vpPersp'), view: 'Perspective' },
+  { id: 'front', el: $('vpFront'), view: 'Front' },
+];
+const VP_MAIN = { id: '2d', el: $('vp2d'), view: 'Perspective', title: $('vpTitle2d') }, // the main drawing's viewport
+  ALL_VPS = [VP_MAIN, ...VPS],
+  VIEWS3 = ['Perspective', 'Orthographic'];
+VPS.forEach((v) => {
+  v.c2 = v.el.querySelector('canvas.c2');
+  v.title = v.el.querySelector('.vptitle');
+  v.status = v.el.querySelector('.status'); // (its own status line, when it shows a 2-D view)
+});
+ALL_VPS.forEach((v) => {
+  v.c3 = v.el.querySelector('canvas.c3');
+  v.v3 = null;
+  v.fresh = true;
+  v.stale = true;
+  v.failed = false;
+});
+function vpRec(id) {
+  return ALL_VPS.find((q) => q.id === id);
+}
+/** the view a viewport shows: Left / Right (the side view, as the drawing is turned), Top… or Perspective… */
+function vpName(v) {
+  const n = (UI.panes || {})[v.id],
+    side = design && design.mirror ? 'Right' : 'Left';
+  if (v.id === '2d') return VIEWS3.includes(n) ? n : UI.view2d || side;
+  const name = n == null ? v.view : n;
+  return !name || name === 'Left' || name === 'Right' ? side : name;
+}
+function is3d(v) {
+  return VIEWS3.includes(vpName(v));
+}
+let activeVp = '2d',
+  defLayout = '2d'; // defLayout: drawing + Perspective when there is room for both (set at start-up)
+function layoutNow() {
+  return UI.layout || defLayout;
+}
+function shownVps() {
+  const l = layoutNow();
+  return l === '2d'
+    ? ['2d']
+    : l === '3d'
+      ? [UI.max3d || 'persp']
+      : l === 'split'
+        ? ['2d', 'persp']
+        : ['top', 'persp', 'front', '2d'];
+}
+function setLayout(l) {
+  UI.layout = l;
+  saveUI();
+  applyLayout();
+}
+function applyLayout() {
+  const l = layoutNow(),
+    shown = shownVps(),
+    vps = $('vps');
+  vps.dataset.layout = l;
+  vpGrid();
+  $('vp2d').classList.toggle('show', shown.includes('2d'));
+  for (const v of VPS) v.el.classList.toggle('show', shown.includes(v.id));
+  if (!shown.includes(activeVp)) activeVp = shown[0];
+  refit3d(); // the viewports change shape, so each 3-D view re-frames the model (keeping its direction)
+  markVps();
+  renderTools();
+  requestAnimationFrame(() => {
+    resize();
+    if (shown.includes('2d') && fitOk()) {
+      fit();
+      fitted = true;
+      draw();
+    }
+    sync3d(true);
+    placeVpSplit();
+  });
+}
+/** the split layout's grid: side by side or stacked (as dragged into place, else stacked when the drawing area is
+ *  narrow), which view first, and the sizes. Called by applyLayout and whenever the drawing area changes size. */
+function vpGrid() {
+  const l = layoutNow(),
+    vps = $('vps'),
+    sp = UI.split || {};
+  const col = l === 'split' && (sp.dir ? sp.dir === 'col' : $('board').clientWidth < 640),
+    pFirst = l === 'split' && sp.first === 'persp';
+  if (col) vps.dataset.stack = '1';
+  else delete vps.dataset.stack;
+  $('vp2d').style.order = l === 'split' ? (pFirst ? 2 : 1) : '';
+  $('vpPersp').style.order = l === 'split' ? (pFirst ? 1 : 2) : '';
+  const sizes = vpSizes(); // the drawing's share: dragged with the handle between the views (default 60 %)
+  vps.style.gridTemplateColumns = l === 'split' && !col ? sizes : '';
+  vps.style.gridTemplateRows = l === 'split' && col ? sizes : '';
+}
+/** grid sizes for the split layout from the drawing's share of the space */
+function vpSizes() {
+  const f = Math.min(0.85, Math.max(0.15, UI.split2d || 0.6)),
+    pFirst = (UI.split || {}).first === 'persp';
+  const a = pFirst ? 1 - f : f; // share of the first pane
+  return `minmax(0, ${a.toFixed(4)}fr) minmax(0, ${(1 - a).toFixed(4)}fr)`;
+}
+/** the handle between the drawing and the 3-D view: drag it to give one more room */
+let vpSplitEl = null;
+function placeVpSplit() {
+  const vps = $('vps');
+  if (!vps) return;
+  if (!vpSplitEl) {
+    vpSplitEl = document.createElement('div');
+    vpSplitEl.id = 'vpSplit';
+    vpSplitEl.title = 'Drag to resize the drawing and the 3-D view (double-click: back to 60 / 40)';
+    vps.appendChild(vpSplitEl);
+    vpSplitEl.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      try {
+        vpSplitEl.setPointerCapture(e.pointerId);
+      } catch (err) {}
+      vpSplitEl.classList.add('drag');
+      let raf = 0;
+      const move = (ev) => {
+        const r = vps.getBoundingClientRect(),
+          col = !!vps.dataset.stack,
+          pFirst = (UI.split || {}).first === 'persp';
+        const a = col ? (ev.clientY - r.top) / r.height : (ev.clientX - r.left) / r.width; // first pane's share
+        UI.split2d = Math.min(0.85, Math.max(0.15, pFirst ? 1 - a : a));
+        if (col) vps.style.gridTemplateRows = vpSizes();
+        else vps.style.gridTemplateColumns = vpSizes();
+        placeVpSplit();
+        if (!raf)
+          raf = requestAnimationFrame(() => {
+            raf = 0;
+            resize();
+            draw();
+            sync3d(true);
+          });
+      };
+      const up = () => {
+        vpSplitEl.removeEventListener('pointermove', move);
+        vpSplitEl.removeEventListener('pointerup', up);
+        vpSplitEl.classList.remove('drag');
+        saveUI();
+        resize();
+        draw();
+        sync3d(true);
+      };
+      vpSplitEl.addEventListener('pointermove', move);
+      vpSplitEl.addEventListener('pointerup', up);
+    });
+    vpSplitEl.addEventListener('dblclick', () => {
+      UI.split2d = 0.6;
+      saveUI();
+      applyLayout();
+    });
+    if (window.ResizeObserver) new ResizeObserver(() => placeVpSplit()).observe(vps);
+  }
+  const on = layoutNow() === 'split';
+  vpSplitEl.style.display = on ? '' : 'none';
+  if (!on) return;
+  const first = (UI.split || {}).first === 'persp' ? $('vpPersp') : $('vp2d'),
+    r = vps.getBoundingClientRect(),
+    f = first.getBoundingClientRect(),
+    col = !!vps.dataset.stack;
+  vpSplitEl.classList.toggle('col', col);
+  if (col)
+    Object.assign(vpSplitEl.style, {
+      left: '0',
+      right: '0',
+      width: '',
+      top: f.bottom - r.top - 4 + 'px',
+      height: '10px',
+      bottom: '',
+    });
+  else
+    Object.assign(vpSplitEl.style, {
+      top: '0',
+      bottom: '0',
+      height: '',
+      left: f.right - r.left - 4 + 'px',
+      width: '10px',
+      right: '',
+    });
+}
+/** Side view and Perspective (split layout): drag one by its name tab onto the other and drop it on that view's
+ *  left / right / top / bottom half to put it on that side. A click without a drag still opens the view menu. */
+let vpDock = null,
+  vpDockClickBlock = false;
+function vpDockStart(e, id) {
+  if (e.button !== 0 || layoutNow() !== 'split') return;
+  vpDock = { id, x: e.clientX, y: e.clientY, on: false, zone: null };
+  const move = (ev) => {
+    const d = vpDock;
+    if (!d) return;
+    if (!d.on && Math.hypot(ev.clientX - d.x, ev.clientY - d.y) < 6) return;
+    d.on = true;
+    ev.preventDefault();
+    const other = d.id === '2d' ? $('vpPersp') : $('vp2d'),
+      r = other.getBoundingClientRect();
+    const inside = ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
+    let ov = other.querySelector('.vpdrop');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.className = 'vpdrop';
+      other.appendChild(ov);
+    }
+    if (!inside) {
+      d.zone = null;
+      ov.dataset.zone = '';
+      return;
+    }
+    const fx = (ev.clientX - r.left) / r.width,
+      fy = (ev.clientY - r.top) / r.height;
+    const dist = { left: fx, right: 1 - fx, top: fy, bottom: 1 - fy }; // the nearest edge decides
+    d.zone = Object.keys(dist).reduce((a, k) => (dist[k] < dist[a] ? k : a), 'left');
+    ov.dataset.zone = d.zone;
+    ov.textContent = {
+      left: 'Put it on the left',
+      right: 'Put it on the right',
+      top: 'Put it on top',
+      bottom: 'Put it underneath',
+    }[d.zone];
+    document.body.style.cursor = 'grabbing';
+  };
+  const up = () => {
+    document.removeEventListener('pointermove', move, true);
+    document.removeEventListener('pointerup', up, true);
+    document.querySelectorAll('.vpdrop').forEach((n) => n.remove());
+    document.body.style.cursor = '';
+    const d = vpDock;
+    vpDock = null;
+    if (!d || !d.on) return;
+    vpDockClickBlock = true;
+    setTimeout(() => {
+      vpDockClickBlock = false;
+    }, 0); // the drag's click doesn't open the menu
+    if (!d.zone) return;
+    const first = d.zone === 'left' || d.zone === 'top' ? d.id : d.id === '2d' ? 'persp' : '2d';
+    UI.split = { dir: d.zone === 'left' || d.zone === 'right' ? 'row' : 'col', first };
+    saveUI();
+    applyLayout();
+  };
+  document.addEventListener('pointermove', move, true);
+  document.addEventListener('pointerup', up, true);
+}
+/** Mic and DSP panels: drag one by its name onto the other and drop it on that panel's top / bottom / left / right half */
+document.addEventListener('pointerdown', (e) => {
+  const t = e.target.closest && e.target.closest('#sideScroll .bartitle');
+  if (!t || e.button !== 0) return;
+  const me = t.closest('[data-bar]'),
+    id = me && me.dataset.bar,
+    other = document.querySelector(`#sideScroll [data-bar="${id === 'mic' ? 'dsp' : 'mic'}"]`);
+  if (!id || !other) return;
+  e.preventDefault();
+  const d = { id, x: e.clientX, y: e.clientY, on: false, zone: null };
+  const move = (ev) => {
+    if (!d.on && Math.hypot(ev.clientX - d.x, ev.clientY - d.y) < 6) return;
+    d.on = true;
+    ev.preventDefault();
+    document.body.style.cursor = 'grabbing';
+    const r = other.getBoundingClientRect(),
+      inside = ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
+    let ov = other.querySelector(':scope > .vpdrop');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.className = 'vpdrop';
+      other.appendChild(ov);
+    }
+    if (!inside) {
+      d.zone = null;
+      ov.dataset.zone = '';
+      return;
+    }
+    // nearest edge, measured in pixels (the panels are wide and short, so fractions would always say top / bottom)
+    const dist = {
+      left: ev.clientX - r.left,
+      right: r.right - ev.clientX,
+      top: ev.clientY - r.top,
+      bottom: r.bottom - ev.clientY,
+    };
+    dist.left *= (r.height / r.width) * 2;
+    dist.right *= (r.height / r.width) * 2; // left / right only near the ends
+    d.zone = Object.keys(dist).reduce((a, k) => (dist[k] < dist[a] ? k : a), 'top');
+    ov.dataset.zone = d.zone;
+    ov.textContent = {
+      left: 'Put it on the left',
+      right: 'Put it on the right',
+      top: 'Put it above',
+      bottom: 'Put it below',
+    }[d.zone];
+  };
+  const up = () => {
+    document.removeEventListener('pointermove', move, true);
+    document.removeEventListener('pointerup', up, true);
+    document.querySelectorAll('#sideScroll .vpdrop').forEach((n) => n.remove());
+    document.body.style.cursor = '';
+    if (!d.on || !d.zone) return;
+    const first = d.zone === 'left' || d.zone === 'top' ? d.id : d.id === 'mic' ? 'dsp' : 'mic';
+    UI.bars = { dir: d.zone === 'left' || d.zone === 'right' ? 'row' : 'col', first };
+    saveUI();
+    refreshLegend();
+  };
+  document.addEventListener('pointermove', move, true);
+  document.addEventListener('pointerup', up, true);
+});
+/** Rhino: double-click a viewport title to maximise it, again to go back */
+function toggleMax(id) {
+  const l = layoutNow();
+  if (l === '2d' || l === '3d') {
+    setLayout(UI.prev && UI.prev !== l ? UI.prev : 'split');
+    return;
+  }
+  UI.prev = l;
+  if (id !== '2d') UI.max3d = id;
+  setLayout(id === '2d' ? '2d' : '3d');
+}
+function markVps() {
+  if (!design) return;
+  const many = shownVps().length > 1;
+  $('vp2d').classList.toggle('on', many && activeVp === '2d');
+  $('vpTitle2d').textContent =
+    (RH() && !is3d(VP_MAIN) && !UI.view2d ? (design.mirror ? 'Left' : 'Right') : viewOf('2d')) + ' ▾';
+  for (const v of VPS) {
+    v.el.classList.toggle('on', many && activeVp === v.id);
+    v.title.textContent = viewOf(v.id) + ' ▾';
+  }
+  for (const v of ALL_VPS) v.el.classList.toggle('is3d', is3d(v));
+}
+function setActiveVp(id) {
+  if (activeVp === id) return;
+  activeVp = id;
+  markVps();
+  sync3d(); // (what is see-through follows the 2-D view in use)
+}
+function ensure3d(v) {
+  if (v.v3 || v.failed) return v.v3;
+  try {
+    v.v3 = window.Horn3D ? window.Horn3D.create(v.c3) : null;
+  } catch (e) {
+    console.error(e);
+    v.v3 = null;
+  }
+  if (!v.v3) {
+    v.failed = true;
+    const m = document.createElement('div');
+    m.className = 'vpmsg';
+    m.textContent = 'The 3-D view needs WebGL, which is switched off or unavailable in this browser.';
+    v.el.appendChild(m);
+    return null;
+  }
+  v.v3.setView(is3d(v) ? vpName(v) : v.view);
+  attach3d(v);
+  addCut3d(v);
+  return v.v3;
+}
+/** a 3-D viewport's O and its slider (if up) to match its cut-away: lit when there is one; the knob at the cut, the
+ *  blue band its ghosted thickness either side */
+function cut3dSync(v) {
+  const cam = v.v3 && v.v3.cam,
+    w = v.el.querySelector('.cut3d');
+  if (!cam || !w) return;
+  w.querySelector('.slicebtn').classList.toggle('on', cam.cut > 0 || cam.cutW > 0);
+  const s = w.querySelector('.slicer');
+  if (!s) return;
+  if (document.activeElement !== s) s.value = cam.cut;
+  const p = cam.cut,
+    f = cam.cutW || 0;
+  s.style.setProperty('--sa', (f > 0 ? p * (1 - f) * 100 : 0) + '%');
+  s.style.setProperty('--sb', (f > 0 ? (p + f * (1 - p)) * 100 : 0) + '%');
+}
+/** a 3-D viewport's O button (its bottom right corner) and the vertical slider it opens: the cut-away, from every face
+ *  drawn (at the bottom) to only the edges (at the top), the faces nearest the camera going first */
+function addCut3d(v) {
+  const w = document.createElement('span');
+  w.className = 'slicewrap cut3d';
+  w.innerHTML = `<button class="chip slicebtn" title="Cut away from the camera: up for more edges, down for solid (middle-drag the view: the same; to the left, a ghosted thickness)">O</button>`;
+  v.el.appendChild(w);
+  const b = w.firstChild;
+  b.onclick = () => {
+    b.blur();
+    const pop = w.querySelector('.slicepop');
+    if (pop) return void pop.remove();
+    const p = document.createElement('span');
+    p.className = 'slicepop';
+    p.innerHTML = `<input type="range" class="slicer" min="0" max="1" step="any" value="${v.v3.cam.cut || 0}" aria-label="Cut away" style="height: ${Math.round(v.el.clientHeight / 2)}px">`;
+    w.appendChild(p);
+    p.firstChild.oninput = (e) => {
+      v.v3.cam.cut = +e.target.value;
+      cut3dSync(v);
+      v.v3.render();
+    };
+    cut3dSync(v);
+    // dragged to the left as well: the ghosted thickness toward the camera (the slider's height: all of the way)
+    const sl = p.firstChild;
+    let x0 = null,
+      w0 = 0;
+    sl.addEventListener('pointerdown', (e) => {
+      x0 = e.clientX;
+      w0 = v.v3.cam.cutW || 0;
+    });
+    sl.addEventListener('pointermove', (e) => {
+      if (x0 == null || !e.buttons) return;
+      v.v3.cam.cutW = clamp(w0 + (x0 - e.clientX) / (sl.getBoundingClientRect().height || 1), 0, 1);
+      cut3dSync(v);
+      v.v3.render();
+    });
+    sl.addEventListener('pointerup', () => (x0 = null));
+  };
+  b.ondblclick = () => {
+    v.v3.cam.cut = 0;
+    v.v3.cam.cutW = 0;
+    b.classList.remove('on');
+    const pop = w.querySelector('.slicepop');
+    if (pop) pop.remove();
+    v.v3.render();
+  };
+  // (a click anywhere else puts the slider away)
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      const pop = w.querySelector('.slicepop');
+      if (pop && !w.contains(e.target)) pop.remove();
+    },
+    true,
+  );
+  // (the viewport's own mouse handling leaves it alone)
+  for (const t of ['pointerdown', 'wheel', 'dblclick', 'contextmenu'])
+    w.addEventListener(t, (e) => e.stopPropagation());
+}
+const col01 = (hex) => rgbArr(hex).map((q) => q / 255);
+/** every board, the two side panels and the drivers as meshes for the 3-D views */
+/** the boards' outlines as the Top and Front views lay them out (their round-overs and joint styles), back in the
+ *  model: per axis (x: Top, y: Front) a Map board id (-1, -2: the side panels) -> [[z, a], ...], a along that axis */
+function flatOutlines() {
+  const out = { x: new Map(), y: new Map(), pieces: [] };
+  for (const [ax, fv] of [
+    ['x', 'Top'],
+    ['y', 'Front'],
+  ]) {
+    SLICE_OFF = true; // (the 3-D model is the views' middle, not a slice)
+    let vd;
+    try {
+      vd = viewDesign(fv);
+    } finally {
+      SLICE_OFF = false;
+    }
+    HG.computeJoints(vd);
+    // (in the straight model: warpScene bends the boards after)
+    // (a sloped board is in the view only where it crosses the slice: the 3-D board keeps its own shape)
+    for (const q of vd.panels.filter((r) => !r._sloped))
+      out[ax].set(
+        q.id,
+        HG.withRabbets(q.id, HG.panelOutline(q, vd.t), 0.03).map((p) => {
+          const m = viewStraight(fv, q.id, viewInv(fv, p.x, p.y));
+          return [m.z, m.a];
+        }),
+      );
+  }
+  HG.computeJoints(design); // (the corner cuts are kept per design: the model's again)
+  return out;
+}
+/** where width position z crosses outline F ([[z, a], ...], convex): [lo, hi] along a, or null */
+function sliceAt(F, z) {
+  let lo = Infinity,
+    hi = -Infinity;
+  F.forEach(([z0, a0], i) => {
+    const [z1, a1] = F[(i + 1) % F.length];
+    if (z < Math.min(z0, z1) - 1e-6 || z > Math.max(z0, z1) + 1e-6) return;
+    const a = Math.abs(z1 - z0) < 1e-9 ? null : a0 + ((a1 - a0) * (z - z0)) / (z1 - z0);
+    for (const v of a == null ? [a0, a1] : [a]) {
+      lo = Math.min(lo, v);
+      hi = Math.max(hi, v);
+    }
+  });
+  return lo <= hi ? [lo, hi] : null;
+}
+/** a board or side panel in 3-D: its side-view outline `base` ([[x, y], ...]) run across the width, cut at each step to
+ *  what the Top and Front views show of it there (cons: [{F, k}], k 0 the view along x, 1 along y), so their
+ *  round-overs and joints show; z0..z1 where no view says. Stretches no view cuts are plain boards (with their holes). */
+/** is outline q ([[x, y], ...]) convex */
+function convex(q) {
+  let sg = 0;
+  for (let i = 0; i < q.length; i++) {
+    const a = q[i],
+      b = q[(i + 1) % q.length],
+      c = q[(i + 2) % q.length],
+      cr = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+    if (Math.abs(cr) < 1e-9) continue;
+    if (sg && Math.sign(cr) !== sg) return false;
+    sg = Math.sign(cr);
+  }
+  return true;
+}
+function solid3d(base, cons, z0, z1, hs) {
+  const H3 = window.Horn3D;
+  if (cons.length) {
+    z0 = Math.max(...cons.map((c) => Math.min(...c.F.map((v) => v[0]))));
+    z1 = Math.min(...cons.map((c) => Math.max(...c.F.map((v) => v[0]))));
+  }
+  // (a board with a rabbet's step is L-shaped: built as a slab, which takes any outline)
+  const plain = (a, b) =>
+    hs && hs.length
+      ? H3.board(base, a, b, hs)
+      : base.length > 4 && !convex(base)
+        ? H3.slab(base, [], a, b)
+        : H3.prism(base, a, b);
+  if (!cons.length || z1 - z0 < 0.01) return plain(z0, z1);
+  const zs = [...new Set([z0, z1, ...cons.flatMap((c) => c.F.map((v) => v[0]))].map((z) => Math.round(z * 100) / 100))]
+      .filter((z) => z >= z0 - 1e-6 && z <= z1 + 1e-6)
+      .sort((a, b) => a - b),
+    lo = [0, 1].map((k) => Math.min(...base.map((v) => v[k]))),
+    hi = [0, 1].map((k) => Math.max(...base.map((v) => v[k])));
+  const lvl = zs.map((z) => {
+    const box = [
+      [-Infinity, Infinity],
+      [-Infinity, Infinity],
+    ];
+    for (const c of cons) {
+      const r = sliceAt(c.F, z) || [0, 0];
+      box[c.k] = [Math.max(box[c.k][0], r[0]), Math.min(box[c.k][1], r[1])];
+    }
+    const full = [0, 1].every((k) => box[k][0] <= lo[k] + 0.01 && box[k][1] >= hi[k] - 0.01),
+      ring = base.map((v) => [
+        z,
+        ...[0, 1].map((k) => Math.min(Math.max(v[k], box[k][0]), Math.max(box[k][0], box[k][1]))),
+      ]);
+    return { z, full, ring };
+  });
+  const m = new H3.Mesh(),
+    cap = (r) => {
+      for (let i = 1; i < r.length - 1; i++) m.tri(r[0], r[i], r[i + 1]);
+      r.forEach((p, i) => m.line(p, r[(i + 1) % r.length]));
+    };
+  let run = null; // (the start of a plain stretch)
+  for (let k = 0; k < lvl.length - 1; k++) {
+    const A = lvl[k],
+      B = lvl[k + 1];
+    if (A.full && B.full) {
+      if (run == null) run = A.z;
+      continue;
+    }
+    if (run != null) {
+      m.add(plain(run, A.z));
+      run = null;
+    }
+    if (k === 0) cap(A.ring);
+    A.ring.forEach((p, i) => {
+      const j = (i + 1) % A.ring.length;
+      m.quad(p, A.ring[j], B.ring[j], B.ring[i]);
+      m.line(p, B.ring[i]);
+      m.line(B.ring[i], B.ring[j]);
+    });
+    if (k === lvl.length - 2) cap(B.ring);
+  }
+  if (run != null) m.add(plain(run, lvl[lvl.length - 1].z));
+  return m;
+}
+function scene3d() {
+  const H3 = window.Horn3D,
+    W = design.W,
+    t = design.t,
+    objs = [];
+  const wood = col01(design.material === 'mdf' ? C.mdf : C.birch),
+    edge = col01(design.material === 'mdf' ? C['mdf-edge'] : C['birch-edge']);
+  const dark = rgbArr(C.bg).reduce((a, q) => a + q, 0) < 380;
+  const drvBody = dark ? [0.46, 0.47, 0.5] : [0.3, 0.31, 0.33],
+    drvCone = dark ? [0.2, 0.2, 0.22] : [0.13, 0.13, 0.14],
+    drvEdge = dark ? [0.8, 0.82, 0.85] : [0.08, 0.08, 0.09];
+  let flat = { x: new Map(), y: new Map() };
+  try {
+    flat = flatOutlines();
+  } catch (e) {
+    console.warn('flat views in 3-D', e);
+  }
+  try {
+    HG.computeJoints(design);
+  } catch (e) {}
+  /** what the Top / Front views say of board id: [{F, k}] */
+  const consOf = (id) =>
+    [
+      ['x', 0],
+      ['y', 1],
+    ]
+      .filter(([ax]) => flat[ax].has(id))
+      .map(([ax, k]) => ({ F: flat[ax].get(id), k }));
+  // d.n drivers sit side by side across the width when they fit, otherwise one is drawn in the middle
+  const across = (d) => {
+    const n = Math.max(1, Math.round(d.n || 1)),
+      m = n * driverDims(d.key).outer <= W + 0.5 ? n : 1;
+    return Array.from({ length: m }, (_, i) => (W * (i + 0.5)) / m + (d.zo || 0)); // (zo: moved across the width)
+  };
+  const holes = new Map();
+  /** a driver's cutout: round, or a horn's rectangle (rs along the board, rx across) */
+  const holeOf = (d, cx) => {
+    const hn = hornFor(d);
+    if (isCD(specOf(d.key)))
+      return hn
+        ? {
+            x: d.x,
+            y: d.y,
+            cx,
+            r: Math.max(hn.cutW, hn.cutH) / 2,
+            rect: true,
+            rs: (d.hrot ? hn.cutW : hn.cutH) / 2,
+            rx: (d.hrot ? hn.cutH : hn.cutW) / 2,
+          }
+        : { x: d.x, y: d.y, cx, r: ((specOf(d.key) || {}).Exit || 25) / 2 + 6 };
+    // its wall as the drawing cuts it: the flares, a flush mount's rebate
+    const p = design.panels.find((q) => q.id === d.mount.pid);
+    return {
+      x: d.x,
+      y: d.y,
+      cx,
+      r: driverDims(d.key).cutout / 2,
+      wall: cutWall(d, (p && p.t) || design.t),
+      wn: [d.nx, d.ny],
+    };
+  };
+  for (const d of design.drivers) {
+    if (!d.mount) continue;
+    for (const cx of across(d)) {
+      if (!holes.has(d.mount.pid)) holes.set(d.mount.pid, []);
+      holes.get(d.mount.pid).push(holeOf(d, cx));
+    }
+  }
+  // weight-saving holes: their rounded outline, as radii round their middle
+  for (const h of design.holes || []) {
+    const o = hole3d(h);
+    if (!o) continue;
+    if (!holes.has(h.pid)) holes.set(h.pid, []);
+    holes.get(h.pid).push(o);
+  }
+  // round ports: a hole the tube's outside size, opened out to its flare where it opens on the board's face (as in
+  // the drawing)
+  for (const tb of design.tubes || []) {
+    if (!tb.mount) continue;
+    const G = tubeGeom(tb);
+    for (const cx of tubeAcross(tb)) {
+      if (!holes.has(tb.mount.pid)) holes.set(tb.mount.pid, []);
+      holes.get(tb.mount.pid).push({ x: tb.x, y: tb.y, cx, r: G.R + G.ro });
+    }
+  }
+  // every board solid, whichever 2-D view was used last (the O slider cuts the model away to see in; View -> Side
+  // panels -> Hidden leaves the side panels out)
+  const pts = [];
+  for (const p of design.panels) {
+    const hs = holes.get(p.id),
+      // bevelled corners in 3-D (a board with driver holes keeps its four corners: the holes are cut from those)
+      q = HG.withRabbets(p.id, hs && hs.length ? HG.panelQuad(p, t) : HG.panelOutline(p, t)).map((v) => [v.x, v.y]);
+    pts.push(...q);
+    const cons = consOf(p.id);
+    for (const o of copyOffsets3(design))
+      objs.push({
+        key: p.arc ? 'arc:' + p.arc : 'panel:' + p.id,
+        mesh: solid3d(
+          q,
+          cons.map((c) => ({ ...c, F: c.F.map(([z, a]) => [z + o, a]) })),
+          zRange(p)[0] + o, // (a board stopped short of a side panel: p.zr)
+          zRange(p)[1] + o,
+          hs && hs.map((h) => ({ ...h, cx: h.cx + o })),
+        ),
+        color: p.fabric ? col01(C.muted) : wood,
+        edge,
+        ...(p.fabric ? { alpha: 0.25 } : {}),
+        sel: p.arc ? isSel('arc', p.arc) : isSel('panel', p.id),
+      });
+  }
+  // corner blocks (across the width of the board that runs through)
+  for (const b of HG.jointBlocks()) {
+    const p = design.panels.find((q) => q.id === b.ids[0]);
+    if (!p) continue;
+    const cons = consOf(p.id);
+    for (const o of copyOffsets3(design))
+      objs.push({
+        key: 'panel:' + p.id,
+        mesh: solid3d(
+          b.pts.map((v) => [v.x, v.y]),
+          cons.map((c) => ({ ...c, F: c.F.map(([z, a]) => [z + o, a]) })),
+          zRange(p)[0] + o,
+          zRange(p)[1] + o,
+        ),
+        color: wood,
+        edge,
+        sel: isSel('panel', p.id),
+        strip: !!b.strip,
+      });
+  }
+  if (pts.length >= 3 && UI.sides !== 'hide') {
+    // side panels: the outline around all the boards
+    const hl = H3.hull(pts);
+    if (hl.length >= 3)
+      for (const o of copyOffsets3(design))
+        for (const [k, x0, x1, id] of [
+          ['side:a', -t, 0, -1],
+          ['side:b', W, W + t, -2],
+        ])
+          objs.push({
+            key: k,
+            mesh: solid3d(
+              hl,
+              consOf(id).map((c) => ({ ...c, F: c.F.map(([z, a]) => [z + o, a]) })),
+              x0 + o,
+              x1 + o,
+            ),
+            color: wood,
+            edge,
+            alpha: 1,
+            nopick: true,
+            sel: isSel('panel', id), // (selected in a flat view, where it is a board: -1 or -2)
+          });
+  }
+  /** a compression driver on its horn in 3-D: the flange, the body lofted from the cutout to the collar, the flare inside
+   *  lofted from the round throat to the mouth, the collar and the driver behind (sections: superellipses, round to square) */
+  const cdMesh = (d, loc, cx, body, cone) => {
+    const hn = loc.horn,
+      L = Math.hypot(d.nx, d.ny) || 1,
+      nx = d.nx / L,
+      ny = d.ny / L,
+      ux = ny,
+      uy = -nx,
+      t = design.t;
+    const P = (a, u, v) => [cx + a, d.x + ux * u + nx * v, d.y + uy * u + ny * v]; // a across the width, u up the board, v out of its face
+    const drvProf = [[0, loc.vThroat]].concat(
+      loc.prof.slice(loc.prof.findIndex((q) => q[1] <= loc.vThroat && q[0] >= loc.Rd - 1e-6)),
+    );
+    body.add(H3.revolve(drvProf, [d.x, d.y], [d.nx, d.ny], cx)); // the driver
+    if (!hn) {
+      body.add(
+        H3.revolve(
+          [
+            [loc.rc + 6, t / 2],
+            [loc.rc + 6, loc.vThroat],
+          ],
+          [d.x, d.y],
+          [d.nx, d.ny],
+          cx,
+        ),
+      );
+      return;
+    }
+    const sw = (q) => (d.hrot ? [q[1], q[0]] : q); // [across, up] half-sizes
+    const [fa, fu] = sw([hn.flangeW / 2, hn.flangeH / 2]),
+      [ma, mu] = sw([hn.mouthW / 2, hn.mouthH / 2]),
+      [ca, cu] = sw([hn.cutW / 2, hn.cutH / 2]);
+    const N = 32,
+      ring = (a, u, p, v) =>
+        Array.from({ length: N }, (_, i) => {
+          const th = (i / N) * 2 * Math.PI,
+            c0 = Math.cos(th),
+            s0 = Math.sin(th);
+          return P(
+            a * Math.sign(c0) * Math.pow(Math.abs(c0), 2 / p),
+            u * Math.sign(s0) * Math.pow(Math.abs(s0), 2 / p),
+            v,
+          );
+        });
+    const loft = (m, rings, rims) => {
+      for (let k = 0; k < rings.length - 1; k++)
+        for (let i = 0; i < N; i++) {
+          const j = (i + 1) % N;
+          m.quad(rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i]);
+        }
+      for (const k of rims) for (let i = 0; i < N; i++) m.line(rings[k][i], rings[k][(i + 1) % N]);
+    };
+    // flange: a frame from the board face to the mouth plane
+    const fr = [P(-fa, -fu, 0), P(fa, -fu, 0), P(fa, fu, 0), P(-fa, fu, 0)],
+      fo = (q, v) => [q[0], q[1] + nx * v, q[2] + ny * v];
+    const ff = fr.map((q) => fo(q, loc.vm)),
+      fb = fr.map((q) => fo(q, t / 2)),
+      mi = [P(-ma, -mu, loc.vm), P(ma, -mu, loc.vm), P(ma, mu, loc.vm), P(-ma, mu, loc.vm)];
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      body.quad(ff[i], ff[j], mi[j], mi[i]);
+      body.quad(fb[i], fb[j], ff[j], ff[i]);
+      body.line(ff[i], ff[j]);
+      body.line(fb[i], fb[j]);
+      body.line(ff[i], fb[i]);
+      body.line(mi[i], mi[j]);
+    }
+    // the body behind the board, from the cutout to the collar
+    const rc = (hn.collar || 50) / 2,
+      vB = loc.vThroat + (hn.collarL || 40),
+      outer = [];
+    for (let k = 0; k <= 8; k++) {
+      const a = k / 8,
+        s = Math.pow(1 - a, 1.8);
+      outer.push(ring(rc + (ca - rc) * s, rc + (cu - rc) * s, 2 + 8 * s, t / 2 + (vB - t / 2) * a));
+    }
+    loft(body, outer, [0, 8]);
+    body.add(
+      H3.revolve(
+        [
+          [rc, vB],
+          [rc, loc.vThroat],
+          [loc.rc, loc.vThroat],
+        ],
+        [d.x, d.y],
+        [d.nx, d.ny],
+        cx,
+      ),
+    ); // collar
+    // the flare inside: area exponential, round at the throat, the mouth's shape at the mouth
+    const vF = loc.vm - hn.L,
+      inner = [];
+    for (let k = 0; k <= 12; k++) {
+      const a = k / 12,
+        p = HG.hornProfile(hn, hn.L * a),
+        [aa, u] = sw([p.w, p.h]);
+      inner.push(ring(aa, u, 2 + 8 * Math.pow(a, 0.7), vF + hn.L * a));
+    }
+    loft(cone, inner, [0]);
+  };
+  /** one driver's 3-D body and cone at the given positions across the width (reads `design` for board thickness and custom drivers) */
+  const drvMesh = (d, xs) => {
+    const loc = driverLocal(d),
+      body = new H3.Mesh(),
+      cone = new H3.Mesh(),
+      plug = new H3.Mesh(),
+      c = [d.x, d.y],
+      n = [d.nx, d.ny];
+    if (loc.prof) {
+      for (const cx of xs) cdMesh(d, loc, cx, body, cone);
+      return { body, cone, plug };
+    }
+    const cz0 = loc.cone[0][1],
+      r0 = loc.cc.prof[0][0], // (the surround's outer edge: a flat lip from the cutout's edge out to it)
+      rin = loc.dm.cutout / 2;
+    for (const cx of xs) {
+      if (loc.outline) {
+        const pr = loc.outline.slice(0, loc.outline.length / 2);
+        body.add(H3.revolve(pr.concat([[0, pr[pr.length - 1][1]]]), c, n, cx));
+      } else {
+        const f0 = loc.flange[0][1],
+          f1 = loc.flange[2][1];
+        body.add(
+          H3.revolve(
+            [
+              [rin, f0],
+              [loc.R, f0],
+              [loc.R, f1],
+              [rin, f1],
+            ],
+            c,
+            n,
+            cx,
+          ),
+        );
+        body.add(
+          H3.revolve(
+            [
+              [rin, loc.basket[0][1]],
+              [loc.basket[2][0], loc.basket[2][1]],
+            ],
+            c,
+            n,
+            cx,
+          ),
+        );
+        body.add(
+          H3.revolve(
+            [
+              [0, loc.magnet[0][1]],
+              [loc.rm, loc.magnet[0][1]],
+              [loc.rm, loc.magnet[2][1]],
+              [0, loc.magnet[2][1]],
+            ],
+            c,
+            n,
+            cx,
+          ),
+        );
+      }
+      if (rin > r0)
+        body.add(
+          H3.revolve(
+            [
+              [rin, cz0],
+              [r0, cz0],
+            ],
+            c,
+            n,
+            cx,
+          ),
+        ); // surround
+      cone.add(H3.revolve(loc.cc.prof, c, n, cx)); // cone + dust cap (or whizzer), 02-library.js coneShape
+      if (loc.cc.plug) plug.add(H3.revolve(loc.cc.plug, c, n, cx)); // phase plug
+    }
+    return { body, cone, plug };
+  };
+  for (const o of otherCabs()) {
+    // the project's other cabinets, see-through, centred on the same middle plane, with their drivers
+    const off = (W - (o.d.W || W)) / 2 + ((room && room.side) || 1) * (cabZ(o.d) - cabZ(design)),
+      w2 = o.d.W || W,
+      t2 = o.d.t || t,
+      all = [],
+      keep = design,
+      holes2 = new Map(),
+      meshes = [];
+    design = o.d; // driver sizes and board thickness are that cabinet's
+    try {
+      for (const d of o.d.drivers || []) {
+        const dm = driverDims(d.key),
+          n = Math.max(1, Math.round(d.n || 1)),
+          m = n * dm.outer <= w2 + 0.5 ? n : 1;
+        const xs = copyOffsets3(o.d).flatMap((oc) =>
+          Array.from({ length: m }, (_, i) => off + oc + (w2 * (i + 0.5)) / m),
+        );
+        if (d.mount)
+          for (const cx of xs) {
+            if (!holes2.has(d.mount.pid)) holes2.set(d.mount.pid, []);
+            holes2.get(d.mount.pid).push(holeOf(d, cx));
+          }
+        meshes.push(drvMesh(d, xs));
+      }
+    } catch (e) {
+      console.warn('other cabinet drivers', e);
+    } finally {
+      design = keep;
+    }
+    const ocs = copyOffsets3(o.d);
+    o.quads.forEach((q0, k) => {
+      const q = q0.map((v) => [v.x, v.y]);
+      all.push(...q);
+      const pid = o.d.panels[k] && o.d.panels[k].id,
+        hs = holes2.get(pid);
+      for (const oc of ocs)
+        objs.push({
+          key: 'other:' + o.i,
+          mesh: H3.board(q, off + oc, off + w2 + oc, hs && hs.filter((h) => h.cx > off + oc && h.cx < off + oc + w2)),
+          color: wood,
+          edge,
+          alpha: 0.35,
+          nopick: true,
+        });
+    });
+    if (all.length >= 3 && UI.sides !== 'hide') {
+      const hl = H3.hull(all);
+      if (hl.length >= 3)
+        for (const oc of ocs)
+          for (const [x0, x1] of [
+            [off - t2, off],
+            [off + w2, off + w2 + t2],
+          ])
+            objs.push({
+              key: 'other:' + o.i,
+              mesh: H3.prism(hl, x0 + oc, x1 + oc),
+              color: wood,
+              edge,
+              alpha: 0.18,
+              nopick: true,
+            });
+    }
+    for (const g of meshes) {
+      objs.push({ key: 'other:' + o.i, mesh: g.body, color: drvBody, edge: drvEdge, alpha: 0.5, nopick: true });
+      objs.push({ key: 'other:' + o.i, mesh: g.cone, color: drvCone, edge: drvEdge, alpha: 0.5, nopick: true });
+      if (g.plug.t.length)
+        objs.push({ key: 'other:' + o.i, mesh: g.plug, color: drvBody, edge: drvEdge, alpha: 0.5, nopick: true });
+    }
+  }
+  for (const d of design.drivers) {
+    const { body, cone, plug } = drvMesh(
+      d,
+      copyOffsets3(design).flatMap((o) => across(d).map((x) => x + o)),
+    );
+    const s = isSel('driver', d.id);
+    objs.push({ key: 'driver:' + d.id, mesh: body, color: drvBody, edge: drvEdge, sel: s });
+    objs.push({ key: 'driver:' + d.id, mesh: cone, color: drvCone, edge: drvEdge, sel: s, part: 'cone' });
+    // (a phase plug after the cone: in a slice it sits over the cone's cut)
+    if (plug.t.length)
+      objs.push({ key: 'driver:' + d.id, mesh: plug, color: drvBody, edge: drvEdge, sel: s, part: 'plug' });
+  }
+  // slats: boards parallel to the side panels (32-flat-views.js), each copy across the width
+  for (const s of design.slats || [])
+    for (const o of copyOffsets3(design)) {
+      const mesh = slat3d(s);
+      if (o)
+        for (const [arr, st] of [
+          [mesh.t, 6],
+          [mesh.l, 3],
+        ])
+          for (let i = 0; i < arr.length; i += st) arr[i] += o;
+      objs.push({ key: 'slat:' + s.id, mesh, color: wood, edge, sel: isSel('slat', s.id) });
+    }
+  // round ports: each tube a pipe, its wall turned about its axis
+  for (const tb of design.tubes || []) {
+    const G = tubeGeom(tb),
+      mesh = new H3.Mesh(),
+      prof = [
+        ...G.prof,
+        ...G.prof
+          .slice()
+          .reverse()
+          .map(([q, v]) => [q + TUBE_WALL, v]),
+        G.prof[0],
+      ];
+    for (const o of copyOffsets3(design))
+      for (const cx of tubeAcross(tb)) mesh.add(H3.revolve(prof, [tb.x, tb.y], [tb.nx, tb.ny], cx + o));
+    objs.push({ key: 'tube:' + tb.id, mesh, color: drvBody, edge: drvEdge, sel: isSel('tube', tb.id) });
+  }
+  // turned boards and angled side panels (32-flat-views.js)
+  try {
+    warpScene(objs, copyOffsets3(design));
+  } catch (e) {
+    console.warn('3-D shape', e);
+  }
+  // rotation (tilt, then turn) of each cabinet's meshes, every copy about its own centre
+  {
+    const sd3 = (room && room.side) || 1;
+    const rot3 = (mesh, Rs, centres) => {
+      // Rs[k]: copy k's rotation (null: leave it)
+      const f = (arr, stride, withN) => {
+        for (let i = 0; i < arr.length; i += stride) {
+          const X = arr[i],
+            k = centres.reduce((b, c, j) => (Math.abs(X - c) < Math.abs(X - centres[b]) ? j : b), 0),
+            Xc = centres[k],
+            R = Rs[k];
+          if (!R) continue;
+          const p = rotPt(R, arr[i + 1], arr[i + 2], (X - Xc) / sd3);
+          arr[i] = Xc + sd3 * p.z;
+          arr[i + 1] = p.x;
+          arr[i + 2] = p.y;
+          if (withN) {
+            const n = rotPt(
+              { px: 0, py: 0, ct: R.ct, st: R.st, cp: R.cp, sp: R.sp },
+              arr[i + 4],
+              arr[i + 5],
+              arr[i + 3] / sd3,
+            );
+            arr[i + 3] = sd3 * n.z;
+            arr[i + 4] = n.x;
+            arr[i + 5] = n.y;
+          }
+        }
+      };
+      f(mesh.t, 6, true);
+      f(mesh.l, 3, false);
+    };
+    const Ra = copyOffsets(design).map((_, k) => cabRot(design, k)),
+      ca = copyOffsets3(design).map((o) => o + W / 2);
+    if (Ra.some(Boolean)) for (const ob of objs) if (/^(panel|arc|side|driver):/.test(ob.key)) rot3(ob.mesh, Ra, ca);
+    if (design.hidden)
+      for (const ob of objs)
+        if (/^(panel|arc|side|driver):/.test(ob.key)) ob.alpha = Math.min(ob.alpha == null ? 1 : ob.alpha, 0.15);
+    proj.cabs.forEach((d, i) => {
+      if (i === proj.active || !d) return;
+      const Rs = copyOffsets(d).map((_, k) => cabRot(d, k));
+      if (!Rs.some(Boolean)) return;
+      const w2 = d.W || W,
+        off = (W - w2) / 2 + sd3 * (cabZ(d) - cabZ(design)),
+        cs = copyOffsets3(d).map((oc) => off + oc + w2 / 2);
+      for (const ob of objs) if (ob.key === 'other:' + i) rot3(ob.mesh, Rs, cs);
+    });
+  }
+  // the room the mic hears: floor, ceiling, back wall and side walls as faint slabs (open at the front, 1.5 m past
+  // the mic), and the mic itself. Across the width, the cabinets' middle plane is W / 2; + is toward the right-hand
+  // wall as you face the speakers from the mic. Left out of the camera's framing so the cabinets stay in view.
+  if (micOn() && room) {
+    const rm = room,
+      mc = proj.mic,
+      sd = rm.side || 1,
+      T = 20,
+      mid = W / 2;
+    const zx = (z) => mid + sd * (z - cabZ(design)); // room sideways position -> 3-D across-width
+    npcZX = zx;
+    objs.push(...npcObjs(zx));
+    const zL = zx(-rm.Wr / 2),
+      zR = zx(rm.Wr / 2),
+      za = Math.min(zL, zR),
+      zb = Math.max(zL, zR);
+    const across = rm.sides ? [za, zb] : [mid - Math.max(rm.Wr / 2, 2000), mid + Math.max(rm.Wr / 2, 2000)];
+    const xb = rm.xw,
+      xf = isFinite(rm.xf) ? rm.xf : sd > 0 ? Math.min(mc.x, rm.x0) - 1500 : Math.max(mc.x, rm.x1) + 1500; // to the furthest object
+    const yTop = rm.ceil ? rm.yc : rm.yf + 3000;
+    const rect = (x0, x1, y0, y1) => [
+      [x0, y0],
+      [x1, y0],
+      [x1, y1],
+      [x0, y1],
+    ];
+    const room3 = col01(C.muted),
+      roomEdge = col01(C.muted);
+    const slab = (poly, a0, a1, alpha) =>
+      objs.push({
+        key: 'room',
+        mesh: H3.prism(poly, a0, a1),
+        color: room3,
+        edge: roomEdge,
+        alpha,
+        nopick: true,
+        nofit: true,
+      });
+    if (rm.floor) slab(rect(xf, xb, rm.yf - T, rm.yf), across[0], across[1], 0.16);
+    if (rm.ceil) slab(rect(xf, xb, rm.yc, rm.yc + T), across[0], across[1], 0.06);
+    if (rm.wall) slab(rect(xb, xb + sd * T, rm.yf, yTop), across[0], across[1], 0.08);
+    if (rm.sides) {
+      slab(rect(xf, xb, rm.yf, yTop), za - T, za, 0.06);
+      slab(rect(xf, xb, rm.yf, yTop), zb, zb + T, 0.06);
+    }
+    for (const q of rm.panels || []) {
+      // acoustic panels
+      if (q.derived) continue;
+      const ox = (o) => xb - sd * o,
+        pc = col01(KIND(q).col),
+        slab3 = (poly, a0, a1) => {
+          const mesh = H3.prism(poly, a0, a1);
+          if (q._rot) {
+            // tilted / turned copy: rotate about its centre (3-D across = room z)
+            const M = q._box.M,
+              c = q._box.c,
+              A0 = zx(0),
+              kz = zx(1) - zx(0),
+              mv = (v) => [0, 1, 2].map((k) => M[k][0] * v[0] + M[k][1] * v[1] + M[k][2] * v[2]);
+            const f = (arr, stride, withN) => {
+              for (let i = 0; i < arr.length; i += stride) {
+                const p = mv([arr[i + 1] - c[0], arr[i + 2] - c[1], (arr[i] - A0) / kz - c[2]]);
+                arr[i + 1] = c[0] + p[0];
+                arr[i + 2] = c[1] + p[1];
+                arr[i] = A0 + kz * (c[2] + p[2]);
+                if (withN) {
+                  const n = mv([arr[i + 4], arr[i + 5], arr[i + 3] / kz]);
+                  arr[i + 4] = n[0];
+                  arr[i + 5] = n[1];
+                  arr[i + 3] = kz * n[2];
+                }
+              }
+            };
+            f(mesh.t, 6, true);
+            f(mesh.l, 3, false);
+          }
+          objs.push({ key: 'room', mesh, color: pc, edge: pc, alpha: 0.55, nopick: true, nofit: true });
+        };
+      if (q.part === 'seat') continue; // drawn with its back, as one L
+      if (q.part === 'back') {
+        const st = rm.panels.find((p) => p.grp === q.grp && p.part === 'seat'),
+          b = q._box;
+        if (!st) continue;
+        const L = couchL(b, st._box, q.wall, sd),
+          A0 = zx(0),
+          kz = zx(1) - zx(0);
+        let mesh;
+        if (L.ax === 0) {
+          const a = zx(b.z0),
+            c = zx(b.z1);
+          mesh = H3.prism(L.poly, Math.min(a, c), Math.max(a, c));
+        } else {
+          // a side wall: the L is across the room (z); extrude along x, then put z into the 3-D across slot
+          mesh = H3.prism(L.poly, Math.min(b.x0, st._box.x0), Math.max(b.x1, st._box.x1));
+          const sw = (arr, stride, withN) => {
+            for (let i = 0; i < arr.length; i += stride) {
+              const x = arr[i],
+                z = arr[i + 1];
+              arr[i] = A0 + kz * z;
+              arr[i + 1] = x;
+              if (withN) {
+                const nx = arr[i + 3],
+                  nz = arr[i + 4];
+                arr[i + 3] = kz * nz;
+                arr[i + 4] = nx;
+              }
+            }
+          };
+          sw(mesh.t, 6, true);
+          sw(mesh.l, 3, false);
+        }
+        if (q._rot) {
+          // a turned couch: about its centre
+          const M = b.M,
+            c = b.c,
+            mv = (v) => [0, 1, 2].map((k) => M[k][0] * v[0] + M[k][1] * v[1] + M[k][2] * v[2]);
+          const f = (arr, stride, withN) => {
+            for (let i = 0; i < arr.length; i += stride) {
+              const p = mv([arr[i + 1] - c[0], arr[i + 2] - c[1], (arr[i] - A0) / kz - c[2]]);
+              arr[i + 1] = c[0] + p[0];
+              arr[i + 2] = c[1] + p[1];
+              arr[i] = A0 + kz * (c[2] + p[2]);
+              if (withN) {
+                const n = mv([arr[i + 4], arr[i + 5], arr[i + 3] / kz]);
+                arr[i + 4] = n[0];
+                arr[i + 5] = n[1];
+                arr[i + 3] = kz * n[2];
+              }
+            }
+          };
+          f(mesh.t, 6, true);
+          f(mesh.l, 3, false);
+        }
+        objs.push({ key: 'room', mesh, color: pc, edge: pc, alpha: 0.55, nopick: true, nofit: true });
+        continue;
+      }
+      if (q._box) {
+        const b = q._box,
+          a = zx(b.z0),
+          c = zx(b.z1);
+        slab3(rect(b.x0, b.x1, b.y0, b.y1), Math.min(a, c), Math.max(a, c));
+        continue;
+      }
+      const ac = (u) => [Math.min(zx(u - q.w / 2), zx(u + q.w / 2)), Math.max(zx(u - q.w / 2), zx(u + q.w / 2))];
+      if (q.surf === 'back') {
+        const [a, b] = ac(q.u);
+        slab3(
+          rect(Math.min(xb, xb - sd * q.d), Math.max(xb, xb - sd * q.d), rm.yf + q.v - q.h / 2, rm.yf + q.v + q.h / 2),
+          a,
+          b,
+        );
+      } else if (q.surf === 'ceil' || q.surf === 'floor') {
+        const [a, b] = ac(q.u),
+          y0 = q.surf === 'ceil' ? rm.yc - q.d : rm.yf;
+        slab3(
+          rect(
+            Math.min(ox(q.v - q.h / 2), ox(q.v + q.h / 2)),
+            Math.max(ox(q.v - q.h / 2), ox(q.v + q.h / 2)),
+            y0,
+            y0 + q.d,
+          ),
+          a,
+          b,
+        );
+      } else {
+        const zw = q.surf === 'left' ? -rm.Wr / 2 : rm.Wr / 2,
+          zi = q.surf === 'left' ? zw + q.d : zw - q.d,
+          a = Math.min(zx(zw), zx(zi)),
+          b = Math.max(zx(zw), zx(zi));
+        slab3(
+          rect(
+            Math.min(ox(q.u - q.w / 2), ox(q.u + q.w / 2)),
+            Math.max(ox(q.u - q.w / 2), ox(q.u + q.w / 2)),
+            rm.yf + q.v - q.h / 2,
+            rm.yf + q.v + q.h / 2,
+          ),
+          a,
+          b,
+        );
+      }
+    }
+    // the mic: a small orange block on a thin stand down to the floor (and the volume it averages over)
+    const mz = zx(micZAbs()),
+      micCol = col01(MICC);
+    if (volOn()) {
+      const v = mc.vol,
+        into = -(rm.side || 1),
+        sz = cabZ(subCab()),
+        xa = rm.xw + into * v.d[0],
+        xb2 = rm.xw + into * v.d[1],
+        za = zx(sz + v.z[0]),
+        zb2 = zx(sz + v.z[1]);
+      objs.push({
+        key: 'mic',
+        mesh: H3.prism(
+          rect(Math.min(xa, xb2), Math.max(xa, xb2), rm.yf + v.h[0], rm.yf + v.h[1]),
+          Math.min(za, zb2),
+          Math.max(za, zb2) + 0.01,
+        ),
+        color: micCol,
+        edge: micCol,
+        alpha: 0.14,
+        nopick: true,
+        nofit: true,
+      });
+    }
+    const aim = micAim(),
+      z0 = micZAbs(),
+      WM = (o) => [zx(z0 + o[0 + 2]), mc.x + o[0], mc.y + o[1]]; // room offsets (x, y, z) from the mic -> 3-D
+    const nv = (a) => {
+        const l = Math.hypot(...a) || 1;
+        return a.map((q) => q / l);
+      },
+      cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    if (danceOn()) {
+      /* Dancing sim: no fixed mic, the NPCs' ears are the mics */
+    } else if (!aim) {
+      // omni (and the averages): a sphere
+      const m = new H3.Mesh(),
+        c = WM([0, 0, 0]),
+        R = 55,
+        NA = 20,
+        NB = 10,
+        P = (i, k) => {
+          const th = (i / NA) * 2 * Math.PI,
+            ph = (k / NB) * Math.PI;
+          return [
+            c[0] + R * Math.sin(ph) * Math.cos(th),
+            c[1] + R * Math.sin(ph) * Math.sin(th),
+            c[2] + R * Math.cos(ph),
+          ];
+        };
+      for (let k = 0; k < NB; k++)
+        for (let i = 0; i < NA; i++) {
+          const a = P(i, k),
+            b = P(i + 1, k),
+            d = P(i, k + 1),
+            e = P(i + 1, k + 1);
+          if (k) m.tri(a, d, b);
+          if (k < NB - 1) m.tri(b, d, e);
+        }
+      for (let i = 0; i < NA; i++) m.line(P(i, NB / 2), P(i + 1, NB / 2)); // its equator
+      objs.push({ key: 'mic', mesh: m, color: micCol, edge: micCol, nopick: true, nofit: true });
+    } else {
+      // cardioid: an arrow along the aim
+      const m = new H3.Mesh();
+      const p0 = WM(aim.map((q) => -30 * q)),
+        p1 = WM(aim.map((q) => 120 * q)),
+        p2 = WM(aim.map((q) => 300 * q)),
+        dv = nv([p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]]);
+      const e1 = nv(cr(dv, Math.abs(dv[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])),
+        e2 = nv(cr(dv, e1)),
+        N = 18;
+      const ring = (c, r) =>
+        Array.from({ length: N }, (_, i) => {
+          const t = (i / N) * 2 * Math.PI;
+          return [0, 1, 2].map((k) => c[k] + r * (Math.cos(t) * e1[k] + Math.sin(t) * e2[k]));
+        });
+      const s0 = ring(p0, 20),
+        s1 = ring(p1, 20),
+        h1 = ring(p1, 55);
+      for (let i = 0; i < N; i++) {
+        const j = (i + 1) % N;
+        m.quad(s0[i], s0[j], s1[j], s1[i]);
+        m.tri(p0, s0[j], s0[i]); // the shaft and its back end
+        m.tri(p2, h1[i], h1[j]);
+        m.tri(p1, h1[j], h1[i]); // the head and its base
+        m.line(h1[i], h1[j]);
+        m.line(s0[i], s0[j]);
+      }
+      objs.push({ key: 'mic', mesh: m, color: micCol, edge: micCol, nopick: true, nofit: true });
+    }
+  }
+  return objs;
+}
+let sig3 = '',
+  raf3 = 0;
+/** redraw the visible 3-D views when the boards, drivers, selection or display settings changed (force = always) */
+function sync3d(force) {
+  if (!design || !ALL_VPS.some((v) => shownVps().includes(v.id) && is3d(v))) return; // (no 3-D view on show)
+  if (force) sig3 = '';
+  if (raf3) return;
+  raf3 = requestAnimationFrame(() => {
+    raf3 = 0;
+    sync3dNow();
+  });
+}
+function sync3dNow() {
+  const shown = shownVps().filter((id) => is3d(vpRec(id)));
+  if (!design || !shown.length) return;
+  const sig = JSON.stringify([
+    proj.npcs || 0,
+    micOn() ? [proj.mic, room] : 0,
+    proj.cabs.map((d, i) =>
+      i === proj.active
+        ? 0
+        : [d.panels, d.W, d.t, d.drivers, d.copies, d.copyGap, d.off, d.tilt, d.turn, d.pans, d.hidden],
+    ),
+    design.hidden,
+    design.panels,
+    design.drivers,
+    design.copies,
+    design.copyGap,
+    design.off,
+    design.tilt,
+    design.turn,
+    design.pans,
+    design.views,
+    design.joints,
+    design.blocks,
+    design.taper,
+    design.holes,
+    design.slats,
+    design.drivers.map((d) => {
+      const m = driverDims(d.key);
+      return [m.outer, m.depth, m.cutout];
+    }),
+    design.W,
+    design.t,
+    design.material,
+    sel,
+    UI.mode3d,
+    UI.sides,
+    C.bg,
+    C.accent,
+    unit(),
+  ]);
+  const dirty = sig !== sig3;
+  sig3 = sig;
+  if (dirty)
+    ALL_VPS.forEach((v) => {
+      v.stale = true;
+    });
+  let objs = null;
+  for (const v of ALL_VPS) {
+    if (!shown.includes(v.id) || !is3d(v)) continue;
+    const g = ensure3d(v);
+    if (!g) continue;
+    if (v.stale) {
+      objs = objs || scene3d();
+      g.mode = UI.mode3d;
+      g.setScene(objs, {
+        bg: col01(C.bg),
+        grid: col01(C.grid2),
+        sel: col01(C.accent),
+        gridStep: isIn() ? 152.4 : 100,
+      });
+      v.stale = false;
+    }
+    if (v.fresh) {
+      g.fit();
+      v.fresh = false;
+    }
+    if ((proj.npcs || []).length && g.setLive) g.setLive('npc', npcObjs(npcZX)); // the dancers at this frame
+    g.render();
+  }
+}
+const refit3d = () =>
+  ALL_VPS.forEach((v) => {
+    v.fresh = true;
+  });
+function pick3d(key, q) {
+  const picking = RH() && !!(cmd && cmd.step && cmd.step.select);
+  if (!key) {
+    if (!q.add && !q.sub && !picking && sel.length) {
+      sel = [];
+      refreshSide();
+      draw();
+    }
+    return;
+  }
+  const [t, id] = key.split(':'),
+    it = { t, id: +id };
+  if (q.sub && !RH()) return toggleSel(it); // (Ctrl-click: in or out, the rest kept)
+  if (q.sub) sel = sel.filter((s) => !(s.t === it.t && s.id === it.id));
+  else if (q.add || picking) {
+    if (!isSel(it.t, it.id)) sel = [...sel, it];
+  } else sel = [it];
+  refreshSide();
+  draw();
+}
+/** Mouse in a 3-D view. Rhino: right-drag rotates a perspective view and pans a parallel one, Shift + right-drag pans,
+ *  Ctrl + right-drag zooms, Ctrl + Shift + right-drag rotates, the wheel zooms, a click selects (Shift adds, Ctrl
+ *  removes). Classic also rotates with a left-drag. */
+function attach3d(v) {
+  const c = v.c3,
+    g = v.v3;
+  let d = null;
+  const at = (e) => {
+    const r = c.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  };
+  c.addEventListener('contextmenu', (e) => e.preventDefault());
+  c.addEventListener('pointerdown', (e) => {
+    try {
+      c.setPointerCapture(e.pointerId);
+    } catch (err) {}
+    closeCtx();
+    setActiveVp(v.id);
+    const [x, y] = at(e),
+      ctrl = e.ctrlKey || e.metaKey;
+    let mode = 'pick';
+    if (e.button === 1) {
+      // the middle button: the cut-away, as the O slider (up cuts more away, to the left thickens it)
+      e.preventDefault();
+      d = { x, y, x0: x, y0: y, mode: 'cut', c0: g.cam.cut || 0, w0: g.cam.cutW || 0, button: 1, moved: false };
+      return;
+    } else if (e.button === 2 || !RH())
+      mode =
+        e.shiftKey && ctrl
+          ? 'orbit'
+          : e.shiftKey
+            ? 'pan'
+            : ctrl
+              ? 'zoom'
+              : g.cam.ortho && e.button === 2
+                ? 'pan'
+                : 'orbit';
+    d = { x, y, x0: x, y0: y, mode, button: e.button, moved: false, add: e.shiftKey, sub: ctrl };
+  });
+  c.addEventListener('pointermove', (e) => {
+    if (!d) return;
+    const [x, y] = at(e);
+    if (!d.moved && hyp(x - d.x0, y - d.y0) < 4) return;
+    const dx = x - d.x,
+      dy = y - d.y;
+    d.x = x;
+    d.y = y;
+    d.moved = true;
+    if (d.mode === 'cut') {
+      const hh = (c.clientHeight || 400) / 2;
+      g.cam.cut = clamp(d.c0 + (d.y0 - y) / hh, 0, 1);
+      g.cam.cutW = clamp(d.w0 + (d.x0 - x) / hh, 0, 1);
+      cut3dSync(v);
+    } else if (d.mode === 'orbit') g.orbit(dx, dy);
+    else if (d.mode === 'pan') g.pan(dx, dy);
+    else if (d.mode === 'zoom') g.zoom(Math.exp(dy * 0.006), d.x0, d.y0);
+    else return;
+    g.render();
+  });
+  c.addEventListener('pointerup', () => {
+    if (!d) return;
+    const q = d;
+    d = null;
+    if (q.moved) return;
+    if (q.button === 0) pick3d(g.pick(q.x0, q.y0), q);
+    else if (q.button === 2 && RH()) rhRightClick();
+  });
+  c.addEventListener('pointercancel', () => {
+    d = null;
+  });
+  c.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      const [x, y] = at(e);
+      g.zoom(Math.exp(e.deltaY * 0.0015), x, y);
+      g.render();
+    },
+    { passive: false },
+  );
+}
+function setMode3d(m) {
+  UI.mode3d = m;
+  saveUI();
+  sync3d(true);
+}
+function setSides(s) {
+  UI.sides = s;
+  saveUI();
+  sync3d(true);
+}
+/** set the active viewport's view the way Rhino's Top / Front / Right / Perspective commands do (Rhino names the side
+ *  view by where the viewer stands: its Right is the cabinet's left side) */
+function setViewCmd(name) {
+  showView(name === 'Right' ? 'Left' : name === 'Left' ? 'Right' : name, activeVp);
+}
+// The views offered by every view menu. 2D: Left and Right are the drawing itself, seen from that side; the other
+// straight-on views are the 3-D scene flat. 3D: free views of the 3-D scene, with or without perspective.
+const VIEW_LIST = [
+  ['2D', ['Left', 'Right', 'Top', 'Bottom', 'Front', 'Back']],
+  ['3D', ['Perspective', 'Orthographic']],
+];
+/** the view a viewport shows now (a 3-D one: its camera's) */
+function viewOf(id) {
+  const v = vpRec(id);
+  return is3d(v) && v.v3 ? v.v3.cam.name : vpName(v);
+}
+/** show a view in viewport `from` (the active one if not given): a 2-D view is the drawing, a 3-D one the scene. Left
+ *  and Right turn the side view (in every viewport showing it) */
+function showView(name, from) {
+  const v = vpRec(from || activeVp) || VP_MAIN,
+    three = VIEWS3.includes(name),
+    flat = ['Top', 'Bottom', 'Front', 'Back'].includes(name);
+  if (!three && !flat) setMirror(name === 'Right');
+  UI.panes = { ...(UI.panes || {}), [v.id]: v.id === '2d' && !three ? '' : name };
+  if (v.id === '2d' && !three) UI.view2d = flat ? name : '';
+  saveUI();
+  flatDrag = null;
+  v.fitted = false;
+  v.fresh = true;
+  markVps();
+  if (three && ensure3d(v)) v.v3.setView(name);
+  if (v.id === '2d' && !three) {
+    resize();
+    fit();
+  }
+  draw();
+  sync3d(true);
+}
+function popMenu(host, items) {
+  closeCtx();
+  ctxEl = document.createElement('div');
+  ctxEl.className = 'ctxmenu';
+  ctxEl.setAttribute('role', 'menu');
+  ctxEl.innerHTML = items
+    .map((it, i) =>
+      it.head
+        ? `<div class="ctxhead">${esc(it.head)}</div>`
+        : `<button role="menuitem" data-i="${i}">${it.on == null ? '' : it.on ? '● ' : '○ '}${esc(it.label)}</button>`,
+    )
+    .join('');
+  ctxEl.style.left = '6px';
+  ctxEl.style.top = '30px';
+  ctxEl.style.maxHeight = Math.max(120, host.clientHeight - 40) + 'px';
+  ctxEl.style.overflowY = 'auto';
+  host.appendChild(ctxEl);
+  ctxEl.querySelectorAll('button').forEach(
+    (b) =>
+      (b.onclick = () => {
+        const it = items[+b.dataset.i];
+        closeCtx();
+        it.run();
+      }),
+  );
+}
+function vpMenu(id) {
+  setActiveVp(id);
+  const l = layoutNow(),
+    single = l === '2d' || l === '3d';
+  const lay = [
+    { head: 'Layout' },
+    { label: single ? 'Restore the other viewports' : 'Maximise this viewport', run: () => toggleMax(id) },
+    { label: 'Drawing + Perspective', on: l === 'split', run: () => setLayout('split') },
+    { label: '4 viewports (4View)', on: l === 'four', run: () => setLayout('four') },
+    { label: 'Drawing only', on: l === '2d', run: () => setLayout('2d') },
+    { label: 'Zoom extents (ZE)', run: () => zoomExtents(false) },
+  ];
+  const views = VIEW_LIST.flatMap(([head, names]) => [
+    { head },
+    ...names.map((n) => ({ label: n, on: viewOf(id) === n, run: () => showView(n, id) })),
+  ]);
+  popMenu(vpRec(id).el, [
+    ...views,
+    { head: 'Display' },
+    ...[
+      ['wireframe', 'Wireframe'],
+      ['shaded', 'Shaded'],
+      ['ghosted', 'Ghosted'],
+    ].map(([k, lb]) => ({ label: lb, on: UI.mode3d === k, run: () => setMode3d(k) })),
+    { head: 'Side panels' },
+    ...[
+      ['show', 'Shown'],
+      ['hide', 'Hidden'],
+    ].map(([k, lb]) => ({ label: lb, on: (UI.sides === 'hide') === (k === 'hide'), run: () => setSides(k) })),
+    ...lay,
+  ]);
+}
+function initVps() {
+  for (const [id, tEl] of [
+    ['2d', $('vpTitle2d')],
+    ['persp', VPS.find((v) => v.id === 'persp').title],
+  ])
+    tEl.addEventListener('pointerdown', (e) => vpDockStart(e, id));
+  $('vpTitle2d').onclick = () => {
+    if (vpDockClickBlock) {
+      vpDockClickBlock = false;
+      return;
+    }
+    vpMenu('2d');
+  };
+  $('vpTitle2d').ondblclick = () => {
+    closeCtx();
+    toggleMax('2d');
+  };
+  for (const v of VPS) {
+    v.title.onclick = () => {
+      if (vpDockClickBlock) {
+        vpDockClickBlock = false;
+        return;
+      }
+      vpMenu(v.id);
+    };
+    v.title.ondblclick = () => {
+      closeCtx();
+      toggleMax(v.id);
+    };
+  }
+  for (const v of ALL_VPS)
+    new ResizeObserver(() => {
+      if (!v.v3 || !v.el.classList.contains('show')) return;
+      if (v.v3.cam.auto) v.v3.fit();
+      v.v3.render();
+    }).observe(v.el); // still framed as fitted: keep it framed
+  new ResizeObserver(() => {
+    // the drawing area changed size (side panel dragged, window resized): re-lay the views
+    const vps = $('vps'),
+      was = !!vps.dataset.stack;
+    vpGrid();
+    if (was !== !!vps.dataset.stack) {
+      resize();
+      draw();
+      sync3d(true);
+    }
+    placeVpSplit();
+  }).observe($('board'));
+}
+
+/** where a round port's tubes sit across the width: n of them evenly spaced */
+function tubeAcross(tb) {
+  const n = Math.max(1, Math.round(tb.n || 1)),
+    W = design.W;
+  return Array.from({ length: n }, (_, i) => (W * (i + 0.5)) / n);
+}
+
+// ---- the other viewports showing a 2-D view ("panes"): each has its own canvas, view (zoom, pan) and 2-D view; it
+// draws and takes events by swapping those in for the main drawing's while the shared code runs
+var PANE = null; // the pane whose canvas is swapped in, or null
+/** the element of the viewport an event is in (menus and typed boxes open there) */
+function vpHost() {
+  return PANE ? PANE.el : $('vp2d');
+}
+/** the flat view a pane shows ('' the side view) */
+function paneFlat(v) {
+  const n = vpName(v);
+  return ['Top', 'Bottom', 'Front', 'Back'].includes(n) ? n : '';
+}
+function withPane(v, fn) {
+  const keep = { cv, ctx, view: { ...view }, mouse, hover, gapTags };
+  v.flat = paneFlat(v);
+  v.ctx = v.ctx || v.c2.getContext('2d');
+  PANE = v;
+  cv = v.c2;
+  ctx = v.ctx;
+  Object.assign(view, v.view2 || {});
+  mouse = v.mouse || { x: -1e4, y: -1e4, wx: 0, wy: 0, out: true };
+  hover = v.hover || null;
+  gapTags = v.gapTags || []; // (each viewport's own distance labels, to click)
+  try {
+    return fn();
+  } finally {
+    v.view2 = { ...view };
+    v.mouse = mouse;
+    v.hover = hover;
+    v.gapTags = gapTags;
+    PANE = null;
+    cv = keep.cv;
+    ctx = keep.ctx;
+    Object.assign(view, keep.view);
+    mouse = keep.mouse;
+    hover = keep.hover;
+    gapTags = keep.gapTags;
+  }
+}
+/** draw every 2-D pane on show (sized to its box; framed the first time, or after its view or size changed) */
+function drawPanes() {
+  const shown = shownVps();
+  for (const v of VPS) {
+    if (!shown.includes(v.id) || is3d(v)) continue;
+    const r = v.c2.getBoundingClientRect(),
+      dpr = window.devicePixelRatio || 1;
+    if (!r.width || !r.height) continue;
+    const W = Math.round(r.width * dpr),
+      H = Math.round(r.height * dpr);
+    if (v.c2.width !== W || v.c2.height !== H) {
+      v.c2.width = W;
+      v.c2.height = H;
+      v.fitted = false;
+    }
+    v.view2 = { ...(v.view2 || view), w: r.width, h: r.height, dpr };
+    withPane(v, () => {
+      if (!v.fitted) {
+        fit();
+        v.fitted = true;
+      }
+      draw();
+    });
+  }
+}
+// a pane's events go to the main drawing's own handlers, with the pane swapped in
+for (const v of VPS)
+  for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointerleave', 'dblclick', 'wheel', 'contextmenu'])
+    v.c2.addEventListener(
+      type,
+      (e) => {
+        if (type === 'contextmenu') return void e.preventDefault();
+        if (type === 'pointerdown') {
+          try {
+            v.c2.setPointerCapture(e.pointerId);
+          } catch (err) {}
+          setActiveVp(v.id);
+        }
+        const ev = new e.constructor(e.type, e);
+        withPane(v, () => cvMain.dispatchEvent(ev));
+        if (ev.defaultPrevented) e.preventDefault();
+        draw();
+      },
+      type === 'wheel' ? { passive: false } : undefined,
+    );

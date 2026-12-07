@@ -1,0 +1,14 @@
+# build output (made by build.js)
+dist/
+SliceHornLab.html
+index.html
+# the page template: its markup is hand-laid; the CSS (src/style.css) and the scripts are formatted
+src/template.html
+# data, fixtures and docs
+data/
+test/fixtures/
+test/*.json
+tools/raw/
+*.md
+package-lock.json
+.claude/

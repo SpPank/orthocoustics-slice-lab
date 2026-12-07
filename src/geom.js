@@ -1,0 +1,2569 @@
+/* HornSim geometry — turns a 2-D side view made of panels into an acoustic network.
+ *
+ *  design = {
+ *    W: internal width (mm), t: panel thickness (mm),
+ *    panels:     [{id, x1,y1,x2,y2, t?}]          board centre-lines (mm, y up)
+ *    boundaries: [{id, x1,y1,x2,y2}]               virtual air dividers (no thickness)
+ *    paths:      [{id, pts:[{x,y}], loss, ecStart, ecEnd}]   air paths (centre-lines)
+ *    drivers:    [{id, x,y, nx,ny, key, n, wiring, disp}]   driver on a baffle, facing (nx,ny)
+ *    chamberOpts:{ [regionKey]: {QL, Qa} }
+ *    space, eg, losses ...
+ *  }
+ *  analyse(design, lib) -> { net, regions, pathInfo, driverInfo, warnings, ... }
+ */
+(function (root) {
+  'use strict';
+  const SAMPLE = 8; // mm between area samples along a path
+  const FAN = [-60, -45, -30, -15, 0, 15, 30, 45, 60].map((d) => (d * Math.PI) / 180);
+  const MAXRAY = 6000;
+
+  const len = (x, y) => Math.hypot(x, y);
+
+  // ---------------- corner joints ----------------
+  // CUTS: board id -> {1: line, 2: line}; a line {x, y, dx, dy} is where that end of the board is cut.
+  let CUTS = new Map();
+  /** the corner blocks the last computeJoints made: {key, ids: [through board, other], pts: the triangle} */
+  let BLOCKS = [];
+  /** the rabbets' strips the last computeJoints made: {key, id: the board the rabbet is cut in, other, pts} (that board
+   *  stops at the other's inside face; its outer half runs on to the other's outside face as this strip) */
+  let PIECES = [];
+  function lineHit(ax, ay, adx, ady, l) {
+    // line a + s*(adx,ady) with cut line l
+    const den = adx * l.dy - ady * l.dx;
+    if (Math.abs(den) < 1e-9) return null;
+    const s = ((l.x - ax) * l.dy - (l.y - ay) * l.dx) / den;
+    return { x: ax + adx * s, y: ay + ady * s };
+  }
+  function panelQuad(p, tDef) {
+    const t = (p.t || tDef) / 2;
+    const dx = p.x2 - p.x1,
+      dy = p.y2 - p.y1,
+      L = len(dx, dy) || 1;
+    const ux = dx / L,
+      uy = dy / L,
+      nx = -uy * t,
+      ny = ux * t;
+    const q = [
+      { x: p.x1 + nx, y: p.y1 + ny },
+      { x: p.x2 + nx, y: p.y2 + ny },
+      { x: p.x2 - nx, y: p.y2 - ny },
+      { x: p.x1 - nx, y: p.y1 - ny },
+    ];
+    const cut = p.id != null && CUTS.get(p.id);
+    if (cut) {
+      const lim = Math.max(6 * t, 40, 0.5 * L); // (a shallow mitre's points sit well back along the board)
+      for (const [end, iA, iB, ex, ey] of [
+        [1, 0, 3, p.x1, p.y1],
+        [2, 1, 2, p.x2, p.y2],
+      ]) {
+        const l = cut[end];
+        if (!l) continue;
+        const a = lineHit(ex + nx, ey + ny, ux, uy, l),
+          b = lineHit(ex - nx, ey - ny, ux, uy, l);
+        if (a && b && len(a.x - ex, a.y - ey) < lim && len(b.x - ex, b.y - ey) < lim) {
+          q[iA] = a;
+          q[iB] = b;
+        }
+      }
+      // a short board cut at both ends whose cuts cross inside it: that face would fold back on itself (a bow-tie with
+      // a stray triangle), so it ends where the two cut lines meet
+      if (cut[1] && cut[2]) {
+        const X = lineHit(cut[1].x, cut[1].y, cut[1].dx, cut[1].dy, cut[2]);
+        if (X)
+          for (const [a0, a1] of [
+            [0, 1],
+            [3, 2],
+          ])
+            if ((q[a1].x - q[a0].x) * ux + (q[a1].y - q[a0].y) * uy < 0) {
+              q[a0] = { ...X };
+              q[a1] = { ...X };
+            }
+      }
+    }
+    return q;
+  }
+  /** A board's outline with its bevelled corners (p.bev, set from a corner's right-click menu): panelQuad's four
+   *  corners, each bevelled one replaced by its cut. p.bev['1+'] is the corner at end 1 on the +normal face ('1-', '2+',
+   *  '2-' the others): {mm: how far the cut reaches along the board's end from the corner;
+   *  ang: the cut's angle to the board's long face, 15 to 75 degrees; shape: 0 round to 1 straight}. Convex, so
+   *  pointInQuad and quadEdges take it as they take a quad. */
+  function panelOutline(p, tDef) {
+    const q = panelQuad(p, tDef);
+    if (!p.bev) return q;
+    const out = [];
+    q.forEach((c, i) => {
+      // (cornerCut leaves an end cut to fit a joint alone, but for a mitre's outer corner)
+      const cut = cornerCut(p, tDef, i, q);
+      if (cut) out.push(...cut);
+      else out.push(c);
+    });
+    return out;
+  }
+  /** The points of corner i's bevel (0: end 1 +normal face, 1: end 2 +normal, 2: end 2 -normal, 3: end 1 -normal), in
+   *  the outline's order, or null when that corner is square. */
+  /** Corner i's frame and its bevel's two ends: {c: the square corner, ex: along the board into it, ey: across it,
+   *  into it, a: how far the cut reaches along the end, b: along the long face, T, L, fwd: the cut runs A -> B in the
+   *  outline}. a and b are 0 when the corner is square. */
+  function cornerFrame(p, tDef, i, q) {
+    q = q || panelQuad(p, tDef);
+    const key = ['1+', '2+', '2-', '1-'][i],
+      b0 = (p.bev && p.bev[key]) || null,
+      T = p.t || tDef,
+      L = len(p.x2 - p.x1, p.y2 - p.y1) || 1,
+      ux = (p.x2 - p.x1) / L,
+      uy = (p.y2 - p.y1) / L,
+      nx = -uy,
+      ny = ux,
+      C = [
+        [[ux, uy], [-nx, -ny], true],
+        [[-ux, -uy], [-nx, -ny], false],
+        [[-ux, -uy], [nx, ny], true],
+        [[ux, uy], [nx, ny], false],
+      ],
+      [ex, ey, fwd] = C[i];
+    // an end cut to fit a joint: only a mitre's outer corner (the one the cut leans out to) can be bevelled, as one
+    // corner shared by both boards; the other board's face runs off it mirrored in the mitre line
+    const plain = p.id != null ? panelQuad({ ...p, id: null }, tDef) : q,
+      pair = [3, 2, 1, 0][i],
+      cutEnd = [i, pair].some((k) => len(q[k].x - plain[k].x, q[k].y - plain[k].y) > 0.01),
+      jc = p.id != null && CUTS.get(p.id),
+      jl = jc && jc[i === 0 || i === 3 ? 1 : 2];
+    if (cutEnd && jl && jl.through && (i === 0 || i === 1 ? 1 : -1) !== jl.inner) {
+      // a through board's outside corner: its end runs along the other board's outside face, so the bevel's end side
+      // follows that (slanted) end, at most its whole length
+      const I = q[pair],
+        el = len(I.x - q[i].x, I.y - q[i].y) || 1,
+        e = [(I.x - q[i].x) / el, (I.y - q[i].y) / el];
+      let a = 0,
+        b = 0;
+      if (b0 && b0.mm > 0) {
+        const th = (Math.max(15, Math.min(75, b0.ang || 45)) * Math.PI) / 180;
+        a = b0.mm;
+        b = a / Math.tan(th);
+        const sc = Math.min(1, el / a, (0.45 * L) / b);
+        a *= sc;
+        b *= sc;
+      }
+      return { key, bev: b0, c: q[i], ex, ey: e, a, b, T: el, L, fwd };
+    }
+    if (cutEnd) {
+      if (!(jl && jl.miter)) return { key, bev: b0, c: q[i], ex, ey, a: 0, b: 0, T, L, fwd, blocked: true }; // butt
+      const I = q[pair],
+        vx = I.x - q[i].x,
+        vy = I.y - q[i].y,
+        along = vx * ex[0] + vy * ex[1];
+      if (!(along > 0.5)) return { key, bev: b0, c: q[i], ex, ey, a: 0, b: 0, T, L, fwd, blocked: true };
+      const ml = len(vx, vy) || 1,
+        m = [vx / ml, vy / ml],
+        dm = ex[0] * m[0] + ex[1] * m[1],
+        exB = [2 * dm * m[0] - ex[0], 2 * dm * m[1] - ex[1]], // the other board's face, from the corner
+        bis = [ex[0] + exB[0], ex[1] + exB[1]],
+        bl = len(bis[0], bis[1]) || 1,
+        cosHalf = Math.max(0.2, (ex[0] * bis[0] + ex[1] * bis[1]) / bl);
+      // (no limit but the board's own length)
+      const most = 0.45 * L;
+      let a = b0 && b0.mm > 0 ? Math.min(b0.mm, 0.45 * L, most) : 0;
+      return {
+        key,
+        bev: b0,
+        c: q[i],
+        ex,
+        ey: [bis[0] / bl, bis[1] / bl], // inward along the joint's bisector (the size is dragged along it)
+        a,
+        b: a,
+        T,
+        L,
+        fwd,
+        mitre: { exB, m, k: 1 / cosHalf, most }, // k: a leg's length per unit along the bisector; most: the largest
+      };
+    }
+    let a = 0,
+      b = 0;
+    if (b0 && b0.mm > 0) {
+      const th = (Math.max(15, Math.min(75, b0.ang || 45)) * Math.PI) / 180;
+      a = b0.mm;
+      b = a / Math.tan(th);
+      const sc = Math.min(1, T / a, (0.45 * L) / b);
+      a *= sc;
+      b *= sc;
+    }
+    return { key, bev: b0, c: q[i], ex, ey, a, b, T, L, fwd };
+  }
+  /** The points of corner i's bevel (0: end 1 +normal face, 1: end 2 +normal, 2: end 2 -normal, 3: end 1 -normal), in
+   *  the outline's order, or null when that corner is square. */
+  function cornerCut(p, tDef, i, q) {
+    const F = cornerFrame(p, tDef, i, q);
+    if (F.blocked || !F.bev || !(F.a > 0)) return null;
+    if (F.mitre) return mitreCut(F);
+    const { c, ex, ey, a, b, fwd } = F,
+      b0 = F.bev;
+    const s = b0.shape == null ? 1 : Math.max(0, Math.min(1, b0.shape)),
+      N = s >= 1 ? 1 : 8,
+      pts = [];
+    for (let k = 0; k <= N; k++) {
+      const f = k / N,
+        phi = (f * Math.PI) / 2,
+        // round: a quarter ellipse round the point opposite the corner; straight: the line from A to B
+        er = { u: b - b * Math.cos(phi), v: a - a * Math.sin(phi) },
+        st = { u: b * f, v: a * (1 - f) },
+        u = er.u + (st.u - er.u) * s,
+        v = er.v + (st.v - er.v) * s;
+      pts.push({ x: c.x + ex[0] * u + ey[0] * v, y: c.y + ex[1] * u + ey[1] * v });
+    }
+    return fwd ? pts : pts.reverse();
+  }
+  /** A mitre's outer corner bevelled: a chamfer (or round) from this board's face to the other's, each a from the
+   *  corner, kept on this board's side of the mitre line; the points run from the mitre line to this board's face,
+   *  in the outline's order. */
+  function mitreCut(F) {
+    const { c, ex, a, fwd } = F,
+      { exB, m } = F.mitre,
+      s = F.bev.shape == null ? 1 : Math.max(0, Math.min(1, F.bev.shape)),
+      P1 = { x: c.x + ex[0] * a, y: c.y + ex[1] * a },
+      P2 = { x: c.x + exB[0] * a, y: c.y + exB[1] * a },
+      // a quadratic from P1 to P2: its control at the corner is round (tangent to both faces), at the middle straight
+      Q = { x: c.x + ((P1.x + P2.x) / 2 - c.x) * s, y: c.y + ((P1.y + P2.y) / 2 - c.y) * s },
+      side = (v) => (v.x - c.x) * m[1] - (v.y - c.y) * m[0],
+      mine = Math.sign(side(P1)) || 1,
+      N = 16,
+      pts = [];
+    for (let k = 0; k <= N; k++) {
+      const t = k / N,
+        v = {
+          x: (1 - t) * (1 - t) * P1.x + 2 * (1 - t) * t * Q.x + t * t * P2.x,
+          y: (1 - t) * (1 - t) * P1.y + 2 * (1 - t) * t * Q.y + t * t * P2.y,
+        };
+      if (Math.sign(side(v)) === mine || side(v) === 0) pts.push(v);
+      else {
+        // where it crosses the mitre line
+        const u = pts[pts.length - 1],
+          su = side(u),
+          sv = side(v),
+          f = su / (su - sv);
+        pts.push({ x: u.x + (v.x - u.x) * f, y: u.y + (v.y - u.y) * f });
+        break;
+      }
+    }
+    // pts run from this board's face to the mitre line: the outline wants end -> long face when fwd
+    const uniq = pts.filter((v, k) => !k || len(v.x - pts[k - 1].x, v.y - pts[k - 1].y) > 1e-6);
+    return fwd ? uniq.reverse() : uniq;
+  }
+  const JOINT_TYPES = ['auto', 'miter', 'square']; // plus 'through:<board id>' and 'butt:<board id>'
+  /** Find board ends that meet at a corner and work out how they are cut.
+   *  auto: the board closest to the grid direction runs through to the outside corner; the other butts into
+   *  its face, its end cut parallel to that face. Two square boards: the horizontal one runs through. */
+  function computeJoints(design) {
+    CUTS = new Map();
+    BLOCKS = [];
+    PIECES = [];
+    const tDef = design.t,
+      out = [],
+      overrides = design.joints || {};
+    const tol = 0.75 * tDef + 2;
+    const fr = (p) => {
+      const L = len(p.x2 - p.x1, p.y2 - p.y1) || 1;
+      return { L, ux: (p.x2 - p.x1) / L, uy: (p.y2 - p.y1) / L, t: p.t || tDef };
+    };
+    const ends = [];
+    for (const p of design.panels)
+      for (const e of [1, 2])
+        ends.push({
+          p,
+          e,
+          x: e === 1 ? p.x1 : p.x2,
+          y: e === 1 ? p.y1 : p.y2,
+          fx: e === 1 ? p.x2 : p.x1,
+          fy: e === 1 ? p.y2 : p.y1,
+        });
+    const used = new Set();
+    const setCut = (id, end, line) => {
+      if (!CUTS.has(id)) CUTS.set(id, {});
+      CUTS.get(id)[end] = line;
+    };
+    const face = (P, f, side) => ({
+      x: P.x1 - (f.uy * side * f.t) / 2,
+      y: P.y1 + (f.ux * side * f.t) / 2,
+      dx: f.ux,
+      dy: f.uy,
+    });
+    const sideOf = (P, f, x, y) => Math.sign(f.ux * (y - P.y1) - f.uy * (x - P.x1)) || 1;
+    const gridDev = (f) => Math.min(Math.abs(f.ux), Math.abs(f.uy)); // 0 = horizontal or vertical
+    for (let i = 0; i < ends.length; i++)
+      for (let j = i + 1; j < ends.length; j++) {
+        const A = ends[i],
+          B = ends[j];
+        if (A.p.id === B.p.id || used.has(A.p.id + ':' + A.e) || used.has(B.p.id + ':' + B.e)) continue;
+        if (len(A.x - B.x, A.y - B.y) > tol) continue;
+        const fa = fr(A.p),
+          fb = fr(B.p);
+        if (Math.abs(fa.ux * fb.uy - fa.uy * fb.ux) < 0.15) continue; // (nearly) in line: not a corner
+        const ka = A.p.id + ':' + A.e,
+          kb = B.p.id + ':' + B.e,
+          key = ka < kb ? ka + '|' + kb : kb + '|' + ka;
+        used.add(ka);
+        used.add(kb);
+        const type = overrides[key] || 'auto';
+        let resolved = type;
+        // (a corner block: the boards meet as auto has them, with a block glued in the inside corner)
+        if (type === 'auto' || type === 'block') {
+          const da = gridDev(fa),
+            db = gridDev(fb);
+          let throughA;
+          if (Math.abs(da - db) < 0.02)
+            throughA = Math.abs(fa.uy) <= Math.abs(fb.uy); // both equally square: horizontal runs through
+          else throughA = da < db;
+          resolved = 'through:' + (throughA ? A.p.id : B.p.id);
+          // a bevelled end keeps its shape: that board runs through and keeps its own end, the other butts onto it
+          const bevelled = (E) => !!(E.p.bev && (E.p.bev[E.e + '+'] || E.p.bev[E.e + '-']));
+          if (bevelled(A) !== bevelled(B)) resolved = 'butt:' + (bevelled(A) ? A.p.id : B.p.id);
+        }
+        const j0 = {
+          key,
+          type,
+          resolved,
+          x: (A.x + B.x) / 2,
+          y: (A.y + B.y) / 2,
+          a: { id: A.p.id, end: A.e },
+          b: { id: B.p.id, end: B.e },
+        };
+        out.push(j0);
+        if (resolved === 'square') continue;
+        // which face of each board looks toward the other board's body
+        const sA = sideOf(A.p, fa, B.fx, B.fy),
+          sB = sideOf(B.p, fb, A.fx, A.fy);
+        if (resolved === 'miter') {
+          const inner = lineHit(face(A.p, fa, sA).x, face(A.p, fa, sA).y, fa.ux, fa.uy, face(B.p, fb, sB));
+          const outer = lineHit(face(A.p, fa, -sA).x, face(A.p, fa, -sA).y, fa.ux, fa.uy, face(B.p, fb, -sB));
+          if (!inner || !outer) continue;
+          const L = len(outer.x - inner.x, outer.y - inner.y) || 1;
+          const line = {
+            x: inner.x,
+            y: inner.y,
+            dx: (outer.x - inner.x) / L,
+            dy: (outer.y - inner.y) / L,
+            miter: true, // (its outer corner can be bevelled across both boards)
+          };
+          setCut(A.p.id, A.e, line);
+          setCut(B.p.id, B.e, line);
+        } else {
+          const tid = +resolved.split(':')[1];
+          const T = tid === A.p.id ? A : B,
+            U = T === A ? B : A,
+            ft = T === A ? fa : fb,
+            fu = T === A ? fb : fa;
+          const sT = T === A ? sA : sB,
+            sU = T === A ? sB : sA;
+          // the butting board stops flush against the through board's face; in a rabbet, halfway into it (it is
+          // drawn over the through board, so that one shows the step)
+          if (resolved.startsWith('rabbet:')) setCut(U.p.id, U.e, { ...face(T.p, ft, 0), butt: true, rabbet: true });
+          else setCut(U.p.id, U.e, { ...face(T.p, ft, sT), butt: true });
+          // through: runs on to the butting board's outside face (its corner on side sT, inside the joint, is covered;
+          // the other, outside, can be bevelled); butt: keeps its own square end
+          if (resolved.startsWith('rabbet:')) {
+            // a rabbet: T stops at U's inside face, and its outer half runs on to U's outside face as a strip (no two
+            // boards share any of the space, so no faces lie on each other)
+            setCut(T.p.id, T.e, { ...face(U.p, fu, sU), butt: true });
+            const L1 = face(T.p, ft, 0),
+              L2 = face(T.p, ft, -sT),
+              M1 = face(U.p, fu, sU),
+              M2 = face(U.p, fu, -sU),
+              hit = (L, M) => lineHit(L.x, L.y, L.dx, L.dy, M),
+              pts = [hit(L1, M1), hit(L1, M2), hit(L2, M2), hit(L2, M1)];
+            if (pts.every(Boolean)) PIECES.push({ key, id: T.p.id, other: U.p.id, pts });
+          } else if (!resolved.startsWith('butt:'))
+            setCut(T.p.id, T.e, { ...face(U.p, fu, -sU), through: true, inner: sT });
+          if (type === 'block' || (design.blocks && design.blocks[key])) {
+            // the block: a triangle in the inside corner, its legs twice a board's thickness along each inside face
+            const fT = face(T.p, ft, sT),
+              I = lineHit(fT.x, fT.y, fT.dx, fT.dy, face(U.p, fu, sU));
+            if (I) {
+              const way = (E, f) => (Math.sign((E.fx - E.x) * f.ux + (E.fy - E.y) * f.uy) || 1) * 2 * tDef,
+                lt = way(T, ft),
+                lu = way(U, fu),
+                pts = [I, { x: I.x + ft.ux * lt, y: I.y + ft.uy * lt }, { x: I.x + fu.ux * lu, y: I.y + fu.uy * lu }];
+              BLOCKS.push({ key, ids: [T.p.id, U.p.id], pts });
+              j0.block = pts;
+            }
+          }
+        }
+      }
+    // consecutive pieces of one curved board (p.arc): mitre them on the bisector so the bend is one continuous band
+    {
+      const byArc = new Map();
+      for (const p of design.panels)
+        if (p.arc != null) {
+          if (!byArc.has(p.arc)) byArc.set(p.arc, []);
+          byArc.get(p.arc).push(p);
+        }
+      for (const segs of byArc.values()) {
+        segs.sort((u, v) => u.seg - v.seg);
+        for (let i = 0; i + 1 < segs.length; i++) {
+          const p1 = segs[i],
+            p2 = segs[i + 1],
+            k1 = p1.id + ':2',
+            k2 = p2.id + ':1';
+          if (used.has(k1) || used.has(k2)) continue;
+          const f1 = fr(p1),
+            f2 = fr(p2),
+            mx = f1.ux + f2.ux,
+            my = f1.uy + f2.uy,
+            L = len(mx, my) || 1;
+          const line = { x: p1.x2, y: p1.y2, dx: -my / L, dy: mx / L };
+          setCut(p1.id, 2, line);
+          setCut(p2.id, 1, line);
+          used.add(k1);
+          used.add(k2);
+        }
+      }
+    }
+    // T-joints: a board end that lands on the face of another board (away from that board's ends) is cut at the
+    // angle of that face, so an angled board sits flush (e.g. a 45° corner deflector between the top and the back)
+    for (const U of ends) {
+      const ku = U.p.id + ':' + U.e;
+      if (used.has(ku)) continue;
+      const fu = fr(U.p);
+      let best = null;
+      for (const T of design.panels) {
+        if (T.id === U.p.id) continue;
+        const ft = fr(T);
+        if (Math.abs(fu.ux * ft.uy - fu.uy * ft.ux) < 0.15) continue; // running alongside: no T
+        const along = (U.x - T.x1) * ft.ux + (U.y - T.y1) * ft.uy;
+        const across = (U.x - T.x1) * -ft.uy + (U.y - T.y1) * ft.ux;
+        if (along < -1 || along > ft.L + 1) continue;
+        if (Math.abs(across) > ft.t / 2 + 0.6 * fu.t + 1) continue;
+        if (!best || Math.abs(across) < best.d) best = { T, ft, d: Math.abs(across) };
+      }
+      if (!best) continue;
+      const key = 'T|' + ku,
+        type = overrides[key] || 'auto';
+      used.add(ku);
+      out.push({
+        key,
+        type,
+        resolved: type === 'square' || type === 'dado' ? type : 'flush',
+        tee: true,
+        x: U.x,
+        y: U.y,
+        a: { id: U.p.id, end: U.e },
+        b: { id: best.T.id, end: 0 },
+      });
+      if (type === 'square') continue;
+      const sT = sideOf(best.T, best.ft, U.fx, U.fy); // the face of T that looks at U's body
+      // flush to its face, or in a dado: halfway into the board (drawn over it, so that one shows the groove)
+      if (type === 'dado') setCut(U.p.id, U.e, { ...face(best.T, best.ft, 0), butt: true, rabbet: true });
+      else setCut(U.p.id, U.e, { ...face(best.T, best.ft, sT), butt: true });
+    }
+    return out;
+  }
+  function quadEdges(q) {
+    return q.map((a, i) => [a, q[(i + 1) % q.length]]); // any convex outline (a quad, or one with bevelled corners)
+  }
+  function pointInQuad(q, x, y) {
+    let sgn = 0;
+    for (let i = 0; i < q.length; i++) {
+      const a = q[i],
+        b = q[(i + 1) % q.length];
+      const c = (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x);
+      if (c !== 0) {
+        const s = c > 0 ? 1 : -1;
+        if (sgn === 0) sgn = s;
+        else if (s !== sgn) return false;
+      }
+    }
+    return true;
+  }
+  function raySeg(ox, oy, rx, ry, a, b) {
+    const ex = b.x - a.x,
+      ey = b.y - a.y;
+    const den = rx * ey - ry * ex;
+    if (Math.abs(den) < 1e-12) return Infinity;
+    const wx = a.x - ox,
+      wy = a.y - oy;
+    const t = (wx * ey - wy * ex) / den;
+    const u = (wx * ry - wy * rx) / den;
+    return t > 1e-6 && u >= -1e-9 && u <= 1 + 1e-9 ? t : Infinity;
+  }
+  /** castRay, also giving the wall segment hit */
+  function castHit(walls, ox, oy, rx, ry) {
+    let t = Infinity,
+      seg = null;
+    for (const w of walls) {
+      const v = raySeg(ox, oy, rx, ry, w[0], w[1]);
+      if (v < t) {
+        t = v;
+        seg = w;
+      }
+    }
+    return { t, seg };
+  }
+  function castRay(walls, ox, oy, rx, ry) {
+    let best = Infinity;
+    for (const w of walls) {
+      // cheap bbox reject
+      const t = raySeg(ox, oy, rx, ry, w[0], w[1]);
+      if (t < best) best = t;
+    }
+    return best;
+  }
+
+  /** polyline helpers */
+  function polyLength(pts) {
+    let L = 0;
+    for (let i = 1; i < pts.length; i++) L += len(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    return L;
+  }
+  function pointAt(pts, s) {
+    let acc = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1],
+        b = pts[i],
+        L = len(b.x - a.x, b.y - a.y);
+      if (s <= acc + L || i === pts.length - 1) {
+        const u = L > 0 ? Math.min(1, Math.max(0, (s - acc) / L)) : 0;
+        return {
+          x: a.x + (b.x - a.x) * u,
+          y: a.y + (b.y - a.y) * u,
+          tx: (b.x - a.x) / (L || 1),
+          ty: (b.y - a.y) / (L || 1),
+          seg: i - 1,
+        };
+      }
+      acc += L;
+    }
+    return { x: pts[0].x, y: pts[0].y, tx: 1, ty: 0, seg: 0 };
+  }
+  function project(pts, x, y) {
+    let best = { d: Infinity, s: 0 },
+      acc = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1],
+        b = pts[i],
+        ex = b.x - a.x,
+        ey = b.y - a.y,
+        L2 = ex * ex + ey * ey,
+        L = Math.sqrt(L2);
+      let u = L2 > 0 ? ((x - a.x) * ex + (y - a.y) * ey) / L2 : 0;
+      u = Math.max(0, Math.min(1, u));
+      const px = a.x + ex * u,
+        py = a.y + ey * u,
+        d = len(x - px, y - py);
+      if (d < best.d) best = { d, s: acc + u * L, x: px, y: py };
+      acc += L;
+    }
+    return best;
+  }
+
+  /** Measure cross-section height along a path by fanned ray casts to the walls. */
+  function measurePath(path, walls, quads) {
+    const pts = path.pts,
+      Ltot = polyLength(pts);
+    const out = { L: Ltot, samples: [], bad: [] };
+    if (pts.length < 2 || Ltot < 1) return out;
+    // sample positions: uniform + vertices
+    const ss = new Set();
+    const n = Math.max(2, Math.ceil(Ltot / SAMPLE));
+    for (let i = 0; i <= n; i++) ss.add(+((Ltot * i) / n).toFixed(3));
+    let acc = 0;
+    for (let i = 1; i < pts.length - 1; i++) {
+      acc += len(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+      ss.add(+acc.toFixed(3));
+    }
+    const sList = [...ss].sort((a, b) => a - b);
+    acc = 0;
+    const vertS = [0];
+    for (let i = 1; i < pts.length; i++) {
+      acc += len(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+      vertS.push(acc);
+    }
+    for (const s of sList) {
+      const P = pointAt(pts, s);
+      let tx = P.tx,
+        ty = P.ty;
+      // at a vertex use the bisector direction
+      const vi = vertS.findIndex((v) => Math.abs(v - s) < 1e-3);
+      if (vi > 0 && vi < pts.length - 1) {
+        const a = pts[vi - 1],
+          b = pts[vi],
+          c = pts[vi + 1];
+        const l1 = len(b.x - a.x, b.y - a.y) || 1,
+          l2 = len(c.x - b.x, c.y - b.y) || 1;
+        let bx = (b.x - a.x) / l1 + (c.x - b.x) / l2,
+          by = (b.y - a.y) / l1 + (c.y - b.y) / l2;
+        const bl = len(bx, by);
+        if (bl > 1e-6) {
+          tx = bx / bl;
+          ty = by / bl;
+        }
+      }
+      const nLx = -ty,
+        nLy = tx;
+      const inside = quads.some((q) => pointInQuad(q, P.x, P.y));
+      const side = (nx, ny) => {
+        let best = Infinity;
+        for (const f of FAN) {
+          const c = Math.cos(f),
+            sn = Math.sin(f);
+          const rx = nx * c - ny * sn,
+            ry = nx * sn + ny * c;
+          const d = castRay(walls, P.x, P.y, rx, ry);
+          if (d < best) best = d;
+        }
+        return best;
+      };
+      const dL = side(nLx, nLy),
+        dR = side(-nLx, -nLy);
+      // straight-normal hits for drawing / barrier lines
+      const dL0 = castRay(walls, P.x, P.y, nLx, nLy),
+        dR0 = castRay(walls, P.x, P.y, -nLx, -nLy);
+      out.samples.push({ s, x: P.x, y: P.y, tx, ty, nx: nLx, ny: nLy, dL, dR, dL0, dR0, inside });
+      if (inside) out.bad.push(s);
+    }
+    // repair open sides (no wall within reach) from neighbours
+    const S = out.samples;
+    const okv = (v) => isFinite(v) && v < MAXRAY;
+    for (const key of ['dL', 'dR']) {
+      for (let i = 0; i < S.length; i++) {
+        if (!okv(S[i][key])) {
+          let j = i - 1;
+          while (j >= 0 && !okv(S[j][key])) j--;
+          let k = i + 1;
+          while (k < S.length && !okv(S[k][key])) k++;
+          S[i][key] = j >= 0 ? S[j][key] : k < S.length ? S[k][key] : 50;
+          S[i].open = true;
+        }
+      }
+    }
+    for (const smp of S) {
+      smp.h = smp.inside ? 1 : Math.max(1, smp.dL + smp.dR);
+    }
+    return out;
+  }
+
+  // ---------------- raster region labelling ----------------
+  function makeGrid(design, extraLines, cellOverride) {
+    const xs = [],
+      ys = [];
+    for (const p of design.panels) {
+      xs.push(p.x1, p.x2);
+      ys.push(p.y1, p.y2);
+    }
+    for (const b of design.boundaries || []) {
+      xs.push(b.x1, b.x2);
+      ys.push(b.y1, b.y2);
+    }
+    for (const p of design.paths || [])
+      for (const q of p.pts) {
+        xs.push(q.x);
+        ys.push(q.y);
+      }
+    if (!xs.length) return null;
+    const pad = 80;
+    const x0 = Math.min(...xs) - pad,
+      x1 = Math.max(...xs) + pad,
+      y0 = Math.min(...ys) - pad,
+      y1 = Math.max(...ys) + pad;
+    const span = Math.max(x1 - x0, y1 - y0);
+    const c = cellOverride || Math.max(2, Math.min(8, span / 700));
+    const nx = Math.ceil((x1 - x0) / c),
+      ny = Math.ceil((y1 - y0) / c);
+    const g = { x0, y0, c, nx, ny, lab: new Int32Array(nx * ny) };
+    const tDef = design.t;
+    // panels (conservative: expanded by half a cell)
+    for (const p of design.panels) {
+      const t = (p.t || tDef) + c;
+      const dx = p.x2 - p.x1,
+        dy = p.y2 - p.y1,
+        L = len(dx, dy) || 1,
+        ux = dx / L,
+        uy = dy / L;
+      const e = c * 0.5;
+      const q = panelOutline(
+        { id: p.id, bev: p.bev, x1: p.x1 - ux * e, y1: p.y1 - uy * e, x2: p.x2 + ux * e, y2: p.y2 + uy * e, t },
+        t,
+      );
+      fillQuad(g, q);
+    }
+    for (const b of [...BLOCKS, ...PIECES]) fillQuad(g, b.pts); // (corner blocks and rabbets' strips are wood)
+    // a weight-saving hole the middle of the width passes through opens its board there, as the drawing shows it: the
+    // air either side is one space
+    for (const h of design.holes || []) {
+      const p = h.pid != null && design.panels.find((q) => q.id === h.pid && q.arc == null);
+      if (!p) continue;
+      const L = len(p.x2 - p.x1, p.y2 - p.y1) || 1,
+        ux = (p.x2 - p.x1) / L,
+        uy = (p.y2 - p.y1) / L,
+        v = (p.t || tDef) / 2 + c,
+        at = (a, w) => ({ x: p.x1 + ux * a - uy * w, y: p.y1 + uy * a + ux * w });
+      for (const [a, b] of holeGaps(design, h)) fillQuad(g, [at(a, -v), at(b, -v), at(b, v), at(a, v)], 0);
+    }
+    const lines = [...(design.boundaries || []), ...(extraLines || [])];
+    for (const b of lines) {
+      const dx = b.x2 - b.x1,
+        dy = b.y2 - b.y1,
+        L = len(dx, dy) || 1,
+        ux = dx / L,
+        uy = dy / L,
+        e = c;
+      fillQuad(g, panelQuad({ x1: b.x1 - ux * e, y1: b.y1 - uy * e, x2: b.x2 + ux * e, y2: b.y2 + uy * e }, c * 1.6));
+    }
+    return g;
+  }
+  /** where the middle of the width crosses hole h: its spans along the board [[s0, s1], ...] */
+  function holeGaps(design, h) {
+    const zs = design.W / 2,
+      O = holeOutline(h),
+      xs = [];
+    O.forEach((A, i) => {
+      const B = O[(i + 1) % O.length];
+      if (A[1] > zs !== B[1] > zs) xs.push(A[0] + ((zs - A[1]) * (B[0] - A[0])) / (B[1] - A[1]));
+    });
+    xs.sort((a, b) => a - b);
+    const out = [];
+    for (let i = 0; i + 1 < xs.length; i += 2) out.push([xs[i], xs[i + 1]]);
+    return out;
+  }
+  function fillQuad(g, q, val = -1) {
+    const minx = Math.min(...q.map((p) => p.x)),
+      maxx = Math.max(...q.map((p) => p.x));
+    const miny = Math.min(...q.map((p) => p.y)),
+      maxy = Math.max(...q.map((p) => p.y));
+    const i0 = Math.max(0, Math.floor((minx - g.x0) / g.c)),
+      i1 = Math.min(g.nx - 1, Math.ceil((maxx - g.x0) / g.c));
+    const j0 = Math.max(0, Math.floor((miny - g.y0) / g.c)),
+      j1 = Math.min(g.ny - 1, Math.ceil((maxy - g.y0) / g.c));
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
+        const x = g.x0 + (i + 0.5) * g.c,
+          y = g.y0 + (j + 0.5) * g.c;
+        if (pointInQuad(q, x, y)) g.lab[j * g.nx + i] = val;
+      }
+  }
+  // Fiberglass from its bulk density (kg/m3), glass 2500 kg/m3, fibres 6 um across:
+  //  wt    = thermal relaxation of the air in it, 8 alpha / L'^2 with L' = r (1 - s) / s (Champoux-Allard; s = solid share)
+  //  sigma = flow resistivity (Pa s/m2), Bies & Hansen: 27.3 (rho / rho_f)^1.53 eta / d^2
+  function fiberProps(kg) {
+    const rho = typeof kg === 'number' && kg > 0 ? kg : { light: 8, std: 16, dense: 32 }[kg] || 16;
+    const s = Math.min(0.2, rho / 2500),
+      r = 3e-6,
+      Lt = (r * (1 - s)) / s;
+    return { kg: rho, wt: (8 * 2.16e-5) / (Lt * Lt), sigma: (27.3 * Math.pow(s, 1.53) * 1.81e-5) / (6e-6 * 6e-6) };
+  }
+  /** lining thickness (mm, 0 = none) on the board face that a wall point (x, y) lies on, with its density */
+  function liningAt(design, x, y) {
+    for (const ln of design.linings || []) {
+      const p = design.panels.find((q) => q.id === ln.pid);
+      if (!p) continue;
+      const t = p.t || design.t,
+        L = Math.hypot(p.x2 - p.x1, p.y2 - p.y1) || 1,
+        ux = (p.x2 - p.x1) / L,
+        uy = (p.y2 - p.y1) / L,
+        nx = -uy,
+        ny = ux,
+        o = (ln.side * t) / 2;
+      const ax = p.x1 + nx * o,
+        ay = p.y1 + ny * o,
+        u = (x - ax) * ux + (y - ay) * uy;
+      if (u < -2 || u > L + 2) continue;
+      if (Math.abs((x - ax) * nx + (y - ay) * ny) < 4) return ln;
+    }
+    return null;
+  }
+  /** A path's sample at s: the sample itself where there is one, otherwise interpolated between its neighbours. */
+  function sampleAt(S, s) {
+    let i = 0;
+    while (i < S.length - 1 && S[i].s < s - 1e-6) i++;
+    const b = S[i],
+      a = S[i - 1];
+    if (!a || Math.abs(b.s - s) <= 1e-6 || b.s <= a.s) return b;
+    const u = (s - a.s) / (b.s - a.s),
+      mix = (k) => (isFinite(a[k]) && isFinite(b[k]) ? a[k] + (b[k] - a[k]) * u : a[k]);
+    return {
+      ...a,
+      s,
+      x: mix('x'),
+      y: mix('y'),
+      h: mix('h'),
+      dL: mix('dL'),
+      dR: mix('dR'),
+      dL0: mix('dL0'),
+      dR0: mix('dR0'),
+      inside: a.inside && b.inside,
+    };
+  }
+
+  /** The air inside the raster's wall cells, per region (mm²). The raster draws boards half a cell fat so regions stay
+   *  sealed; each wall cell next to a region is sampled 4 x 4 against the boards' true outlines, and each air sample
+   *  goes to the nearest region cell beside it. Barrier lines have no thickness, so the air under one is split
+   *  between its two sides. */
+  function regionEdgeAir(g, quads, nLabels) {
+    const out = new Float64Array(nLabels),
+      c = g.c,
+      SUB = 4,
+      dA = (c * c) / (SUB * SUB);
+    const boxes = quads.map((q) => {
+      const xs = q.map((p) => p.x),
+        ys = q.map((p) => p.y);
+      return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    });
+    const near = [];
+    for (let k = 0; k < g.lab.length; k++) {
+      if (g.lab[k] !== -1) continue;
+      const i = k % g.nx,
+        j = (k - i) / g.nx;
+      near.length = 0;
+      for (let dj = -1; dj <= 1; dj++)
+        for (let di = -1; di <= 1; di++) {
+          const ii = i + di,
+            jj = j + dj;
+          if ((di || dj) && ii >= 0 && jj >= 0 && ii < g.nx && jj < g.ny && g.lab[jj * g.nx + ii] >= 1)
+            near.push(ii, jj, g.lab[jj * g.nx + ii]);
+        }
+      if (!near.some((v, n) => n % 3 === 2 && v >= 2)) continue;
+      const x0 = g.x0 + i * c,
+        y0 = g.y0 + j * c,
+        cand = [];
+      quads.forEach((q, n) => {
+        const b = boxes[n];
+        if (b[0] <= x0 + c && b[1] >= x0 && b[2] <= y0 + c && b[3] >= y0) cand.push(q);
+      });
+      for (let sj = 0; sj < SUB; sj++)
+        for (let si = 0; si < SUB; si++) {
+          const x = x0 + ((si + 0.5) * c) / SUB,
+            y = y0 + ((sj + 0.5) * c) / SUB;
+          if (cand.some((q) => pointInQuad(q, x, y))) continue;
+          let best = Infinity,
+            lab = 0;
+          for (let n = 0; n < near.length; n += 3) {
+            const d = (g.x0 + (near[n] + 0.5) * c - x) ** 2 + (g.y0 + (near[n + 1] + 0.5) * c - y) ** 2;
+            if (d < best) {
+              best = d;
+              lab = near[n + 2];
+            }
+          }
+          if (lab >= 2) out[lab] += dA;
+        }
+    }
+    return out;
+  }
+  function cellOf(g, x, y) {
+    const i = Math.floor((x - g.x0) / g.c),
+      j = Math.floor((y - g.y0) / g.c);
+    if (i < 0 || j < 0 || i >= g.nx || j >= g.ny) return -2;
+    return j * g.nx + i;
+  }
+  function flood(g, start, label) {
+    if (start < 0 || g.lab[start] !== 0) return 0;
+    const st = [start];
+    g.lab[start] = label;
+    let n = 0;
+    while (st.length) {
+      const k = st.pop();
+      n++;
+      const i = k % g.nx,
+        j = (k - i) / g.nx;
+      if (i > 0 && g.lab[k - 1] === 0) {
+        g.lab[k - 1] = label;
+        st.push(k - 1);
+      }
+      if (i < g.nx - 1 && g.lab[k + 1] === 0) {
+        g.lab[k + 1] = label;
+        st.push(k + 1);
+      }
+      if (j > 0 && g.lab[k - g.nx] === 0) {
+        g.lab[k - g.nx] = label;
+        st.push(k - g.nx);
+      }
+      if (j < g.ny - 1 && g.lab[k + g.nx] === 0) {
+        g.lab[k + g.nx] = label;
+        st.push(k + g.nx);
+      }
+    }
+    return n;
+  }
+  function labelAt(g, x, y) {
+    const k = cellOf(g, x, y);
+    return k < 0 ? 1 : g.lab[k];
+  }
+
+  /** Find the nearest labelled air cell to (x,y) along direction (dx,dy), up to maxd mm. */
+  function probe(g, x, y, dx, dy, startd, maxd) {
+    for (let d = startd; d <= maxd; d += g.c * 0.5) {
+      const l = labelAt(g, x + dx * d, y + dy * d);
+      if (l !== -1) return { label: l, x: x + dx * d, y: y + dy * d };
+    }
+    return { label: -1 };
+  }
+
+  /** Map a point inside a path's channel to its position s along the path: pick the sample whose
+   *  measured cross-section line passes through the point (handles folded legs lying side by side). */
+  function projectToChannel(P, x, y) {
+    let best = null;
+    for (const q of P.m.samples) {
+      const rx = x - q.x,
+        ry = y - q.y;
+      const u = rx * q.tx + ry * q.ty,
+        v = rx * q.nx + ry * q.ny;
+      const inside = v <= q.dL + 6 && v >= -q.dR - 6;
+      const score = Math.abs(u) + (inside ? 0 : 1e6 + Math.abs(v));
+      if (!best || score < best.score) best = { score, q, u };
+    }
+    if (!best) return project(P.src.pts, x, y);
+    // the nearest sample, moved along the path by the point's offset from it (samples are ~8 mm apart)
+    const { q, u } = best,
+      s = Math.max(0, Math.min(P.m.L, q.s + u)),
+      du = s - q.s;
+    return { score: best.score, s, x: q.x + du * q.tx, y: q.y + du * q.ty };
+  }
+
+  // ---------------- part roles ----------------
+  const ROLES = [
+    'baffle',
+    'top',
+    'bottom',
+    'back',
+    'front',
+    'horn wall',
+    'fold divider',
+    'throat wall',
+    'mouth lip',
+    'port wall',
+    'chamber divider',
+    'brace',
+    'deflector',
+    'cleat / mount',
+    'other',
+  ];
+  /** Deduce what each board does from what touches its two faces. Human labels override (handled by the UI). */
+  function inferParts(design, ctx) {
+    const { g, regions, paths, driverInfo, quads } = ctx;
+    const t = design.t;
+    // cabinet bounding box + which way is "front" (where sound leaves)
+    let x0 = Infinity,
+      x1 = -Infinity,
+      y0 = Infinity,
+      y1 = -Infinity;
+    for (const q of quads)
+      for (const v of q) {
+        x0 = Math.min(x0, v.x);
+        x1 = Math.max(x1, v.x);
+        y0 = Math.min(y0, v.y);
+        y1 = Math.max(y1, v.y);
+      }
+    const cx = (x0 + x1) / 2,
+      cy = (y0 + y1) / 2;
+    let fx = 0,
+      fy = 0;
+    for (const P of paths)
+      (P.ends || []).forEach((e) => {
+        if (e.kind === 'open') {
+          fx += e.x - cx;
+          fy += e.y - cy;
+        }
+      });
+    for (const di of driverInfo) {
+      if (di.front.kind === 'air') {
+        fx += di.nx * 100;
+        fy += di.ny * 100;
+      }
+      if (di.rear.kind === 'air') {
+        fx -= di.nx * 100;
+        fy -= di.ny * 100;
+      }
+    }
+    const frontRight = fx >= 0;
+    const portPaths = new Set(paths.filter((P) => (P.ends || []).some((e) => e.endCorr)).map((P) => P.src.id));
+    const frontChambers = new Set(
+      driverInfo.filter((di) => di.front.kind === 'chamber').map((di) => 'ch' + di.front.label),
+    );
+    const pathByLabel = new Map(paths.filter((P) => P.label).map((P) => [P.label, P]));
+    return design.panels.map((p, idx) => {
+      const tp = p.t || t;
+      const dx = p.x2 - p.x1,
+        dy = p.y2 - p.y1,
+        L = len(dx, dy) || 1,
+        ux = dx / L,
+        uy = dy / L,
+        nx = -uy,
+        ny = ux;
+      const sides = [[], []];
+      const pathS = []; // {P, s}
+      for (const f of [0.08, 0.25, 0.5, 0.75, 0.92]) {
+        const bx = p.x1 + dx * f,
+          by = p.y1 + dy * f;
+        [1, -1].forEach((sg, si) => {
+          for (const off of [tp / 2 + g.c * 1.5, tp / 2 + g.c * 4, tp / 2 + g.c * 8]) {
+            const x = bx + nx * sg * off,
+              y = by + ny * sg * off,
+              l = labelAt(g, x, y);
+            if (l === -1) continue;
+            if (l === OUT) sides[si].push('out');
+            else if (regions[l] && regions[l].kind === 'chamber') sides[si].push('ch' + l);
+            else if (pathByLabel.has(l)) {
+              const P = pathByLabel.get(l);
+              sides[si].push('p' + P.src.id);
+              pathS.push({ P, s: projectToChannel(P, x, y).s });
+            }
+            break;
+          }
+        });
+      }
+      const has = (si, pre) => sides[si].some((v) => v.startsWith(pre));
+      const any = (pre) => has(0, pre) || has(1, pre);
+      const outN = sides[0].filter((v) => v === 'out').length + sides[1].filter((v) => v === 'out').length;
+      const horiz = Math.abs(uy) < 0.17,
+        vert = Math.abs(ux) < 0.17;
+      const mx = (p.x1 + p.x2) / 2,
+        my = (p.y1 + p.y2) / 2;
+      let role = 'other',
+        why = '';
+      const mounted = driverInfo.some((di) => {
+        const pr = project(
+          [
+            { x: p.x1, y: p.y1 },
+            { x: p.x2, y: p.y2 },
+          ],
+          di.d.x,
+          di.d.y,
+        );
+        return pr.d < tp * 0.75;
+      });
+      const touchesPort = [...portPaths].some((id) => any('p' + id));
+      const pathsTouched = new Set(pathS.map((q) => q.P.src.id));
+      if (mounted) {
+        role = 'baffle';
+        why = 'a driver is mounted on it';
+      } else if (outN >= 3 && (horiz || vert)) {
+        if (horiz) {
+          role = my > cy ? 'top' : 'bottom';
+          why = 'outside skin, ' + (my > cy ? 'upper' : 'lower') + ' edge';
+        } else {
+          const right = mx > cx;
+          role = right === frontRight ? 'front' : 'back';
+          why = `outside skin, ${right === frontRight ? 'the side sound leaves from' : 'away from the mouth'}`;
+        }
+      } else if (touchesPort) {
+        role = 'port wall';
+        why = 'it lines a vent';
+      } else if (pathS.length) {
+        const P = pathS[0].P,
+          smin = Math.min(...pathS.map((q) => q.s)),
+          smax = Math.max(...pathS.map((q) => q.s));
+        const Ltot = P.sB - P.sA || P.m.L;
+        const bothPath = has(0, 'p') && has(1, 'p');
+        const endOpen = P.ends && P.ends[1] && P.ends[1].kind === 'open';
+        if (bothPath && pathsTouched.size === 1) {
+          role = 'fold divider';
+          why = `path ${P.src.name} runs on both sides (a fold)`;
+        } else if (endOpen && smax > P.sA + 0.88 * Ltot && smin > P.sA + 0.6 * Ltot) {
+          role = 'mouth lip';
+          why = `forms the mouth of path ${P.src.name}`;
+        } else if (smin < P.sA + 0.15 * Ltot && smax < P.sA + 0.45 * Ltot) {
+          role = 'throat wall';
+          why = `lines the first part of path ${P.src.name}`;
+        } else {
+          role = 'horn wall';
+          why = `lines path ${P.src.name}`;
+        }
+      } else if (any('ch') && frontChambers.size && [...sides[0], ...sides[1]].some((v) => frontChambers.has(v))) {
+        role = 'throat wall';
+        why = 'it encloses the chamber in front of the driver';
+      } else if (any('ch')) {
+        const chs = new Set([...sides[0], ...sides[1]].filter((v) => v.startsWith('ch')));
+        if (chs.size >= 2) {
+          role = 'chamber divider';
+          why = 'separates two chambers';
+        } else if (has(0, 'ch') && has(1, 'ch')) {
+          role = 'brace';
+          why = 'stands inside one chamber';
+        } else if (outN) {
+          role = horiz ? (my > cy ? 'top' : 'bottom') : vert ? (mx > cx === frontRight ? 'front' : 'back') : 'other';
+          why = 'outside skin of a chamber';
+        } else {
+          role = 'other';
+          why = 'touches one chamber';
+        }
+      } else if (outN) {
+        role = 'deflector';
+        why = 'only open air touches it';
+      }
+      return { id: p.id, auto: role, why, sides };
+    });
+  }
+
+  // ---------------- automatic air paths ----------------
+  function convexHull(pts) {
+    const P = pts.slice().sort((a, b) => a.x - b.x || a.y - b.y);
+    if (P.length < 3) return P;
+    const cr = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+    const lo = [],
+      up = [];
+    for (const q of P) {
+      while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop();
+      lo.push(q);
+    }
+    for (let i = P.length - 1; i >= 0; i--) {
+      const q = P[i];
+      while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop();
+      up.push(q);
+    }
+    up.pop();
+    lo.pop();
+    return lo.concat(up);
+  }
+  function rdp(pts, eps) {
+    if (pts.length < 3) return pts;
+    const a = pts[0],
+      b = pts[pts.length - 1];
+    let idx = -1,
+      dmax = 0;
+    const L = len(b.x - a.x, b.y - a.y) || 1;
+    for (let i = 1; i < pts.length - 1; i++) {
+      const d = Math.abs((b.x - a.x) * (a.y - pts[i].y) - (a.x - pts[i].x) * (b.y - a.y)) / L;
+      if (d > dmax) {
+        dmax = d;
+        idx = i;
+      }
+    }
+    if (dmax <= eps) return [a, b];
+    return rdp(pts.slice(0, idx + 1), eps)
+      .slice(0, -1)
+      .concat(rdp(pts.slice(idx), eps));
+  }
+  /** Find the air paths from the boards alone: every opening in the cabinet outline is a mouth/vent;
+   *  the path follows the middle of the channel (max clearance) inward to the farthest dead end,
+   *  and stops where the channel suddenly widens into a chamber (that makes it a port). */
+  function autoPaths(design) {
+    // an absorber (no driver; fabric or fiberglass): nothing drives an air path through it
+    if (
+      !(design.drivers || []).length &&
+      ((design.fills || []).length || (design.linings || []).length || (design.panels || []).some((p) => p.fabric))
+    )
+      return [];
+    if ((design.panels || []).some((p) => p.fabric || partWidth(design, p)))
+      design = { ...design, panels: design.panels.filter((p) => !p.fabric && !partWidth(design, p)) }; // fabric lets sound through, and the air runs round a part-width board
+    if (!design.panels.length) return [];
+    computeJoints(design); // corner cuts must belong to this design
+    const quads = design.panels.map((p) => panelOutline(p, design.t));
+    const corners = [];
+    quads.forEach((q) => corners.push(...q));
+    const hull = convexHull(corners);
+    let x0 = Infinity,
+      x1 = -Infinity,
+      y0 = Infinity,
+      y1 = -Infinity;
+    for (const v of corners) {
+      x0 = Math.min(x0, v.x);
+      x1 = Math.max(x1, v.x);
+      y0 = Math.min(y0, v.y);
+      y1 = Math.max(y1, v.y);
+    }
+    const span = Math.max(x1 - x0, y1 - y0);
+    const g = makeGrid({ ...design, paths: [] }, [], Math.max(3, span / 360));
+    const N = g.nx * g.ny,
+      c = g.c;
+    // inside the cabinet outline?
+    const inside = new Uint8Array(N);
+    const H = hull.length;
+    for (let j = 0; j < g.ny; j++)
+      for (let i = 0; i < g.nx; i++) {
+        const x = g.x0 + (i + 0.5) * c,
+          y = g.y0 + (j + 0.5) * c;
+        let ok = true;
+        for (let k = 0; k < H && ok; k++) {
+          const a = hull[k],
+            b = hull[(k + 1) % H];
+          if ((b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x) < -c * 0.25) ok = false;
+        }
+        inside[j * g.nx + i] = ok ? 1 : 0;
+      }
+    const air = (k) => g.lab[k] === 0 && inside[k];
+    // clearance = distance to the nearest board (chamfer transform), in mm
+    const clr = new Float32Array(N);
+    for (let k = 0; k < N; k++) clr[k] = g.lab[k] === -1 ? 0 : 1e9;
+    const D1 = c,
+      D2 = c * Math.SQRT2;
+    for (let j = 0; j < g.ny; j++)
+      for (let i = 0; i < g.nx; i++) {
+        const k = j * g.nx + i;
+        let v = clr[k];
+        if (i > 0) v = Math.min(v, clr[k - 1] + D1);
+        if (j > 0) {
+          v = Math.min(v, clr[k - g.nx] + D1);
+          if (i > 0) v = Math.min(v, clr[k - g.nx - 1] + D2);
+          if (i < g.nx - 1) v = Math.min(v, clr[k - g.nx + 1] + D2);
+        }
+        clr[k] = v;
+      }
+    for (let j = g.ny - 1; j >= 0; j--)
+      for (let i = g.nx - 1; i >= 0; i--) {
+        const k = j * g.nx + i;
+        let v = clr[k];
+        if (i < g.nx - 1) v = Math.min(v, clr[k + 1] + D1);
+        if (j < g.ny - 1) {
+          v = Math.min(v, clr[k + g.nx] + D1);
+          if (i < g.nx - 1) v = Math.min(v, clr[k + g.nx + 1] + D2);
+          if (i > 0) v = Math.min(v, clr[k + g.nx - 1] + D2);
+        }
+        clr[k] = v;
+      }
+    // openings: inside air touching outside air
+    const isOpen = new Uint8Array(N);
+    for (let j = 1; j < g.ny - 1; j++)
+      for (let i = 1; i < g.nx - 1; i++) {
+        const k = j * g.nx + i;
+        if (!air(k)) continue;
+        for (const n of [k - 1, k + 1, k - g.nx, k + g.nx])
+          if (g.lab[n] === 0 && !inside[n]) {
+            isOpen[k] = 1;
+            break;
+          }
+      }
+    const clusters = [],
+      seen = new Uint8Array(N);
+    for (let k = 0; k < N; k++) {
+      if (!isOpen[k] || seen[k]) continue;
+      const cl = [],
+        st = [k];
+      seen[k] = 1;
+      while (st.length) {
+        const q = st.pop();
+        cl.push(q);
+        const i = q % g.nx;
+        for (const n of [q - 1, q + 1, q - g.nx, q + g.nx, q - g.nx - 1, q - g.nx + 1, q + g.nx - 1, q + g.nx + 1]) {
+          if (n < 0 || n >= N || seen[n] || !isOpen[n]) continue;
+          const ni = n % g.nx;
+          if (Math.abs(ni - i) > 1) continue;
+          seen[n] = 1;
+          st.push(n);
+        }
+      }
+      if (cl.length * c >= 25) clusters.push(cl);
+    }
+    const nb = [
+      [-1, 0, D1],
+      [1, 0, D1],
+      [0, -1, D1],
+      [0, 1, D1],
+      [-1, -1, D2],
+      [1, -1, D2],
+      [-1, 1, D2],
+      [1, 1, D2],
+    ];
+    const out = [];
+    for (const cl of clusters) {
+      // Dijkstra from the opening; stepping costs more near boards, so the route keeps to the middle
+      const cost = new Float64Array(N).fill(Infinity),
+        plen = new Float32Array(N),
+        par = new Int32Array(N).fill(-1);
+      const heap = [];
+      const push = (k, v) => {
+        heap.push([v, k]);
+        let i = heap.length - 1;
+        while (i > 0) {
+          const p = (i - 1) >> 1;
+          if (heap[p][0] <= heap[i][0]) break;
+          [heap[p], heap[i]] = [heap[i], heap[p]];
+          i = p;
+        }
+      };
+      const pop = () => {
+        const top = heap[0],
+          last = heap.pop();
+        if (heap.length) {
+          heap[0] = last;
+          let i = 0;
+          for (;;) {
+            const l = 2 * i + 1,
+              r = l + 1;
+            let m = i;
+            if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
+            if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
+            if (m === i) break;
+            [heap[m], heap[i]] = [heap[i], heap[m]];
+            i = m;
+          }
+        }
+        return top;
+      };
+      for (const k of cl) {
+        cost[k] = 0;
+        push(k, 0);
+      }
+      while (heap.length) {
+        const [v, k] = pop();
+        if (v > cost[k]) continue;
+        const i = k % g.nx,
+          j = (k - i) / g.nx;
+        for (const [di, dj, dl] of nb) {
+          const ii = i + di,
+            jj = j + dj;
+          if (ii < 0 || jj < 0 || ii >= g.nx || jj >= g.ny) continue;
+          const n = jj * g.nx + ii;
+          if (!air(n)) continue;
+          const w = dl * Math.pow(c / Math.max(c * 0.5, clr[n]), 2);
+          if (v + w < cost[n]) {
+            cost[n] = v + w;
+            plen[n] = plen[k] + dl;
+            par[n] = k;
+            push(n, cost[n]);
+          }
+        }
+      }
+      // start: the farthest point along the channel that sits on the centre ridge
+      let best = -1,
+        bl = -1;
+      for (let k = 0; k < N; k++) {
+        if (!isFinite(cost[k]) || clr[k] < 2 * c) continue;
+        const i = k % g.nx;
+        let ridge = true;
+        for (const [di, dj] of nb) {
+          const n = k + di + dj * g.nx;
+          const ni = i + di;
+          if (ni < 0 || ni >= g.nx || n < 0 || n >= N) continue;
+          if (clr[n] > clr[k] + 0.01) {
+            ridge = false;
+            break;
+          }
+        }
+        if (ridge && plen[k] > bl) {
+          bl = plen[k];
+          best = k;
+        }
+      }
+      if (best < 0) continue;
+      const chain = [];
+      for (let k = best; k >= 0; k = par[k]) chain.push(k);
+      // chain runs start -> opening. Walk from the opening inward; if the channel gets 2.5x wider than its
+      // narrowest point over the last 150 mm, we have left a duct and entered a chamber: the duct is a port.
+      const cl2 = chain.map((k) => clr[k]);
+      const cum = new Float64Array(chain.length);
+      for (let i = chain.length - 2; i >= 0; i--) {
+        const a = chain[i],
+          b = chain[i + 1];
+        const ai = a % g.nx,
+          bi = b % g.nx;
+        cum[i] = cum[i + 1] + c * Math.hypot(ai - bi, (a - ai) / g.nx - (b - bi) / g.nx);
+      }
+      // (also against the narrowest point anywhere from the opening in: a port that widens gradually, along a slanted
+      // wall, still ends where it opens into the chamber)
+      let cut = 0,
+        runMin = Infinity;
+      for (let i = chain.length - 1; i >= 0; i--) {
+        let m = Infinity,
+          n = 0;
+        for (let j = i + 1; j < chain.length && cum[i] - cum[j] <= 150; j++) {
+          m = Math.min(m, cl2[j]);
+          n++;
+        }
+        if (i < chain.length - 1) runMin = Math.min(runMin, cl2[i + 1]);
+        if (n >= 4 && cl2[i] > 2.5 * runMin) m = Math.min(m, runMin);
+        if (n >= 4 && cl2[i] > 2.5 * m) {
+          let j = i;
+          while (j < chain.length - 1 && cl2[j] > 1.08 * m + 0.5 * c) j++;
+          cut = j;
+          break;
+        }
+      }
+      const kept = chain.slice(cut);
+      if (kept.length < 3) continue;
+      let pts = kept.map((k) => {
+        const i = k % g.nx,
+          j = (k - i) / g.nx;
+        return { x: g.x0 + (i + 0.5) * c, y: g.y0 + (j + 0.5) * c };
+      });
+      pts = rdp(pts, Math.max(2 * c, 10));
+      // run the end a little past the opening so the mouth plane is found
+      const a = pts[pts.length - 2],
+        b = pts[pts.length - 1],
+        L = len(b.x - a.x, b.y - a.y) || 1;
+      pts[pts.length - 1] = { x: b.x + ((b.x - a.x) / L) * (2 * c + 6), y: b.y + ((b.y - a.y) / L) * (2 * c + 6) };
+      pts = pts.map((q) => ({ x: Math.round(q.x * 10) / 10, y: Math.round(q.y * 10) / 10 }));
+      const ok = cl.reduce(
+        (acc, k) => {
+          const i = k % g.nx,
+            j = (k - i) / g.nx;
+          acc.x += g.x0 + (i + 0.5) * c;
+          acc.y += g.y0 + (j + 0.5) * c;
+          return acc;
+        },
+        { x: 0, y: 0 },
+      );
+      out.push({ pts, opening: { x: ok.x / cl.length, y: ok.y / cl.length }, port: cut > 0 });
+    }
+    out.sort((a, b) => a.opening.x - b.opening.x || b.opening.y - a.opening.y);
+    return out;
+  }
+
+  // ---------------- the width: the side panels' inside faces, angled ----------------
+  /** side panel k's inside face (0: the z = 0 side, 1: the far one) at (x, y): design.taper {x, y, s: [[gx, gy], [gx,
+   *  gy]]} angles each about the point (x, y), where the faces are 0 and W apart */
+  function sideZ(design, k, x, y) {
+    const T = design.taper,
+      g = T && T.s && T.s[k];
+    return (k ? design.W : 0) + (g ? (g[0] || 0) * (x - T.x) + (g[1] || 0) * (y - T.y) : 0);
+  }
+  /** a weight-saving hole's outline in its board's face, [[s, z], ...]: h.pts its four corners (s along the board from
+   *  its first end, z across the width), each rounded to h.rc[i] (else h.r) as far as the corner allows (a quarter circle
+   *  in n steps) */
+  /** board id's outline q ([{x, y}], from panelOutline) with the strips past its rabbets joined on: one L-shaped
+   *  outline, the step in it (the last computeJoints's PIECES). eps: the step's two corners moved that far apart across
+   *  the board, so a builder that steps along it never meets two at the same place */
+  function withRabbets(id, q, eps = 0) {
+    let P = q.map((v) => ({ x: v.x, y: v.y }));
+    for (const pc of PIECES) {
+      if (pc.id !== id) continue;
+      const [p0, p1, p2, p3] = pc.pts,
+        n = P.length,
+        k = P.findIndex((v) => len(v.x - p3.x, v.y - p3.y) < 0.5);
+      if (k < 0) continue;
+      const nx = P[(k + 1) % n],
+        pv = P[(k + n - 1) % n],
+        nextIsI = len(nx.x - p0.x, nx.y - p0.y) < len(pv.x - p0.x, pv.y - p0.y),
+        I = nextIsI ? nx : pv,
+        towards = (a, b) => {
+          const l = len(b.x - a.x, b.y - a.y) || 1;
+          return { x: a.x + ((b.x - a.x) / l) * eps, y: a.y + ((b.y - a.y) / l) * eps };
+        },
+        q0 = towards(p0, I),
+        q1 = towards(p1, p2),
+        ins = nextIsI ? [p2, q1, q0] : [q0, q1, p2];
+      P = [...P.slice(0, k), ...ins.map((v) => ({ x: v.x, y: v.y })), ...P.slice(k + 1)];
+    }
+    return P;
+  }
+  function holeOutline(h, n = 8) {
+    // (kept per hole while its corners and rounding stay the same: the sim asks for it at every grid cell)
+    const sig = JSON.stringify([h.pts, h.r, h.rc, n]);
+    let c = OUTLINES.get(h);
+    if (!c || c.sig !== sig) OUTLINES.set(h, (c = { sig, O: holeCorners(h, n).flatMap((q) => q.arc) }));
+    return c.O;
+  }
+  const OUTLINES = new WeakMap();
+  /** each corner of a hole: {B: the corner point, bis: the unit way into the hole from it, k: 1 / sin(half the
+   *  angle) (the fillet's middle is (k - 1) r in along bis), arc: its rounded outline} */
+  function holeCorners(h, n = 8) {
+    const P = h.pts || [];
+    return P.map((B, i) => {
+      const A = P[(i + P.length - 1) % P.length],
+        Cc = P[(i + 1) % P.length],
+        la = len(A[0] - B[0], A[1] - B[1]) || 1e-9,
+        lc = len(Cc[0] - B[0], Cc[1] - B[1]) || 1e-9,
+        u = [(A[0] - B[0]) / la, (A[1] - B[1]) / la],
+        v = [(Cc[0] - B[0]) / lc, (Cc[1] - B[1]) / lc],
+        th = Math.acos(Math.max(-1, Math.min(1, u[0] * v[0] + u[1] * v[1]))),
+        bl = len(u[0] + v[0], u[1] + v[1]) || 1,
+        bis = [(u[0] + v[0]) / bl, (u[1] + v[1]) / bl],
+        k = 1 / Math.max(1e-6, Math.sin(th / 2)),
+        rr = h.rc && h.rc[i] != null ? h.rc[i] : h.r,
+        flat = { B, bis, k, arc: [[B[0], B[1]]], rmax: (Math.min(la, lc) / 2) * Math.tan(th / 2) };
+      if (!(rr > 0) || th < 1e-3 || th > Math.PI - 1e-3) return flat;
+      // (the fillet: tangent d along each edge, at most half the shorter edge)
+      const d = Math.min(rr / Math.tan(th / 2), la / 2, lc / 2),
+        r = d * Math.tan(th / 2),
+        c = [B[0] + bis[0] * r * k, B[1] + bis[1] * r * k],
+        t1 = [B[0] + u[0] * d, B[1] + u[1] * d],
+        t2 = [B[0] + v[0] * d, B[1] + v[1] * d];
+      let a1 = Math.atan2(t1[1] - c[1], t1[0] - c[0]),
+        da = Math.atan2(t2[1] - c[1], t2[0] - c[0]) - a1;
+      while (da > Math.PI) da -= 2 * Math.PI;
+      while (da < -Math.PI) da += 2 * Math.PI;
+      const arc = [];
+      for (let j = 0; j <= n; j++)
+        arc.push([c[0] + r * Math.cos(a1 + (da * j) / n), c[1] + r * Math.sin(a1 + (da * j) / n)]);
+      return { ...flat, arc, r };
+    });
+  }
+  /** its area (mm²) and middle */
+  function holeArea(h) {
+    const P = holeOutline(h);
+    let A = 0,
+      cs = 0,
+      cz = 0;
+    P.forEach((p, i) => {
+      const q = P[(i + 1) % P.length],
+        x = p[0] * q[1] - q[0] * p[1];
+      A += x;
+      cs += (p[0] + q[0]) * x;
+      cz += (p[1] + q[1]) * x;
+    });
+    return { A: Math.abs(A) / 2, s: A ? cs / (3 * A) : 0, z: A ? cz / (3 * A) : 0 };
+  }
+  /** is board p stopped short of a side panel (p.zr: a brace, a part shelf): in the side view's slice the air runs round
+   *  it */
+  function partWidth(design, p) {
+    return !!p.zr && (p.zr[0] > 0.5 || p.zr[1] < design.W - 0.5);
+  }
+  /** the cabinet's inside width at side-view point (x, y): between the side panels, less the slats standing there
+   *  (boards parallel to them, design.slats {z, t, x0, x1, y0, y1}) where no hole of theirs opens */
+  function widthAt(design, x, y) {
+    let w = sideZ(design, 1, x, y) - sideZ(design, 0, x, y);
+    for (const s of design.slats || []) if (onSlat(s, x, y) && !slatHoleAt(design, s, x, y)) w -= s.t || design.t;
+    return Math.max(1, w);
+  }
+  /** is side-view point (x, y) on slat s: in its box, and in its outline when it is shaped (s.poly) */
+  function onSlat(s, x, y) {
+    if (!(x >= s.x0 && x <= s.x1 && y >= s.y0 && y <= s.y1)) return false;
+    if (!s.poly) return true;
+    let inside = false;
+    s.poly.forEach((A, i) => {
+      const B = s.poly[(i + 1) % s.poly.length];
+      if (A[1] > y !== B[1] > y && x < A[0] + ((y - A[1]) * (B[0] - A[0])) / (B[1] - A[1])) inside = !inside;
+    });
+    return inside;
+  }
+  /** is (x, y) inside one of slat s's holes */
+  function slatHoleAt(design, s, x, y) {
+    // (the holes by slat, kept while the list holds the same holes: the sim asks at every grid cell)
+    const all = design.holes || [];
+    let ix = SLAT_HOLES.get(all);
+    if (!ix || ix.n !== all.length || all.some((h, k) => ix.ids[k] !== h)) {
+      ix = { n: all.length, ids: all.slice(), by: new Map() };
+      for (const h of all) if (h.sid != null) (ix.by.get(h.sid) || ix.by.set(h.sid, []).get(h.sid)).push(h);
+      SLAT_HOLES.set(all, ix);
+    }
+    for (const h of ix.by.get(s.id) || []) {
+      const P = h.pts || [];
+      let x0 = Infinity,
+        x1 = -Infinity,
+        y0 = Infinity,
+        y1 = -Infinity;
+      for (const q of P) {
+        if (q[0] < x0) x0 = q[0];
+        if (q[0] > x1) x1 = q[0];
+        if (q[1] < y0) y0 = q[1];
+        if (q[1] > y1) y1 = q[1];
+      }
+      if (x < x0 || x > x1 || y < y0 || y > y1) continue; // (outside its box)
+      const O = holeOutline(h, 4);
+      let inside = false;
+      for (let k = 0, m = O.length - 1; k < O.length; m = k++) {
+        const A = O[m],
+          B = O[k];
+        if (A[1] > y !== B[1] > y && x < A[0] + ((y - A[1]) * (B[0] - A[0])) / (B[1] - A[1])) inside = !inside;
+      }
+      if (inside) return true;
+    }
+    return false;
+  }
+  const SLAT_HOLES = new WeakMap();
+
+  // ---------------- main analysis ----------------
+  const OUT = 1;
+  function analyse(design, lib) {
+    if ((design.panels || []).some((p) => p.fabric || partWidth(design, p)))
+      design = { ...design, panels: design.panels.filter((p) => !p.fabric && !partWidth(design, p)) }; // fabric lets sound through, and the air runs round a part-width board
+    // a weight-saving hole lets the air through its board: a round port of the same area, the board's thickness long
+    {
+      const ht = [];
+      for (const h of design.holes || []) {
+        const p = design.panels.find((q) => q.id === h.pid);
+        if (!p || p.arc || holeGaps(design, h).length) continue; // (one the middle passes through opens the board: makeGrid)
+        const L = len(p.x2 - p.x1, p.y2 - p.y1) || 1,
+          ux = (p.x2 - p.x1) / L,
+          uy = (p.y2 - p.y1) / L,
+          a = holeArea(h);
+        if (!(a.A > 1)) continue;
+        ht.push({
+          id: 'h' + h.id,
+          x: p.x1 + ux * a.s,
+          y: p.y1 + uy * a.s,
+          nx: -uy,
+          ny: ux,
+          d: 2 * Math.sqrt(a.A / Math.PI),
+          L: p.t || design.t,
+          n: 1,
+          mount: { pid: p.id },
+        });
+      }
+      if (ht.length) design = { ...design, tubes: [...(design.tubes || []), ...ht] };
+    }
+    const warnings = [];
+    // (W: the width at a point; areas and volumes take it where they are, exact for flat angled side panels)
+    const W = design.W,
+      Wa = (x, y) => widthAt(design, x, y),
+      tDef = design.t;
+    const joints = computeJoints(design);
+    const quads = design.panels.map((p) => panelOutline(p, tDef));
+    const walls = [];
+    quads.forEach((q) => walls.push(...quadEdges(q)));
+    // measure paths
+    const paths = (design.paths || [])
+      .filter((p) => p.pts && p.pts.length >= 2)
+      .map((p) => ({ src: p, m: measurePath(p, walls, quads) }));
+    // barrier lines at path ends (cross-sections)
+    const barriers = [];
+    const pname = (P) => P.src.name || P.src.id;
+    // the duct's width straight across at a sample: blind to a board ahead, unlike the fanned h
+    const across = (q) => (q.dL0 < MAXRAY && q.dR0 < MAXRAY ? q.dL0 + q.dR0 : q.h);
+    const acrossAt = (x, y, nx, ny) => {
+      const a = castRay(walls, x, y, nx, ny),
+        b = castRay(walls, x, y, -nx, -ny);
+      return a < MAXRAY && b < MAXRAY ? a + b : Infinity;
+    };
+    for (const P of paths) {
+      const S = P.m.samples;
+      if (!S.length) continue;
+      P.endInfo = [];
+      for (const k of [0, 1]) {
+        const smp = k === 0 ? S[0] : S[S.length - 1];
+        const dx = k === 0 ? -smp.tx : smp.tx,
+          dy = k === 0 ? -smp.ty : smp.ty;
+        const step = k === 0 ? 1 : -1;
+        const fwd = castRay(walls, smp.x, smp.y, dx, dy);
+        // the duct's own width near this end (a path may start inside the chamber it leaves)
+        let duct = Infinity;
+        for (const q of S) if (Math.abs(q.s - smp.s) <= 120 && !q.inside) duct = Math.min(duct, across(q));
+        // the space between the end and the board ahead: wider than the duct, it is a chamber (the one in front of
+        // a horn's driver, say), not the duct running on to a closed end
+        const pocket = acrossAt(smp.x + dx * fwd * 0.5, smp.y + dy * fwd * 0.5, smp.nx, smp.ny);
+        const toChamber = isFinite(pocket) && pocket > 1.5 * duct;
+        if (fwd < Math.max(0.6 * smp.h, 25) && !toChamber) {
+          // a closed end: the duct runs on to the board. Within ~0.45 of its width of that board the fanned side
+          // rays hit the end board instead of the sides, so those samples take the area of the first one clear of
+          // it; the gap between the path's end and the board becomes a stub of the end's area (P.endInfo.stub)
+          let j = k === 0 ? 0 : S.length - 1;
+          const gap = (q) => fwd + Math.abs(q.s - smp.s);
+          while (S[j + step] && gap(S[j]) < 0.45 * across(S[j]) && Math.abs(S[j].s - smp.s) < P.m.L / 2) j += step;
+          for (let i = k === 0 ? 0 : S.length - 1; i !== j; i += step) S[i].h = S[j].h;
+          P.endInfo.push({ closed: true, smp, stub: fwd });
+          continue;
+        }
+        // otherwise the end plane is the last sample (walking inwards) that still has boards on both sides
+        let j = k === 0 ? 0 : S.length - 1;
+        const ok = (q) => isFinite(q.dL0) && q.dL0 < MAXRAY && isFinite(q.dR0) && q.dR0 < MAXRAY && !q.inside;
+        // the end plane must also sit inside the duct: no sudden jump in height compared with ~40 mm further in
+        const look = Math.max(3, Math.round(40 / SAMPLE));
+        const settled = (jj) => {
+          const q = S[jj + step * look];
+          if (!q || !ok(q)) return true;
+          return S[jj].dL0 + S[jj].dR0 <= 1.6 * (q.dL0 + q.dR0);
+        };
+        while (j >= 0 && j < S.length && !(ok(S[j]) && settled(j))) j += step;
+        if (j < 0 || j >= S.length) j = k === 0 ? 0 : S.length - 1;
+        const e = S[j];
+        let dl = ok(e) ? e.dL0 : e.dL,
+          dr = ok(e) ? e.dR0 : e.dR,
+          at = e,
+          ext = 0;
+        let w = 0,
+          bar = null;
+        if (ok(e)) {
+          // the end plane goes where the duct ends (it opens into a chamber or the room, or meets another channel),
+          // found in 1 mm steps on from the last sample; the bit of duct between them becomes a stub
+          // (P.endInfo.stub). Each side's wall is followed, casting square to it, to its end (the ray lost, or a
+          // quarter further away), and that end point is taken along the path. The plane goes halfway between the
+          // two walls' ends, or at the end of the one that stops if the other runs on (a chamber's wall), across from
+          // wall to wall: halfway, as one flared wall and one flat leave the mouth slanting across the path.
+          // A path starting inside the chamber it leaves can be further from its duct's end.
+          const lim = Math.min(toChamber ? 200 : Math.max(2 * SAMPLE, across(e)), castRay(walls, e.x, e.y, dx, dy));
+          const side = (nx, ny) => {
+            const h0 = castHit(walls, e.x, e.y, nx, ny);
+            if (!h0.seg) return null;
+            const sx = h0.seg[1].x - h0.seg[0].x,
+              sy = h0.seg[1].y - h0.seg[0].y,
+              sl = Math.hypot(sx, sy) || 1;
+            let mx = -sy / sl,
+              my = sx / sl;
+            if (mx * nx + my * ny < 0) {
+              mx = -mx;
+              my = -my;
+            }
+            const d0 = h0.t * (mx * nx + my * ny);
+            let end = { x: e.x + nx * h0.t, y: e.y + ny * h0.t },
+              stops = false;
+            for (let k = 1; k < lim; k++) {
+              const px = e.x + dx * k,
+                py = e.y + dy * k,
+                hk = castHit(walls, px, py, mx, my),
+                v = hk.t;
+              // the same wall: hit, not much further, and a face within 25° of the first (a flare's next board is,
+              // the face round a corner is not)
+              const same =
+                v < MAXRAY &&
+                v <= 1.25 * d0 + 1 &&
+                Math.abs((hk.seg[1].x - hk.seg[0].x) * sx + (hk.seg[1].y - hk.seg[0].y) * sy) >=
+                  0.906 * Math.hypot(hk.seg[1].x - hk.seg[0].x, hk.seg[1].y - hk.seg[0].y) * sl;
+              if (!same) {
+                stops = true;
+                break;
+              }
+              end = { x: px + mx * v, y: py + my * v };
+            }
+            return { end, stops, along: (end.x - e.x) * dx + (end.y - e.y) * dy, mx, my };
+          };
+          const L = side(e.nx, e.ny),
+            R = side(-e.nx, -e.ny);
+          // (a wall that already stopped behind the sample: the duct ended there, the plane stays at the sample)
+          if (L && R && (L.stops || R.stops) && !(L.stops && L.along < 0.5) && !(R.stops && R.along < 0.5)) {
+            ext = Math.max(0, L.stops && R.stops ? (L.along + R.along) / 2 : L.stops ? L.along : R.along);
+            at = { x: e.x + dx * ext, y: e.y + dy * ext };
+            // across the end plane: a wall that stops at its end, one that runs on where the plane meets it
+            const across1 = (S) => {
+              if (S.stops) return S.end;
+              const t = castRay(walls, at.x, at.y, S.mx, S.my);
+              return t < MAXRAY ? { x: at.x + S.mx * t, y: at.y + S.my * t } : S.end;
+            };
+            const a = across1(L),
+              b = across1(R);
+            w = Math.hypot(a.x - b.x, a.y - b.y);
+            at.a = a; // (the opening's two sides, for its size drawn across it)
+            at.b = b;
+            bar = { x1: a.x + L.mx * 3, y1: a.y + L.my * 3, x2: b.x + R.mx * 3, y2: b.y + R.my * 3 };
+          }
+          if (!(ext >= 0.5)) {
+            ext = 0;
+            at = e;
+            w = 0;
+            bar = null;
+          }
+        }
+        barriers.push({
+          ...(bar || {
+            x1: at.x + e.nx * (dl + 3),
+            y1: at.y + e.ny * (dl + 3),
+            x2: at.x - e.nx * (dr + 3),
+            y2: at.y - e.ny * (dr + 3),
+          }),
+          path: P.src.id,
+        });
+        P.endInfo.push({ closed: false, smp: e, dx, dy, stub: ext, at, wr: w ? w / across(e) : 1 });
+      }
+      P.sA = P.endInfo[0].closed ? 0 : P.endInfo[0].smp.s;
+      P.sB = P.endInfo[1].closed ? P.m.L : P.endInfo[1].smp.s;
+      if (P.sB - P.sA < 5) {
+        P.sA = 0;
+        P.sB = P.m.L;
+      }
+      if (P.m.bad.length) warnings.push(`Path ${pname(P)} passes through a board — move it into the air channel.`);
+    }
+    const g = makeGrid(design, barriers);
+    const regions = [];
+    if (!g) return { empty: true, warnings, quads, paths, barriers };
+    // outside
+    for (let i = 0; i < g.nx; i++) {
+      flood(g, i, OUT);
+      flood(g, (g.ny - 1) * g.nx + i, OUT);
+    }
+    for (let j = 0; j < g.ny; j++) {
+      flood(g, j * g.nx, OUT);
+      flood(g, j * g.nx + g.nx - 1, OUT);
+    }
+    // path interiors
+    let next = 2;
+    for (const P of paths) {
+      P.label = 0;
+      const S = P.m.samples;
+      for (let k = 1; k < S.length - 1; k++) {
+        if (S[k].s < P.sA - 1 || S[k].s > P.sB + 1) continue; // the bit of path beyond a mouth plane is outside by design
+        const l = labelAt(g, S[k].x, S[k].y);
+        if (l === 0) {
+          if (!P.label) P.label = next++;
+          flood(g, cellOf(g, S[k].x, S[k].y), P.label);
+        } else if (l === OUT && !P.leakOut) {
+          P.leakOut = true;
+        }
+      }
+      if (P.label) regions[P.label] = { kind: 'path', path: P.src.id, cells: 0 };
+    }
+    // remaining enclosed regions -> chambers
+    for (let k = 0; k < g.lab.length; k++) {
+      if (g.lab[k] === 0) {
+        const lab = next++;
+        const n = flood(g, k, lab);
+        regions[lab] = { kind: 'chamber', cells: n };
+      }
+    }
+    // region stats
+    const sx = new Float64Array(next),
+      sy = new Float64Array(next),
+      cnt = new Float64Array(next),
+      sw = new Float64Array(next), // (the width summed over its cells)
+      edge = regionEdgeAir(g, quads, next);
+    for (let k = 0; k < g.lab.length; k++) {
+      const l = g.lab[k];
+      if (l < 2) continue;
+      const i = k % g.nx,
+        j = (k - i) / g.nx;
+      sx[l] += g.x0 + (i + 0.5) * g.c;
+      sy[l] += g.y0 + (j + 0.5) * g.c;
+      sw[l] += Wa(g.x0 + (i + 0.5) * g.c, g.y0 + (j + 0.5) * g.c);
+      cnt[l]++;
+    }
+    regions.forEach((r, l) => {
+      if (!r) return;
+      // the whole air cells, plus the air the raster's half-cell-fat boards cover along the region's edge
+      r.cells = cnt[l];
+      r.area = cnt[l] * g.c * g.c + edge[l];
+      r.cx = sx[l] / (cnt[l] || 1);
+      r.cy = sy[l] / (cnt[l] || 1);
+      r.W = cnt[l] ? sw[l] / cnt[l] : Wa(r.cx, r.cy); // its mean width
+      r.V = (r.area * r.W) / 1e6; // litres
+      r.label = l;
+    });
+    for (const P of paths) {
+      if (P.leakOut)
+        warnings.push(
+          `Path ${pname(P)}: part of the channel is open to the outside — close the gap or end the path at the opening.`,
+        );
+      const expected = P.m.samples.reduce(
+        (a, s, i, arr) => a + (i ? ((s.s - arr[i - 1].s) * (s.h + arr[i - 1].h)) / 2 : 0),
+        0,
+      );
+      if (P.label && regions[P.label] && regions[P.label].area > expected * 2.2 + 5000)
+        warnings.push(
+          `Path ${pname(P)}: its air region is much larger than the measured channel (leaks into a chamber?).`,
+        );
+    }
+
+    // ---------- drivers ----------
+    const driverInfo = (design.drivers || []).map((d) => {
+      const spec = lib(d.key);
+      const nl = len(d.nx, d.ny) || 1,
+        nx = d.nx / nl,
+        ny = d.ny / nl;
+      const t = tDef;
+      const f = probe(g, d.x, d.y, nx, ny, t / 2 + g.c, t / 2 + 200);
+      const r = probe(g, d.x, d.y, -nx, -ny, t / 2 + g.c, t / 2 + 200);
+      const side = (pr) => {
+        if (pr.label === -1) return { kind: 'blocked' };
+        if (pr.label === OUT) return { kind: 'air' };
+        const reg = regions[pr.label];
+        if (!reg) return { kind: 'blocked' };
+        if (reg.kind === 'chamber') return { kind: 'chamber', label: pr.label, x: pr.x, y: pr.y };
+        const P = paths.find((q) => q.label === pr.label);
+        const pj = projectToChannel(P, pr.x, pr.y);
+        return { kind: 'path', path: P.src.id, s: pj.s, x: pj.x, y: pj.y };
+      };
+      const info = {
+        d,
+        spec,
+        front: side(f),
+        rear: side(r),
+        nx,
+        ny,
+        horn: spec && spec.cd && lib.horn ? lib.horn(d) : null,
+      };
+      if (!spec) warnings.push(`Driver ${d.id}: no driver selected.`);
+      if (info.front.kind === 'blocked' || (info.rear.kind === 'blocked' && !(spec && spec.cd)))
+        warnings.push(`Driver ${d.id}: ${spec && spec.cd ? 'its horn mouth' : 'one side'} is blocked by a panel.`); // a compression driver's back is sealed
+      return info;
+    });
+
+    // ---------- round ports (design.tubes) ----------
+    // a tube through a board: its open outer end flush with the face it points out of (nx, ny), its body L long back
+    // into whatever is behind the board; n of them side by side across the width, d their inside diameter
+    const tubeInfo = (design.tubes || []).map((tb) => {
+      const nl = len(tb.nx, tb.ny) || 1,
+        nx = tb.nx / nl,
+        ny = tb.ny / nl,
+        mp = tb.mount && design.panels.find((q) => q.id === tb.mount.pid),
+        Tb = (mp && mp.t) || tDef, // the board it goes through: its shortest length
+        L = Math.max(tb.L || 0, Tb),
+        back = L - Tb / 2; // centre-line of the board to the inner end
+      const side = (pr) => {
+        if (pr.label === -1) return { kind: 'blocked' };
+        if (pr.label === OUT) return { kind: 'air' };
+        const reg = regions[pr.label];
+        if (!reg) return { kind: 'blocked' };
+        if (reg.kind === 'chamber') return { kind: 'chamber', label: pr.label, x: pr.x, y: pr.y };
+        const P = paths.find((q) => q.label === pr.label);
+        const pj = projectToChannel(P, pr.x, pr.y);
+        return { kind: 'path', path: P.src.id, s: pj.s, x: pj.x, y: pj.y };
+      };
+      const info = {
+        tb,
+        nx,
+        ny,
+        L,
+        d: Math.max(5, tb.d || 100),
+        n: Math.max(1, Math.round(tb.n || 1)),
+        Tb,
+        outer: side(probe(g, tb.x, tb.y, nx, ny, Tb / 2 + g.c, Tb / 2 + 200)),
+        inner: side(probe(g, tb.x, tb.y, -nx, -ny, Math.max(Tb / 2 + g.c, back), back + 200)),
+        ix: tb.x - nx * back,
+        iy: tb.y - ny * back,
+      };
+      if (info.outer.kind === 'blocked' || info.inner.kind === 'blocked')
+        warnings.push(
+          `${String(tb.id)[0] === 'h' ? 'Hole ' + String(tb.id).slice(1) : 'Round port ' + tb.id}: one side is blocked by a board.`,
+        );
+      return info;
+    });
+
+    // ---------- path ends ----------
+    for (const P of paths) {
+      const pts = P.src.pts,
+        S = P.m.samples;
+      const ends = [];
+      for (const which of ['start', 'end']) {
+        const ei = P.endInfo[which === 'start' ? 0 : 1];
+        const smp = ei.smp;
+        const dx = which === 'start' ? -smp.tx : smp.tx,
+          dy = which === 'start' ? -smp.ty : smp.ty;
+        const o = ei.at || smp;
+        const pr = ei.closed ? { label: -1 } : probe(g, o.x, o.y, dx, dy, g.c * 2.5, g.c * 2.5 + 40);
+        let e;
+        if (pr.label === -1) e = { kind: 'closed' };
+        else if (pr.label === OUT) e = { kind: 'open' };
+        else {
+          const reg = regions[pr.label];
+          if (!reg || pr.label === P.label) e = { kind: 'closed' };
+          else if (reg.kind === 'chamber') e = { kind: 'chamber', label: pr.label };
+          else {
+            const Q = paths.find((q) => q.label === pr.label);
+            const pj = projectToChannel(Q, pr.x, pr.y);
+            e = { kind: 'path', path: Q.src.id, s: pj.s };
+          }
+        }
+        const ov = which === 'start' ? P.src.startMode : P.src.endMode;
+        if (ov === 'closed') e = { kind: 'closed' };
+        e.h = smp.h * (ei.wr || 1); // at the end plane
+        e.W = Wa(o.x, o.y);
+        e.S = (e.h * e.W) / 1e6;
+        e.x = o.x;
+        e.y = o.y;
+        ends.push(e);
+      }
+      P.ends = ends;
+    }
+
+    // ---------- network ----------
+    const nodes = new Map(); // id -> parent (union-find)
+    const find = (a) => {
+      while (nodes.get(a) !== a) {
+        nodes.set(a, nodes.get(nodes.get(a)));
+        a = nodes.get(a);
+      }
+      return a;
+    };
+    const mk = (a) => {
+      if (!nodes.has(a)) nodes.set(a, a);
+      return a;
+    };
+    const unite = (a, b) => {
+      mk(a);
+      mk(b);
+      const ra = find(a),
+        rb = find(b);
+      if (ra !== rb) nodes.set(ra, rb);
+    };
+    const splits = new Map(); // path id -> sorted s list
+    const byId = new Map(paths.map((P) => [P.src.id, P]));
+    const addSplit = (pid, s) => {
+      const P = byId.get(pid);
+      if (P) s = Math.min(P.sB, Math.max(P.sA, s));
+      if (!splits.has(pid)) splits.set(pid, []);
+      splits.get(pid).push(s);
+    };
+    for (const P of paths) {
+      addSplit(P.src.id, P.sA);
+      addSplit(P.src.id, P.sB);
+    }
+    for (const di of driverInfo) for (const sd of [di.front, di.rear]) if (sd.kind === 'path') addSplit(sd.path, sd.s);
+    for (const ti of tubeInfo) for (const sd of [ti.outer, ti.inner]) if (sd.kind === 'path') addSplit(sd.path, sd.s);
+    for (const P of paths) for (const e of P.ends) if (e.kind === 'path') addSplit(e.path, e.s);
+    for (const [pid, list] of splits) {
+      list.sort((a, b) => a - b);
+      const u = [];
+      for (const s of list)
+        if (!u.length || s - u[u.length - 1] > 1.5) u.push(s);
+        else u[u.length - 1] = u[u.length - 1];
+      splits.set(pid, u);
+    }
+    const nodeAt = (pid, s) => {
+      const list = splits.get(pid);
+      let bi = 0,
+        bd = Infinity;
+      list.forEach((v, i) => {
+        const d = Math.abs(v - s);
+        if (d < bd) {
+          bd = d;
+          bi = i;
+        }
+      });
+      return mk(`P${pid}:${bi}`);
+    };
+    // Box standing waves (design.chamberModes): a chamber without fiberglass is carried as a 1-D air line along its
+    // longest dimension, closed at both ends, its cross-section the volume over that length; whatever opens into it
+    // (a driver's side, a port's inner end) joins the line where it sits. Its first modes (c / 2L, ...) then show in
+    // the response, and where the driver and the port sit along the box matters. Otherwise a chamber is one lumped
+    // volume, as in Hornresp.
+    const modal = new Map(); // label -> {cx, cy, ux, uy, s0, s1, at: [{node, s}]}
+    // every chamber's inside size along its own two axes (r.dims: L the longer, H across it), for its standing waves
+    regions.forEach((r, l) => {
+      if (!r || r.kind !== 'chamber') return;
+      let n = 0,
+        sx = 0,
+        sy = 0,
+        sxx = 0,
+        syy = 0,
+        sxy = 0;
+      for (let k = 0; k < g.lab.length; k++)
+        if (g.lab[k] === l) {
+          const i = k % g.nx,
+            x = g.x0 + (i + 0.5) * g.c,
+            y = g.y0 + ((k - i) / g.nx + 0.5) * g.c;
+          n++;
+          sx += x;
+          sy += y;
+          sxx += x * x;
+          syy += y * y;
+          sxy += x * y;
+        }
+      if (n < 8) return;
+      const cx = sx / n,
+        cy = sy / n,
+        a = sxx / n - cx * cx,
+        b = sxy / n - cx * cy,
+        d = syy / n - cy * cy,
+        th = 0.5 * Math.atan2(2 * b, a - d), // the principal axis
+        ux = Math.cos(th),
+        uy = Math.sin(th);
+      let s0 = Infinity,
+        s1 = -Infinity,
+        t0 = Infinity,
+        t1 = -Infinity;
+      for (let k = 0; k < g.lab.length; k++)
+        if (g.lab[k] === l) {
+          const i = k % g.nx,
+            x = g.x0 + (i + 0.5) * g.c - cx,
+            y = g.y0 + ((k - i) / g.nx + 0.5) * g.c - cy,
+            s = x * ux + y * uy,
+            t = -x * uy + y * ux;
+          s0 = Math.min(s0, s);
+          s1 = Math.max(s1, s);
+          t0 = Math.min(t0, t);
+          t1 = Math.max(t1, t);
+        }
+      r.dims = { L: s1 - s0 + g.c, H: t1 - t0 + g.c, ux, uy };
+      if (!design.chamberModes) return;
+      if ((design.fills || []).some((f) => labelAt(g, f.x, f.y) === l) || (design.linings || []).length) return;
+      modal.set(l, { cx, cy, ux, uy, s0: s0 - g.c / 2, s1: s1 + g.c / 2, at: [] });
+    });
+    const chamberNode = (label, x, y) => {
+      const M = modal.get(label);
+      if (!M || !isFinite(x)) return mk(`C${label}`);
+      const node = mk(`C${label}#${M.at.length}`),
+        s = Math.max(M.s0, Math.min(M.s1, (x - M.cx) * M.ux + (y - M.cy) * M.uy));
+      M.at.push({ node, s });
+      return node;
+    };
+
+    const net = {
+      space: design.space || 1,
+      eg: design.eg != null ? design.eg : 2.83,
+      rg: design.rg || 0,
+      dist: 1,
+      nodes: [],
+      ducts: [],
+      chambers: [],
+      radiators: [],
+      drivers: [],
+      lumped: [],
+      splMode: design.splMode,
+    };
+    const used = new Set();
+    const lossMul = design.losses ? 1 : 0;
+    // first / last: this stretch reaches the path's start / end, where a stub may carry the duct on to the end plane
+    const pathPieces = (P, sA, sB, first, last) => {
+      // the samples between sA and sB, with ones made at sA and sB themselves: a split (a driver, a junction) can
+      // fall between two samples, and the duct must still run to it
+      const S = P.m.samples.filter((q) => q.s > sA + 1e-6 && q.s < sB - 1e-6);
+      S.unshift(sampleAt(P.m.samples, sA));
+      S.push(sampleAt(P.m.samples, sB));
+      const pieces = [];
+      // decimate: keep points every ~30 mm or where area bends
+      const keep = [S[0]];
+      for (let i = 1; i < S.length - 1; i++) {
+        const last = keep[keep.length - 1];
+        if (S[i].s - last.s >= 30 || Math.abs(S[i + 1].h - 2 * S[i].h + S[i - 1].h) > 0.04 * S[i].h) keep.push(S[i]);
+      }
+      if (S.length > 1) keep.push(S[S.length - 1]);
+      // lining on the walls each side of a sample (found where its straight side rays hit)
+      const lin = (q) => {
+        if (!q._lin) {
+          q._lin = [
+            liningAt(design, q.x + q.nx * q.dL0, q.y + q.ny * q.dL0),
+            liningAt(design, q.x - q.nx * q.dR0, q.y - q.ny * q.dR0),
+          ];
+        }
+        return q._lin;
+      };
+      const openH = (q) => {
+        const l = lin(q);
+        return Math.max(0.3 * q.h, q.h - (l[0] ? l[0].d : 0) - (l[1] ? l[1].d : 0));
+      };
+      for (let i = 1; i < keep.length; i++) {
+        const a = keep[i - 1],
+          b = keep[i];
+        const L = (b.s - a.s) / 1000;
+        if (L <= 0) continue;
+        const ha = openH(a),
+          hb = openH(b),
+          wa = Wa(a.x, a.y),
+          wb = Wa(b.x, b.y),
+          piece = {
+            type: 'con',
+            S1: (ha * wa) / 1e6,
+            S2: (hb * wb) / 1e6,
+            L,
+            P1: (2 * (ha + wa)) / 1000,
+            P2: (2 * (hb + wb)) / 1000,
+          };
+        const ls = [...lin(a), ...lin(b)].filter(Boolean);
+        if (ls.length)
+          piece.lin = {
+            Pl: (((wa + wb) / 2000) * ls.length) / 2,
+            d: ls.reduce((s, q) => s + q.d, 0) / ls.length / 1000,
+            sigma: ls.reduce((s, q) => s + fiberProps(q.dens).sigma, 0) / ls.length,
+          };
+        pieces.push(piece);
+      }
+      // the duct carried on from its last sample to the end plane (P.endInfo.stub): to the board of a closed end, or
+      // to where it opens into a chamber or the room, its width there ei.wr times the sample's
+      const stub = (ei, q, beside, atStart) => {
+        if (!ei || !q || !(ei.stub > 0.5)) return null;
+        const hq = openH(q),
+          he = hq * (ei.wr || 1),
+          [h1, h2] = atStart ? [he, hq] : [hq, he],
+          wq = Wa(q.x, q.y),
+          p = { type: 'con', S1: (h1 * wq) / 1e6, S2: (h2 * wq) / 1e6, L: ei.stub / 1000 };
+        p.P1 = (2 * (h1 + wq)) / 1000;
+        p.P2 = (2 * (h2 + wq)) / 1000;
+        if (beside && beside.lin) p.lin = beside.lin;
+        return p;
+      };
+      const pa = first && stub(P.endInfo[0], keep[0], pieces[0], true),
+        pb = last && stub(P.endInfo[1], keep[keep.length - 1], pieces[pieces.length - 1], false);
+      if (pa) pieces.unshift(pa);
+      if (pb) pieces.push(pb);
+      return pieces;
+    };
+    for (const P of paths) {
+      const list = splits.get(P.src.id);
+      for (let i = 1; i < list.length; i++) {
+        const a = mk(`P${P.src.id}:${i - 1}`),
+          b = mk(`P${P.src.id}:${i}`);
+        const pieces = pathPieces(P, list[i - 1], list[i], i === 1, i === list.length - 1);
+        if (pieces.length)
+          net.ducts.push({ a, b, pieces, loss: lossMul * (P.src.loss != null ? P.src.loss : 1), path: P.src.id });
+        else unite(a, b);
+      }
+    }
+    // path ends
+    const chamberPorts = new Map(); // label -> [{S, Leff}]
+    for (const P of paths) {
+      const list = splits.get(P.src.id);
+      P.ends.forEach((e, k) => {
+        const nid = mk(`P${P.src.id}:${k === 0 ? 0 : list.length - 1}`);
+        e.node = nid;
+        if (e.kind === 'open') {
+          net.radiators.push({ node: nid, S: e.S, label: `path ${P.src.id} ${k ? 'end' : 'start'}` });
+          used.add(nid);
+        } else if (e.kind === 'chamber') {
+          const reg = regions[e.label];
+          const mode = k === 0 ? P.src.ecStart : P.src.ecEnd; // 'auto' | 'on' | 'off'
+          const auto = e.h * e.W < 0.5 * Math.pow(reg.area * reg.W, 2 / 3); // narrow duct into big volume
+          const on = mode === 'on' || ((!mode || mode === 'auto') && auto);
+          e.endCorr = on;
+          const cn = chamberNode(e.label, e.x, e.y);
+          if (on) {
+            const a = Math.sqrt(e.S / Math.PI),
+              dl = 0.64 * a;
+            const S0 = e.S;
+            const rho = (root.HornCore || {}).AIR ? root.HornCore.AIR.rho : 1.205;
+            net.lumped.push({ a: cn, b: nid, Z: (w) => ({ r: 0, i: (w * rho * dl) / S0 }) });
+            if (!chamberPorts.has(e.label)) chamberPorts.set(e.label, []);
+            // acoustic mass / rho of the whole port, from its measured profile (a tapered slot tunes lower
+            // than one the size of its inner end): integral ds/S + inner end correction + the far end's
+            const smp = P.m.samples.filter((q) => q.s >= P.sA - 1e-6 && q.s <= P.sB + 1e-6 && q.h > 0);
+            let m = 0;
+            for (let j = 1; j < smp.length; j++)
+              m +=
+                (((smp[j].s - smp[j - 1].s) / 1000) * 2) / (((smp[j].h + smp[j - 1].h) * Wa(smp[j].x, smp[j].y)) / 1e6);
+            if (!(m > 0)) m = (P.sB - P.sA) / 1000 / S0;
+            const far = P.ends[1 - k],
+              Sf = far && far.S > 0 ? far.S : S0;
+            m += dl / S0 + (0.8488 * Math.sqrt(Sf / Math.PI)) / Sf;
+            chamberPorts.get(e.label).push({ S: e.S, Leff: e.S * m, path: P.src.id });
+          } else unite(nid, cn);
+        } else if (e.kind === 'path') unite(nid, nodeAt(e.path, e.s));
+      });
+    }
+    // drivers
+    const air = (root.HornCore && root.HornCore.AIR) || { c: 344, rho: 1.205 };
+    const dispByChamber = new Map();
+    driverInfo.forEach((di) => {
+      if (!di.spec) return;
+      const side = (sd) =>
+        sd.kind === 'air'
+          ? 'air'
+          : sd.kind === 'chamber'
+            ? chamberNode(sd.label, di.d.x, di.d.y)
+            : sd.kind === 'path'
+              ? nodeAt(sd.path, sd.s)
+              : null;
+      if (di.spec.cd) {
+        // a compression driver: diaphragm -> front chamber -> its exit -> the horn -> the mouth on the board's front face
+        const cd = di.spec.cd,
+          hn = di.horn,
+          id = di.d.id,
+          St = Math.PI * Math.pow(cd.exit / 2000, 2);
+        const F = mk(`D${id}f`),
+          T = mk(`D${id}t`),
+          M = mk(`D${id}m`),
+          Rn = mk(`D${id}r`);
+        if (cd.Vtc > 0) net.chambers.push({ node: F, V: cd.Vtc * 1e-6 });
+        if (cd.exitL > 0)
+          net.ducts.push({
+            a: F,
+            b: T,
+            pieces: [
+              {
+                type: 'cyl',
+                S1: St,
+                S2: St,
+                L: cd.exitL / 1000,
+                P1: (Math.PI * cd.exit) / 1000,
+                P2: (Math.PI * cd.exit) / 1000,
+              },
+            ],
+            loss: lossMul,
+          });
+        else unite(F, T);
+        let Sm = St;
+        if (hn) {
+          Sm = (hn.mouthW * hn.mouthH) / 1e6;
+          net.ducts.push({ a: T, b: M, pieces: hornPieces(hn), loss: lossMul, horn: id });
+        } else unite(T, M);
+        net.lumped.push({ a: Rn, b: 'gnd', Z: () => ({ r: 1e-3, i: 0 }) }); // its back is sealed in its own cover (part of Cms): no load
+        if (di.front.kind === 'air')
+          net.radiators.push({
+            node: M,
+            S: Sm,
+            label: hn ? 'horn mouth' : 'driver exit',
+            did: id,
+            horn: hn ? { w: hn.mouthW, h: hn.mouthH, cH: hn.covH, cV: hn.covV, rot: !!di.d.hrot } : null,
+          });
+        else {
+          const fN = side(di.front);
+          if (fN) unite(M, fN);
+        }
+        net.drivers.push({
+          front: F,
+          rear: Rn,
+          d: di.spec,
+          n: di.d.n || 1,
+          iso: !!di.d.iso,
+          wiring: di.d.iso ? design.wiring || 'parallel' : di.d.wiring || 'parallel',
+          id,
+        });
+        const disp = di.d.disp != null ? di.d.disp : (hn ? hn.disp || 0 : 0) + (cd.disp || 0);
+        if (di.rear.kind === 'chamber' && disp)
+          dispByChamber.set(di.rear.label, (dispByChamber.get(di.rear.label) || 0) + disp * (di.d.n || 1));
+        return;
+      }
+      const fN = side(di.front),
+        rN = side(di.rear);
+      if (!fN || !rN) return;
+      net.drivers.push({
+        front: fN,
+        rear: rN,
+        d: di.spec,
+        n: di.d.n || 1,
+        iso: !!di.d.iso, // (an isobarik pair: one cone's area, the two moving together; wired as the cabinet says)
+        wiring: di.d.iso ? design.wiring || 'parallel' : di.d.wiring || 'parallel',
+        id: di.d.id,
+      });
+      const disp = di.d.disp != null ? di.d.disp : (di.spec && di.spec.disp) || 0; // (typed, else the spec sheet's)
+      if (di.rear.kind === 'chamber' && disp)
+        dispByChamber.set(di.rear.label, (dispByChamber.get(di.rear.label) || 0) + disp * (di.d.n || 1));
+    });
+    // round ports: a round duct from its inner end to its outer end; an end in a chamber gets the inner end correction
+    // and counts toward that chamber's tuning (fb, its leak), an end in the open radiates
+    tubeInfo.forEach((ti) => {
+      const id = ti.tb.id,
+        a1 = ti.d / 2000, // one tube's radius (m)
+        S = ti.n * Math.PI * a1 * a1,
+        Per = (ti.n * Math.PI * ti.d) / 1000,
+        rho = air.rho,
+        dl = 0.64 * a1, // an end in a chamber: Hornresp's end correction
+        I = mk(`T${id}i`),
+        O = mk(`T${id}o`);
+      if (ti.inner.kind === 'blocked' || ti.outer.kind === 'blocked') return;
+      net.ducts.push({
+        a: I,
+        b: O,
+        pieces: [{ type: 'cyl', S1: S, S2: S, L: ti.L / 1000, P1: Per, P2: Per }],
+        loss: lossMul,
+        tube: id,
+      });
+      const far = (k) => (k === 'air' ? 0.8488 * a1 : dl); // the other end's correction, for the tuning
+      [
+        [ti.inner, I, ti.ix, ti.iy, 'start', ti.outer],
+        [ti.outer, O, ti.tb.x, ti.tb.y, 'end', ti.inner],
+      ].forEach(([sd, node, x, y, which, other]) => {
+        if (sd.kind === 'air') {
+          net.radiators.push({ node, S, label: `tube ${id} ${which}`, tube: id });
+          used.add(node);
+        } else if (sd.kind === 'chamber') {
+          const cn = chamberNode(sd.label, x, y);
+          net.lumped.push({ a: cn, b: node, Z: (w) => ({ r: 0, i: (w * rho * dl) / S }) });
+          if (!chamberPorts.has(sd.label)) chamberPorts.set(sd.label, []);
+          chamberPorts.get(sd.label).push({ S, Leff: ti.L / 1000 + dl + far(other.kind), tube: id });
+        } else if (sd.kind === 'path') unite(node, nodeAt(sd.path, sd.s));
+      });
+      // the tube's own volume (its outside, a 3 mm wall) comes out of the chamber it reaches back into
+      if (ti.inner.kind === 'chamber') {
+        const ro = ti.d / 2 + 3;
+        dispByChamber.set(
+          ti.inner.label,
+          (dispByChamber.get(ti.inner.label) || 0) + (ti.n * Math.PI * ro * ro * Math.max(0, ti.L - ti.Tb)) / 1e6,
+        );
+      }
+    });
+    // chambers (only those referenced)
+    const allRef = new Set();
+    for (const [id] of nodes) allRef.add(find(id));
+    const opts = design.chamberOpts || {};
+    regions.forEach((r, l) => {
+      if (!r || r.kind !== 'chamber') return;
+      const id = `C${l}`;
+      if (modal.has(l) && modal.get(l).at.length) mk(id); // reached through its air line
+      if (!nodes.has(id)) {
+        r.unused = true;
+        return;
+      }
+      const Vnet = Math.max(0.01, r.V - (dispByChamber.get(l) || 0));
+      r.Vnet = Vnet;
+      const ch = { node: id, V: Vnet / 1000 };
+      const M = modal.get(l);
+      if (M && M.at.length) {
+        // the chamber as a closed air line: nodes at both ends and wherever something joins it, short ducts between
+        const Lm = (M.s1 - M.s0) / 1000,
+          S = ch.V / Lm,
+          Wm = r.W / 1000,
+          P = 2 * (Wm + S / Wm),
+          pts = [{ s: M.s0, node: mk(`C${l}#a`) }, ...M.at, { s: M.s1, node: mk(`C${l}#b`) }].sort((p, q) => p.s - q.s),
+          chain = [];
+        for (const q of pts)
+          if (chain.length && q.s - chain[chain.length - 1].s < 5) unite(q.node, chain[chain.length - 1].node);
+          else chain.push(q);
+        for (let k = 1; k < chain.length; k++)
+          net.ducts.push({
+            a: chain[k - 1].node,
+            b: chain[k].node,
+            pieces: [{ type: 'cyl', S1: S, S2: S, L: (chain[k].s - chain[k - 1].s) / 1000, P1: P, P2: P }],
+            loss: lossMul,
+            chamber: l,
+          });
+        // the chamber's own node (its leak to ground, its name in the results) is the point nearest its middle
+        let mid = chain[0];
+        for (const q of chain) if (Math.abs(q.s) < Math.abs(mid.s)) mid = q;
+        unite(id, mid.node);
+        r.modes = { L: Lm * 1000, f1: 344 / (2 * Lm) };
+      }
+      const ports = chamberPorts.get(l);
+      if (ports && ports.length) {
+        const Ca = ch.V / (air.rho * air.c * air.c);
+        const sumSL = ports.reduce((a, p) => a + p.S / p.Leff, 0);
+        const fb = (air.c / (2 * Math.PI)) * Math.sqrt(sumSL / ch.V);
+        r.fb = fb;
+        const QL = design.QL != null ? design.QL : 7;
+        if (QL > 0) {
+          const R = QL / (2 * Math.PI * fb * Ca);
+          net.lumped.push({ a: id, b: 'gnd', Z: () => ({ r: R, i: 0 }) });
+        }
+      }
+      if (design.fill && design.fill[l]) ch.Qa = design.fill[l];
+      {
+        // fiberglass: clicked fills in this chamber, plus wall linings that face into it (their volume share)
+        let phi = 0,
+          dens = null;
+        for (const f of design.fills || [])
+          if (labelAt(g, f.x, f.y) === l) {
+            phi += f.amt != null ? f.amt : 1;
+            dens = dens || f.dens;
+          }
+        for (const ln of design.linings || []) {
+          const p = design.panels.find((q) => q.id === ln.pid);
+          if (!p) continue;
+          const t = p.t || design.t,
+            L = Math.hypot(p.x2 - p.x1, p.y2 - p.y1) || 1,
+            ux = (p.x2 - p.x1) / L,
+            uy = (p.y2 - p.y1) / L,
+            o = ln.side * (t / 2 + ln.d / 2);
+          let hits = 0;
+          for (let k = 0; k < 10; k++) {
+            const u = (L * (k + 0.5)) / 10;
+            if (labelAt(g, p.x1 + ux * u - uy * o, p.y1 + uy * u + ux * o) === l) hits++;
+          }
+          if (hits) {
+            phi += ((hits / 10) * L * ln.d * r.W) / (Vnet * 1e6);
+            dens = dens || ln.dens;
+          }
+        }
+        if (phi > 0) {
+          ch.fill = { phi: Math.min(1, phi), wt: fiberProps(dens).wt };
+          r.fill = ch.fill.phi;
+        }
+      }
+      if (!(M && M.at.length)) net.chambers.push(ch); // (a chamber carried as an air line has its volume in the line)
+    });
+    // finalise node ids via union-find
+    const rename = (a) => (a === 'air' || a === 'gnd' ? a : find(a));
+    for (const d of net.ducts) {
+      d.a = rename(d.a);
+      d.b = rename(d.b);
+    }
+    for (const c of net.chambers) c.node = rename(c.node);
+    for (const r of net.radiators) r.node = rename(r.node);
+    for (const d of net.drivers) {
+      d.front = rename(d.front);
+      d.rear = rename(d.rear);
+    }
+    for (const l of net.lumped) {
+      l.a = rename(l.a);
+      l.b = rename(l.b);
+    }
+    const ids = new Set();
+    for (const d of net.ducts) {
+      ids.add(d.a);
+      ids.add(d.b);
+    }
+    for (const c of net.chambers) ids.add(c.node);
+    for (const r of net.radiators) ids.add(r.node);
+    for (const d of net.drivers) {
+      if (d.front !== 'air') ids.add(d.front);
+      if (d.rear !== 'air') ids.add(d.rear);
+    }
+    for (const l of net.lumped) {
+      ids.add(l.a);
+      if (l.b !== 'gnd') ids.add(l.b);
+    }
+    net.nodes = [...ids];
+    // drop self-loops
+    net.ducts = net.ducts.filter((d) => d.a !== d.b);
+    if (net.drivers.length && !net.radiators.length && !net.drivers.some((d) => d.front === 'air' || d.rear === 'air'))
+      warnings.push('Nothing radiates: no open path end and no driver side facing outside.');
+
+    let parts = [];
+    try {
+      parts = inferParts(design, { g, regions, paths, driverInfo, quads });
+    } catch (e) {
+      warnings.push('Part labelling failed: ' + e.message);
+    }
+    if (net) net.series = design.wiring === 'series' && (net.drivers || []).length > 1; // (the cabinet's drivers to the amp)
+    return { g, regions, paths, barriers, quads, walls, driverInfo, tubeInfo, net, warnings, parts, joints };
+  }
+
+  /** a horn's inside at x mm out from its throat (0..L): half-width w, half-height h (mm) and area S (mm2).
+   *  'exp': the area exponential from the round throat to the rectangular mouth, the shape going from one to the other;
+   *  'os': an oblate-spheroidal waveguide in each plane, w = sqrt(r0^2 + (x tan a)^2), the angle set so it reaches the
+   *  mouth's half-width at L (and the same for the height), its section going from round to rectangular */
+  function hornProfile(hn, x) {
+    const L = hn.L,
+      r0 = hn.throat / 2,
+      W = hn.mouthW / 2,
+      H = hn.mouthH / 2,
+      t = Math.max(0, Math.min(1, x / L));
+    if (hn.flare === 'os') {
+      const ta = Math.sqrt(Math.max(0, W * W - r0 * r0)) / L,
+        tb = Math.sqrt(Math.max(0, H * H - r0 * r0)) / L;
+      const w = Math.sqrt(r0 * r0 + x * x * ta * ta),
+        h = Math.sqrt(r0 * r0 + x * x * tb * tb);
+      return { w, h, S: (Math.PI + (4 - Math.PI) * t * t) * w * h };
+    }
+    const S1 = Math.PI * r0 * r0,
+      S2 = 4 * W * H,
+      S = S1 * Math.pow(S2 / S1, t),
+      h = Math.sqrt(S * Math.pow(H / W, t)) / 2;
+    return { w: S / (4 * h), h, S };
+  }
+  /** a horn as duct pieces from its throat to its mouth (SI): one exponential (or conical) segment, or a waveguide as
+   *  short conical pieces, closer together near the throat where it bends most */
+  function hornPieces(hn) {
+    const per = (p) => ((Math.PI + (4 - Math.PI) * 0.5) * (p.w + p.h)) / 1000;
+    if (hn.flare !== 'os')
+      return [
+        {
+          type: hn.flare === 'con' ? 'con' : 'exp',
+          S1: Math.PI * Math.pow(hn.throat / 2000, 2),
+          S2: (hn.mouthW * hn.mouthH) / 1e6,
+          L: hn.L / 1000,
+          P1: (Math.PI * hn.throat) / 1000,
+          P2: (2 * (hn.mouthW + hn.mouthH)) / 1000,
+        },
+      ];
+    const N = 16,
+      xs = Array.from({ length: N + 1 }, (_, i) => hn.L * Math.pow(i / N, 1.5)),
+      out = [];
+    for (let i = 0; i < N; i++) {
+      const a = hornProfile(hn, xs[i]),
+        b = hornProfile(hn, xs[i + 1]);
+      out.push({ type: 'con', S1: a.S / 1e6, S2: b.S / 1e6, L: (xs[i + 1] - xs[i]) / 1000, P1: per(a), P2: per(b) });
+    }
+    return out;
+  }
+
+  /** Simple numbers for the info panel */
+  function summary(design, A) {
+    const xs = [],
+      ys = [];
+    for (const q of A.quads || [])
+      for (const p of q) {
+        xs.push(p.x);
+        ys.push(p.y);
+      }
+    const o = {};
+    if (xs.length) {
+      o.H = Math.max(...ys) - Math.min(...ys);
+      o.D = Math.max(...xs) - Math.min(...xs);
+      o.Wout = design.W + 2 * design.t;
+      o.Vext = (o.H * o.D * o.Wout) / 1e6;
+    }
+    o.panels = design.panels.map((p) => ({ id: p.id, L: len(p.x2 - p.x1, p.y2 - p.y1) }));
+    return o;
+  }
+
+  root.HornGeom = {
+    hornProfile,
+    hornPieces,
+    fiberProps,
+    liningAt,
+    ROLES,
+    JOINT_TYPES,
+    computeJoints,
+    onSlat,
+    jointBlocks: () => BLOCKS,
+    jointPieces: () => PIECES,
+    withRabbets,
+    /** a board's end cuts from the last computeJoints: {1, 2} (a rabbet's or dado's: .rabbet) */
+    cutOf: (id) => CUTS.get(id),
+    holeOutline,
+    holeCorners,
+    holeArea,
+    sideZ,
+    widthAt,
+    analyse,
+    autoPaths,
+    summary,
+    panelQuad,
+    panelOutline,
+    cornerCut,
+    cornerFrame,
+    polyLength,
+    pointAt,
+    project,
+    pointInQuad,
+    castRay,
+    quadEdges,
+    labelAt,
+  };
+})(
+  typeof module !== 'undefined' && module.exports
+    ? module.exports
+    : typeof window !== 'undefined'
+      ? window
+      : globalThis,
+);

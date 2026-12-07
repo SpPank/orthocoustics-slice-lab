@@ -1,0 +1,62 @@
+{
+  "_about": "High-frequency horns and the compression drivers that screw onto them. The driver library lists each pairing in combos as a driver of its own ('CD:<driver> + <horn>'); the bare drivers stay resolvable (older designs) but are not listed. Flare 'exp': exponential area; 'os': an oblate-spheroidal waveguide in each plane. Lengths in mm, areas in cm2. Horn: throat (diameter), mouth opening inside the flange (W x H), flange (W x H), L = flare length from the driver's exit to the mouth plane, depth = overall depth behind the flange face, covH x covV = rated -6 dB coverage (degrees), cut = baffle cutout (front mount), disp = volume it displaces behind the baffle (L). Compression driver: the Hornresp set (Re, Le mH, Bl T*m, Sd cm2, Mmd g, Cms m/N, Rms N*s/m) plus Vtc (front chamber, cm3) and the exit it screws on with (Exit diameter, ExitL its length).",
+  "horns": [
+    {
+      "k": "Selenium HC23-25", "b": "Selenium", "m": "HC23-25",
+      "src": "Selenium HC23-25 spec sheet (rev 02, 06/10)", "url": "https://www.parts-express.com/pedocs/specs/264-318--hc23-25-spec-sheet.pdf",
+      "throat": 25, "thread": "1-3/8\"-18 TPI screw-on",
+      "mouthW": 220, "mouthH": 95, "flangeW": 254, "flangeH": 128, "flangeT": 6,
+      "L": 126, "depth": 145, "collar": 50, "collarL": 40, "flare": "exp",
+      "covH": 100, "covV": 40, "Q": 12, "DI": 11, "fLow": 600,
+      "cutW": 220, "cutH": 85, "disp": 0.6,
+      "notes": "Plastic exponential horn. Mouth opening 220 x 95 inside its 254 x 128 flange (the 95 and 220 on the front-view drawing, and the 220 x 85 cutout the body passes through); 145 mm deep, of which the driver's 19 mm threaded nose sits in the collar, so about 126 mm of flare from the driver's exit to the mouth. 100 x 40 degrees, Q 12, DI 11 dB, 106 dB 1 W / 1 m with a DT150 OEM driver (2-8 kHz), -6 dB 1.5-15 kHz, 600 Hz lowest crossover (with a D250)."
+    },
+    {
+      "k": "Dayton H6512", "b": "Dayton Audio", "m": "H6512",
+      "src": "MTG Designs waveguide shootout (Dayton H6512)", "url": "https://www.mtg-designs.com/tips-tricks-tests/waveguide-shootout/1in-thread-horns/dayton-h6512",
+      "throat": 25, "thread": "1-3/8\"-18 TPI screw-on",
+      "mouthW": 265, "mouthH": 130, "flangeW": 305, "flangeH": 165, "flangeT": 5,
+      "L": 89, "depth": 108, "collar": 50, "collarL": 22, "flare": "os",
+      "covH": 100, "covV": 60, "covRated": "90 x 50", "fLow": 1000,
+      "cutW": 275, "cutH": 140, "disp": 1.2,
+      "notes": "Consistent-coverage waveguide, a clone of JBL's 338800-001 progressive-transition waveguide (MTG: not an exact copy). 12 x 6.5 x 4.25 in overall (305 x 165 x 108 mm); the mouth opening (about 265 x 130 mm) and the 0.75 in flange are read off the product photo, the cutout is estimated. Rated 90 x 50 degrees and 1 kHz; MTG measured it at roughly 100 x 60 (Celestion CDX1-1731, 1 m, 5 ms gate): horizontal about 130 deg at 1 kHz, 90 at 2 kHz (waist-banding just below 2 kHz), 110-115 from 5 to 10 kHz; vertical wide below 2 kHz, about 95 at 2 kHz, 60-65 from 5 to 10 kHz. Its throat is slightly bigger than a 1 in exit, which MTG blames for a kink in the top octave (a notch near 12.5 kHz) that this 1-D model does not show. Flare modelled as an oblate-spheroidal waveguide in each plane, from the 25 mm throat to the mouth over 89 mm (108 mm deep less the driver's nose in the collar)."
+    }
+  ],
+  "combos": [
+    { "driver": "CD:Selenium D220Ti", "horn": "Selenium HC23-25" },
+    { "driver": "CD:Selenium D220Ti", "horn": "Dayton H6512" },
+    { "driver": "CD:Lavoce DN10.172KS", "horn": "Selenium HC23-25" },
+    { "driver": "CD:Lavoce DN10.172KS", "horn": "Dayton H6512" },
+    { "driver": "CD:Lavoce DF10.172KS", "horn": "Selenium HC23-25" },
+    { "driver": "CD:Lavoce DF10.172KS", "horn": "Dayton H6512" }
+  ],
+  "drivers": [
+    {
+      "k": "CD:Selenium D220Ti", "b": "Selenium", "m": "D220Ti", "type": "cd", "size": 1,
+      "src": "Selenium datasheet (fitted)", "url": "https://www.parts-express.com/pedocs/specs/264-270-d220ti-spec-sheet.pdf",
+      "Re": 6.0, "Le": 0.068, "Bl": 4.16, "Sd": 15.5, "Mmd": 0.59, "Cms": 3.73e-5, "Rms": 1.2, "Vtc": 0.5,
+      "Exit": 25, "ExitL": 19, "Z": 8, "Pe": 23,
+      "dims": { "outer_dia": 115, "depth_total": 71, "nose": 19, "body": 52 },
+      "fit": "The sheet gives Re 6.0, 1.60 T gap flux, a 44 mm coil wound with 2.6 m of wire, and plane-wave-tube curves (116 dB at 1 mW referenced to a 25 mm tube, impedance peak about 12 ohm near 850 Hz). Bl = 1.60 T x 2.6 m; Sd for a 44 mm dome; Mmd, Cms (with its own back chamber), Rms, Le and the front chamber fitted to the tube curves: within about 1.5 dB from 200 Hz to 7 kHz. Its second impedance bump near 2.5 kHz (phase plug / tube) is not in this lumped model.",
+      "notes": "1 inch exit, 44 mm titanium dome, ferrite. 109 dB 1 W / 1 m on the HL14-25 horn (1.2-15 kHz). 23 W AES with a 1.5 kHz 12 dB/oct high-pass (27 W at 2 kHz), 1.5 kHz lowest crossover. 115 mm across, 52 mm body plus a 19 mm 1-3/8\"-18 nose."
+    },
+    {
+      "k": "CD:Lavoce DN10.172KS", "b": "Lavoce", "m": "DN10.172KS", "type": "cd", "size": 1, "mag": "neo",
+      "src": "Lavoce datasheet (fitted)", "url": "https://en.toutlehautparleur.com/media/catalog/product/datasheet/lavoce/DN10.172KS-8.pdf",
+      "Re": 6.2, "Le": 0.08, "Bl": 3.80, "Sd": 15.5, "Mmd": 0.45, "Cms": 6.24e-5, "Rms": 0.48, "Vtc": 0.5,
+      "Exit": 25, "ExitL": 15, "Z": 8, "Pe": 55,
+      "dims": { "outer_dia": 85, "depth_total": 55, "nose": 15, "body": 40 },
+      "fit": "The sheet gives a 44.4 mm edgewound CCA coil, 1.95 T, Le 0.08 mH, and its response and impedance on Lavoce's HD1003 horn (110 dB at 2.83 V, 1 m; impedance peak about 30 ohm at 780 Hz), but no Bl or moving mass. Re 6.2 from the impedance curve's low end; Sd for its 44 mm dome; a polyimide diaphragm of about 0.45 g resonating near 950 Hz with its back chamber (assumed); then Rms and Bl set so this model on the HD1003 (243 x 109 mm mouth, exponential, 1 kHz cutoff) matches the sheet's impedance peak and its 2-6 kHz level (108.7 dB). Within about 2 dB of the sheet from 1.5 to 5 kHz; the sheet falls more steeply below 900 Hz, and above 6 kHz stays flatter as the HD1003 beams (the model holds the horn's rated coverage).",
+      "notes": "1 inch exit, 1.7 in (44.4 mm) edgewound CCA coil on Kapton, polyimide diaphragm and surround, neodymium (85 mm). 110 dB (2.83 V, 1 m, HD1003 horn, 1.2-20 kHz), 1.2-20 kHz, 55 W AES / 110 W program with a 1.5 kHz 12 dB/oct high-pass, 1.5 kHz lowest crossover, minimum impedance 7.8 ohm. 85 mm across, 55 mm deep, 1-3/8\"-18 screw-on, 0.2 L displacement, 0.9 kg. Parts Express 293-822."
+    },
+    {
+      "k": "CD:Lavoce DF10.172KS", "b": "Lavoce", "m": "DF10.172KS", "type": "cd", "size": 1, "mag": "ferrite",
+      "src": "Lavoce datasheet (fitted)", "url": "https://en.toutlehautparleur.com/media/catalog/product/datasheet/lavoce/DF10.172KS-8.pdf",
+      "Re": 6.6, "Le": 0.08, "Bl": 3.83, "Sd": 15.5, "Mmd": 0.45, "Cms": 6.24e-5, "Rms": 1.26, "Vtc": 0.5,
+      "Exit": 25, "ExitL": 15, "Z": 8, "Pe": 60,
+      "dims": { "outer_dia": 115, "depth_total": 66, "nose": 15, "body": 51 },
+      "fit": "The sheet gives a 44.4 mm edgewound CCA coil, 1.75 T, Le 0.08 mH, and its response and impedance on Lavoce's HD1003 horn (108.5 dB at 2.83 V, 1 m; impedance peaks about 17 ohm at 760 Hz and 16 ohm at 1.8 kHz), but no Bl or moving mass. Re 6.6 from the impedance curve's low end; Sd for its 44 mm dome; a polyimide diaphragm of about 0.45 g resonating near 950 Hz with its back chamber (assumed, as for the DN10.172KS); then Rms and Bl set so this model on the HD1003 matches the sheet's first impedance peak and its 2-6 kHz level (107.8 dB). Within about 2 dB of the sheet from 1.3 to 5 kHz; the same limits as the DN10.172KS below 900 Hz and above 6 kHz.",
+      "notes": "1 inch exit, 1.7 in (44.4 mm) edgewound CCA coil on Kapton, polyimide diaphragm and surround, ferrite (114 mm). 108.5 dB (2.83 V, 1 m, HD1003 horn, 1-20 kHz), 1-20 kHz, 60 W AES / 120 W program with a 1.6 kHz 12 dB/oct high-pass, 1.6 kHz lowest crossover, minimum impedance 7.3 ohm. 115 mm across, 66 mm deep, 1-3/8\"-18 screw-on, 0.4 L displacement, 1.7 kg. Parts Express 293-826."
+    }
+  ]
+}

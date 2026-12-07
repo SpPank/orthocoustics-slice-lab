@@ -1,0 +1,4152 @@
+[
+ {
+  "brand": "Beyma",
+  "model": "12BR70",
+  "sku": "253-075",
+  "url": "https://www.parts-express.com/Beyma-12BR70-12-Subwoofer-8-Ohm-253-075",
+  "pe_title": "Beyma 12BR70 12\" Subwoofer 8 Ohm",
+  "price_usd": 135.59,
+  "size_in": 12.0,
+  "nominal_ohms": 8.0,
+  "Fs": 31.0,
+  "Re": 5.6,
+  "Le_mH": 0.8,
+  "Qms": 4.4,
+  "Qes": 0.56,
+  "Qts": 0.5,
+  "Vas_L": 141.87,
+  "Sd_cm2": 540.0,
+  "Mms_g": 74.0,
+  "Bl": 12.1,
+  "Cms_mm_per_N": 3.45,
+  "Xmax_mm": 8.0,
+  "Pe_W": 125.0,
+  "SPL_dB": 93.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "93dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-075--12br70-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE Mms 7.4g does not match the spec sheet moving mass 0.074 kg (74 g) under any unit reading - PE value looks garbled",
+   "PE Cms 3.45mm/N does not match the spec sheet 345 um/N (0.345 mm/N) under any unit reading - PE value looks garbled",
+   "spec sheet differs materially from PE page: Mms_g 7.4 (PE) vs 74 (sheet), Cms_mm_per_N 3.45 (PE) vs 0.345 (sheet)",
+   "spec sheet rates power capacity as 125 W RMS (not AES like the other Beyma sheets)",
+   "Mms_g corrected from 7.4 to 74.0 per the spec sheet (Parts Express value is off by a unit/digit)"
+  ],
+  "dims": {
+   "outer_dia": 312,
+   "cutout_dia": 278,
+   "cutout_dia_rear": null,
+   "bolt_circle": 294.5,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.5,
+   "depth_total": 134,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 50.8,
+   "basket_dia": 278
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-075--beyma-12br70-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; flange thickness not dimensioned; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-12BR70.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     50.8
+    ],
+    "dims.basket_dia": [
+     null,
+     278
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-12BR70.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "12BR70",
+  "sku": "253-075",
+  "url": "https://www.parts-express.com/Beyma-12BR70-12-Subwoofer-8-Ohm-253-075",
+  "pe_title": "Beyma 12BR70 12\" Subwoofer 8 Ohm",
+  "price_usd": 135.59,
+  "size_in": 12.0,
+  "nominal_ohms": 8.0,
+  "Fs": 31.0,
+  "Re": 5.6,
+  "Le_mH": 0.8,
+  "Qms": 4.4,
+  "Qes": 0.56,
+  "Qts": 0.5,
+  "Vas_L": 142.0,
+  "Sd_cm2": 540,
+  "Mms_g": 74.0,
+  "Bl": 12.1,
+  "Cms_mm_per_N": 0.345,
+  "Xmax_mm": 8.0,
+  "Pe_W": 125.0,
+  "SPL_dB": 93.0,
+  "source": "spec_sheet",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "93dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-075--12br70-spec-sheet.pdf",
+  "drawing_url": null,
+  "diffs": {
+   "Mms_g": [
+    7.4,
+    74.0
+   ],
+   "Cms_mm_per_N": [
+    3.45,
+    0.345
+   ]
+  },
+  "data_warnings": [
+   "PE Mms 7.4g does not match the spec sheet moving mass 0.074 kg (74 g) under any unit reading - PE value looks garbled",
+   "PE Cms 3.45mm/N does not match the spec sheet 345 um/N (0.345 mm/N) under any unit reading - PE value looks garbled",
+   "spec sheet differs materially from PE page: Mms_g 7.4 (PE) vs 74 (sheet), Cms_mm_per_N 3.45 (PE) vs 0.345 (sheet)",
+   "spec sheet rates power capacity as 125 W RMS (not AES like the other Beyma sheets)"
+  ],
+  "dims": {
+   "outer_dia": 312,
+   "cutout_dia": 278,
+   "cutout_dia_rear": null,
+   "bolt_circle": 294.5,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.5,
+   "depth_total": 134,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 50.8,
+   "basket_dia": 278
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-075--beyma-12br70-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; flange thickness not dimensioned; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-12BR70.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     50.8
+    ],
+    "dims.basket_dia": [
+     null,
+     278
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-12BR70.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "8MC500Nd",
+  "sku": "253-011",
+  "url": "https://www.parts-express.com/Beyma-8MC500Nd-MC-Series-8-Neo-Woofer-8-ohm-253-011",
+  "pe_title": "Beyma 8MC500Nd MC Series 8\" Neo Woofer 8 Ohm",
+  "price_usd": 267.77,
+  "size_in": 8.0,
+  "nominal_ohms": 8.0,
+  "Fs": 69.0,
+  "Re": 5.3,
+  "Le_mH": 0.5,
+  "Qms": 2.6,
+  "Qes": 0.19,
+  "Qts": 0.18,
+  "Vas_L": 15.86,
+  "Sd_cm2": 220,
+  "Mms_g": 23.0,
+  "Bl": 16.7,
+  "Cms_mm_per_N": 0.231,
+  "Xmax_mm": 5.0,
+  "Pe_W": 500.0,
+  "SPL_dB": 98.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "98dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-011--8mc500nd-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.022cm² (value is in m^2, mislabelled cm^2); converted to 220 cm^2",
+   "PE lists Mms as 0.023g (value is in kg, mislabelled g); converted to 23 g",
+   "PE lists Cms as 231mm/N (value is in um/N, mislabelled mm/N); converted to 0.231 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 212,
+   "cutout_dia": 182,
+   "cutout_dia_rear": null,
+   "bolt_circle": 195,
+   "bolt_count": 8,
+   "bolt_hole_dia": 5.5,
+   "depth_total": 100,
+   "flange_thickness": 11,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 63.5,
+   "basket_dia": 182
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-011--beyma-8mc500nd-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 89 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published; bolt holes are slots 5.5 x 9 mm (bolt_hole_dia = slot width)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-8MC500Nd.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     63.5
+    ],
+    "dims.basket_dia": [
+     null,
+     182
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-8MC500Nd.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "8P300Fe/N",
+  "sku": "253-036",
+  "url": "https://www.parts-express.com/Beyma-8P300Fe-N-P200-Series-8-Midbass-Woofer-8-Ohm-253-036",
+  "pe_title": "Beyma 8P300Fe/N P200 Series 8\" Midbass Woofer 8 Ohm",
+  "price_usd": 137.13,
+  "size_in": 8.0,
+  "nominal_ohms": 8.0,
+  "Fs": 53.0,
+  "Re": 5.2,
+  "Le_mH": 0.4,
+  "Qms": 14.3,
+  "Qes": 0.32,
+  "Qts": 0.31,
+  "Vas_L": 24.92,
+  "Sd_cm2": 220,
+  "Mms_g": 25.0,
+  "Bl": 11.6,
+  "Cms_mm_per_N": 0.362,
+  "Xmax_mm": 6.0,
+  "Pe_W": 300.0,
+  "SPL_dB": 94.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "94dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-036--8p300fen-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.022cm² (value is in m^2, mislabelled cm^2); converted to 220 cm^2",
+   "PE lists Mms as 0.025g (value is in kg, mislabelled g); converted to 25 g",
+   "PE lists Cms as 362mm/N (value is in um/N, mislabelled mm/N); converted to 0.362 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 212,
+   "cutout_dia": 181,
+   "cutout_dia_rear": null,
+   "bolt_circle": 198,
+   "bolt_count": 8,
+   "bolt_hole_dia": 5,
+   "depth_total": 97,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 63.5,
+   "basket_dia": 181
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-036--beyma-8p300fe-n-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; flange thickness not dimensioned; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-8P300FeN.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     63.5
+    ],
+    "dims.basket_dia": [
+     null,
+     181
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-8P300FeN.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "12P80Nd/V2",
+  "sku": "253-007",
+  "url": "https://www.parts-express.com/Beyma-12P80Nd-V2-P80-Series-12-Neo-Subwoofer-8-Ohm-253-007",
+  "pe_title": "Beyma 12P80Nd/V2 P80 Series 12\" Neo Subwoofer 8 Ohm",
+  "price_usd": 502.11,
+  "size_in": 12.0,
+  "nominal_ohms": 8.0,
+  "Fs": 47.0,
+  "Re": 5.0,
+  "Le_mH": 0.9,
+  "Qms": 5.2,
+  "Qes": 0.2,
+  "Qts": 0.19,
+  "Vas_L": 65.13,
+  "Sd_cm2": 550,
+  "Mms_g": 74.0,
+  "Bl": 23.7,
+  "Cms_mm_per_N": 0.152,
+  "Xmax_mm": 7.5,
+  "Pe_W": 700.0,
+  "SPL_dB": 100.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "100dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-007--12p80ndv2-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.055cm² (value is in m^2, mislabelled cm^2); converted to 550 cm^2",
+   "PE lists Mms as 0.074g (value is in kg, mislabelled g); converted to 74 g",
+   "PE lists Cms as 152mm/N (value is in um/N, mislabelled mm/N); converted to 0.152 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 312,
+   "cutout_dia": 283,
+   "cutout_dia_rear": null,
+   "bolt_circle": 298,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7,
+   "depth_total": 132,
+   "flange_thickness": 12,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 101.6,
+   "basket_dia": 283
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-007--beyma-12p80nd-v2-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 120 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-12P80NdV2.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     101.6
+    ],
+    "dims.basket_dia": [
+     null,
+     283
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-12P80NdV2.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "12P80Fe/V2",
+  "sku": "253-006",
+  "url": "https://www.parts-express.com/Beyma-12P80Fe-V2-P80-Series-12-Subwoofer-8-Ohm-253-006",
+  "pe_title": "Beyma 12P80Fe/V2 P80 Series 12\" Subwoofer 8 Ohm",
+  "price_usd": 331.05,
+  "size_in": 12.0,
+  "nominal_ohms": 8.0,
+  "Fs": 48.0,
+  "Re": 5.0,
+  "Le_mH": 1.1,
+  "Qms": 6.5,
+  "Qes": 0.22,
+  "Qts": 0.21,
+  "Vas_L": 60.88,
+  "Sd_cm2": 550,
+  "Mms_g": 76.0,
+  "Bl": 23.0,
+  "Cms_mm_per_N": 0.143,
+  "Xmax_mm": 7.5,
+  "Pe_W": 700.0,
+  "SPL_dB": 99.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "99dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-006--12p80fev2-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.055cm² (value is in m^2, mislabelled cm^2); converted to 550 cm^2",
+   "PE lists Mms as 0.076g (value is in kg, mislabelled g); converted to 76 g",
+   "PE lists Cms as 143mm/N (value is in um/N, mislabelled mm/N); converted to 0.143 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 312,
+   "cutout_dia": 283,
+   "cutout_dia_rear": null,
+   "bolt_circle": 298,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7,
+   "depth_total": 135,
+   "flange_thickness": 12,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 101.6,
+   "basket_dia": 283
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-006--beyma-12p80fe-v2-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 123 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-12P80FeV2.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     101.6
+    ],
+    "dims.basket_dia": [
+     null,
+     283
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-12P80FeV2.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "15LEX1000Fe",
+  "sku": "253-043",
+  "url": "https://www.parts-express.com/Beyma-15LEX1000Fe-LEX-Series-15-Subwoofer-8-Ohm-253-043",
+  "pe_title": "Beyma 15LEX1000Fe LEX Series 15\" Subwoofer 8 Ohm",
+  "price_usd": 341.59,
+  "size_in": 15.0,
+  "nominal_ohms": 8.0,
+  "Fs": 41.0,
+  "Re": 5.4,
+  "Le_mH": 1.7,
+  "Qms": 5.1,
+  "Qes": 0.37,
+  "Qts": 0.34,
+  "Vas_L": 116.1,
+  "Sd_cm2": 880,
+  "Mms_g": 142.0,
+  "Bl": 23.2,
+  "Cms_mm_per_N": 0.106,
+  "Xmax_mm": 11.0,
+  "Pe_W": 1000.0,
+  "SPL_dB": 97.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "97dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-043--15lex1000fe-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.088cm² (value is in m^2, mislabelled cm^2); converted to 880 cm^2",
+   "PE lists Mms as 0.142g (value is in kg, mislabelled g); converted to 142 g",
+   "PE lists Cms as 106mm/N (value is in um/N, mislabelled mm/N); converted to 0.106 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 393,
+   "cutout_dia": 352,
+   "cutout_dia_rear": null,
+   "bolt_circle": 373,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7,
+   "depth_total": 182,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 5,
+   "vc_dia": 88.9,
+   "basket_dia": 352
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-043--beyma-15lex1000fe-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; flange thickness not dimensioned; bolt_count from PE '# Mounting Holes' (matches drawing); displacement_L = volume displaced by driver from the spec sheet; displacement 5.0 L; bolt holes are slots 7 x 10 mm (bolt_hole_dia = slot width)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-15LEX1000Fe.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     88.9
+    ],
+    "dims.basket_dia": [
+     null,
+     352
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-15LEX1000Fe.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "15P80Nd",
+  "sku": "253-009",
+  "url": "https://www.parts-express.com/Beyma-15P80Nd-P80-Series-15-Neo-Subwoofer-8-Ohm-253-009",
+  "pe_title": "Beyma 15P80Nd P80 Series 15\" Neo Subwoofer 8 Ohm",
+  "price_usd": 535.01,
+  "size_in": 15.0,
+  "nominal_ohms": 8.0,
+  "Fs": 39.0,
+  "Re": 5.1,
+  "Le_mH": 0.8,
+  "Qms": 5.1,
+  "Qes": 0.22,
+  "Qts": 0.21,
+  "Vas_L": 184.06,
+  "Sd_cm2": 880,
+  "Mms_g": 98.0,
+  "Bl": 23.8,
+  "Cms_mm_per_N": 0.168,
+  "Xmax_mm": 7.5,
+  "Pe_W": 800.0,
+  "SPL_dB": 101.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "101dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-009--15p80nd-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.088cm² (value is in m^2, mislabelled cm^2); converted to 880 cm^2",
+   "PE lists Mms as 0.098g (value is in kg, mislabelled g); converted to 98 g",
+   "PE lists Cms as 168mm/N (value is in um/N, mislabelled mm/N); converted to 0.168 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 388,
+   "cutout_dia": 352,
+   "cutout_dia_rear": null,
+   "bolt_circle": 370,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.8,
+   "depth_total": 161,
+   "flange_thickness": 16,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 101.6,
+   "basket_dia": 352
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-009--beyma-15p80nd-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 145 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-15P80Nd.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     101.6
+    ],
+    "dims.basket_dia": [
+     null,
+     352
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-15P80Nd.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "8G40",
+  "sku": "253-003",
+  "url": "https://www.parts-express.com/Beyma-8G40-G40-Series-8-Woofer-8-Ohm-253-003",
+  "pe_title": "Beyma 8G40 G40 Series 8\" Woofer 8 Ohm",
+  "price_usd": 134.03,
+  "size_in": 8.0,
+  "nominal_ohms": 8.0,
+  "Fs": 70.0,
+  "Re": 6.0,
+  "Le_mH": 1.3,
+  "Qms": 6.8,
+  "Qes": 0.38,
+  "Qts": 0.36,
+  "Vas_L": 16.99,
+  "Sd_cm2": 220,
+  "Mms_g": 21.0,
+  "Bl": 12.2,
+  "Cms_mm_per_N": 0.246,
+  "Xmax_mm": 6.5,
+  "Pe_W": 250.0,
+  "SPL_dB": 95.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "95dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-003--8g40-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.022cm² (value is in m^2, mislabelled cm^2); converted to 220 cm^2",
+   "PE lists Mms as 0.021g (value is in kg, mislabelled g); converted to 21 g",
+   "PE lists Cms as 246mm/N (value is in um/N, mislabelled mm/N); converted to 0.246 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 212,
+   "cutout_dia": 181,
+   "cutout_dia_rear": null,
+   "bolt_circle": 198,
+   "bolt_count": 8,
+   "bolt_hole_dia": 5,
+   "depth_total": 96,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 63.5,
+   "basket_dia": 181
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-003--beyma-8g40-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; flange thickness not dimensioned; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-speakers-data-sheet-low-mid-frequency-8G40.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     63.5
+    ],
+    "dims.basket_dia": [
+     null,
+     181
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-speakers-data-sheet-low-mid-frequency-8G40.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "8G40",
+  "sku": "253-003",
+  "url": "https://www.parts-express.com/Beyma-8G40-G40-Series-8-Woofer-8-Ohm-253-003",
+  "pe_title": "Beyma 8G40 G40 Series 8\" Woofer 8 Ohm",
+  "price_usd": 134.03,
+  "size_in": 8.0,
+  "nominal_ohms": 8.0,
+  "Fs": 70.0,
+  "Re": 6.1,
+  "Le_mH": 1.3,
+  "Qms": 6.8,
+  "Qes": 0.38,
+  "Qts": 0.36,
+  "Vas_L": 17.0,
+  "Sd_cm2": 220,
+  "Mms_g": 21.0,
+  "Bl": 12.2,
+  "Cms_mm_per_N": 0.246,
+  "Xmax_mm": 6.5,
+  "Pe_W": 250.0,
+  "SPL_dB": 95.0,
+  "source": "spec_sheet",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "95dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-003--8g40-spec-sheet.pdf",
+  "drawing_url": null,
+  "diffs": {
+   "Re": [
+    6.0,
+    6.1
+   ]
+  },
+  "data_warnings": [
+   "PE lists Sd as 0.022cm² (value is in m^2, mislabelled cm^2); converted to 220 cm^2",
+   "PE lists Mms as 0.021g (value is in kg, mislabelled g); converted to 21 g",
+   "PE lists Cms as 246mm/N (value is in um/N, mislabelled mm/N); converted to 0.246 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 212,
+   "cutout_dia": 181,
+   "cutout_dia_rear": null,
+   "bolt_circle": 198,
+   "bolt_count": 8,
+   "bolt_hole_dia": 5,
+   "depth_total": 96,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 63.5,
+   "basket_dia": 181
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-003--beyma-8g40-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; flange thickness not dimensioned; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-speakers-data-sheet-low-mid-frequency-8G40.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     63.5
+    ],
+    "dims.basket_dia": [
+     null,
+     181
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-speakers-data-sheet-low-mid-frequency-8G40.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "18LEX1600Fe",
+  "sku": "253-051",
+  "url": "https://www.parts-express.com/Beyma-18LEX1600Fe-LEX-Series-18-Subwoofer-8-Ohm-253-051",
+  "pe_title": "Beyma 18LEX1600Fe LEX Series 18\" Subwoofer 8 Ohm",
+  "price_usd": 467.43,
+  "size_in": 18.0,
+  "nominal_ohms": 8.0,
+  "Fs": 34.0,
+  "Re": 5.3,
+  "Le_mH": 1.7,
+  "Qms": 7.4,
+  "Qes": 0.4,
+  "Qts": 0.38,
+  "Vas_L": 188.02,
+  "Sd_cm2": 1255,
+  "Mms_g": 252.0,
+  "Bl": 26.9,
+  "Cms_mm_per_N": 0.085,
+  "Xmax_mm": 13.0,
+  "Pe_W": 1600.0,
+  "SPL_dB": 97.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "97dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-051--18lex1600fe-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.1255cm² (value is in m^2, mislabelled cm^2); converted to 1255 cm^2",
+   "PE lists Mms as 0.252g (value is in kg, mislabelled g); converted to 252 g",
+   "PE lists Cms as 85mm/N (value is in um/N, mislabelled mm/N); converted to 0.085 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 462,
+   "cutout_dia": 415,
+   "cutout_dia_rear": null,
+   "bolt_circle": 440,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7,
+   "depth_total": 233,
+   "flange_thickness": 21,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 8,
+   "vc_dia": 101.6,
+   "basket_dia": 415
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-051--beyma-18lex1600fe-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 212 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); displacement_L = volume displaced by driver from the spec sheet; displacement 8.0 L",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-18LEX1600Fe.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     101.6
+    ],
+    "dims.basket_dia": [
+     null,
+     415
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-18LEX1600Fe.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "10CMV2",
+  "sku": "253-028",
+  "url": "https://www.parts-express.com/Beyma-10CMV2-10-Woofer-8-Ohm-253-028",
+  "pe_title": "Beyma 10CMV2 10\" Woofer 8 Ohm",
+  "price_usd": 81.98,
+  "size_in": 10.0,
+  "nominal_ohms": 8.0,
+  "Fs": 52.0,
+  "Re": 5.9,
+  "Le_mH": 0.8,
+  "Qms": 3.8,
+  "Qes": 0.47,
+  "Qts": 0.42,
+  "Vas_L": 43.89,
+  "Sd_cm2": 380,
+  "Mms_g": 42.0,
+  "Bl": 13.4,
+  "Cms_mm_per_N": 0.216,
+  "Xmax_mm": 6.5,
+  "Pe_W": 250.0,
+  "SPL_dB": 95.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "95dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-028--10cmv2-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.038cm² (value is in m^2, mislabelled cm^2); converted to 380 cm^2",
+   "PE lists Mms as 0.042g (value is in kg, mislabelled g); converted to 42 g",
+   "PE lists Cms as 216mm/N (value is in um/N, mislabelled mm/N); converted to 0.216 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 258,
+   "cutout_dia": 230,
+   "cutout_dia_rear": null,
+   "bolt_circle": 241,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.5,
+   "depth_total": 115,
+   "flange_thickness": null,
+   "magnet_dia": 134,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 38.1,
+   "basket_dia": 230
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-028--beyma-10cmv2-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; flange thickness not dimensioned; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published; magnet_dia = motor diameter dimensioned on the side view; sheet is image-only (scanned) - read visually; magnet dia 134 mm dimensioned; bolt holes appear as 6.5 mm slots",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-speakers-data-sheet-low-mid-frequency-10CMV2.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     38.1
+    ],
+    "dims.basket_dia": [
+     null,
+     230
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-speakers-data-sheet-low-mid-frequency-10CMV2.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "10MC700Nd",
+  "sku": "253-013",
+  "url": "https://www.parts-express.com/Beyma-10MC700Nd-MC-Series-10-Neo-Woofer-8-Ohm-253-013",
+  "pe_title": "Beyma 10MC700Nd MC Series 10\" Neo Woofer 8 Ohm",
+  "price_usd": 353.64,
+  "size_in": 10.0,
+  "nominal_ohms": 8.0,
+  "Fs": 63.0,
+  "Re": 5.2,
+  "Le_mH": 1.0,
+  "Qms": 3.8,
+  "Qes": 0.24,
+  "Qts": 0.22,
+  "Vas_L": 20.1,
+  "Sd_cm2": 350,
+  "Mms_g": 54.0,
+  "Bl": 21.8,
+  "Cms_mm_per_N": 0.115,
+  "Xmax_mm": 7.0,
+  "Pe_W": 700.0,
+  "SPL_dB": 97.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "97dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-013--10mc700nd-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.035cm² (value is in m^2, mislabelled cm^2); converted to 350 cm^2",
+   "PE lists Mms as 0.054g (value is in kg, mislabelled g); converted to 54 g",
+   "PE lists Cms as 115mm/N (value is in um/N, mislabelled mm/N); converted to 0.115 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 261,
+   "cutout_dia": 228,
+   "cutout_dia_rear": null,
+   "bolt_circle": 243.5,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.5,
+   "depth_total": 127,
+   "flange_thickness": 11,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 76.2,
+   "basket_dia": 228
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-013--beyma-10mc700nd-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 116 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-10MC700Nd.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     76.2
+    ],
+    "dims.basket_dia": [
+     null,
+     228
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-10MC700Nd.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "10NMFS",
+  "sku": "253-087",
+  "url": "https://www.parts-express.com/Beyma-10NMFS-NMF-Series-10-Carbon-Fiber-Cone-Woofer-8-Ohm-253-087",
+  "pe_title": "Beyma 10NMFS NMF Series 10\" Carbon Fiber Cone Woofer 8 Ohm",
+  "price_usd": 435.09,
+  "size_in": 10.0,
+  "nominal_ohms": 8.0,
+  "Fs": 35.0,
+  "Re": 5.9,
+  "Le_mH": 1.49,
+  "Qms": 5.9,
+  "Qes": 0.45,
+  "Qts": 0.42,
+  "Vas_L": 45.02,
+  "Sd_cm2": 370,
+  "Mms_g": 89.0,
+  "Bl": 16.0,
+  "Cms_mm_per_N": 0.233,
+  "Xmax_mm": 14.5,
+  "Pe_W": 350.0,
+  "SPL_dB": 90.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "90dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-087--10nmfs-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.037cm² (value is in m^2, mislabelled cm^2); converted to 370 cm^2",
+   "PE lists Mms as 0.089g (value is in kg, mislabelled g); converted to 89 g",
+   "PE lists Cms as 233mm/N (value is in um/N, mislabelled mm/N); converted to 0.233 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 279,
+   "cutout_dia": 229,
+   "cutout_dia_rear": null,
+   "bolt_circle": 260.5,
+   "bolt_count": 8,
+   "bolt_hole_dia": 5.5,
+   "depth_total": 172.8,
+   "flange_thickness": 14.8,
+   "magnet_dia": 165,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 63.5,
+   "basket_dia": 229
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-087--beyma-10nmfs-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 158 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published; magnet_dia = motor diameter dimensioned on the side view; octagonal frame; flange 14.8 mm dimensioned; magnet dia 165 mm",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-10NMFS.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     63.5
+    ],
+    "dims.basket_dia": [
+     null,
+     229
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-10NMFS.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "18LEX1000Fe",
+  "sku": "253-047",
+  "url": "https://www.parts-express.com/Beyma-18LEX1000Fe-LEX-Series-18-Subwoofer-8-Ohm-253-047",
+  "pe_title": "Beyma 18LEX1000Fe LEX Series 18\" Subwoofer 8 Ohm",
+  "price_usd": 378.38,
+  "size_in": 18.0,
+  "nominal_ohms": 8.0,
+  "Fs": 34.0,
+  "Re": 5.4,
+  "Le_mH": 1.9,
+  "Qms": 7.3,
+  "Qes": 0.39,
+  "Qts": 0.38,
+  "Vas_L": 250.04,
+  "Sd_cm2": 1255,
+  "Mms_g": 196.0,
+  "Bl": 23.8,
+  "Cms_mm_per_N": 5.7,
+  "Xmax_mm": 11.0,
+  "Pe_W": 1000.0,
+  "SPL_dB": 98.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "98dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-047--18lex1000fe-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.1255cm² (value is in m^2, mislabelled cm^2); converted to 1255 cm^2",
+   "PE lists Mms as 0.196g (value is in kg, mislabelled g); converted to 196 g",
+   "PE Cms 5.7mm/N does not match the spec sheet 111 um/N (0.111 mm/N) under any unit reading - PE value looks garbled",
+   "spec sheet differs materially from PE page: Cms_mm_per_N 5.7 (PE) vs 0.111 (sheet)"
+  ],
+  "dims": {
+   "outer_dia": 462,
+   "cutout_dia": 415,
+   "cutout_dia_rear": null,
+   "bolt_circle": 440,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7,
+   "depth_total": 224,
+   "flange_thickness": 20,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 7.5,
+   "vc_dia": 88.9,
+   "basket_dia": 415
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-047--beyma-18lex1000fe-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 204 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); displacement_L = volume displaced by driver from the spec sheet; displacement 7.5 L",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-18LEX1000Fe.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     88.9
+    ],
+    "dims.basket_dia": [
+     null,
+     415
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-18LEX1000Fe.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "18LEX1000Fe",
+  "sku": "253-047",
+  "url": "https://www.parts-express.com/Beyma-18LEX1000Fe-LEX-Series-18-Subwoofer-8-Ohm-253-047",
+  "pe_title": "Beyma 18LEX1000Fe LEX Series 18\" Subwoofer 8 Ohm",
+  "price_usd": 378.38,
+  "size_in": 18.0,
+  "nominal_ohms": 8.0,
+  "Fs": 34.0,
+  "Re": 5.4,
+  "Le_mH": 1.9,
+  "Qms": 7.3,
+  "Qes": 0.39,
+  "Qts": 0.38,
+  "Vas_L": 250.0,
+  "Sd_cm2": 1255,
+  "Mms_g": 196.0,
+  "Bl": 23.8,
+  "Cms_mm_per_N": 0.111,
+  "Xmax_mm": 11.0,
+  "Pe_W": 1000.0,
+  "SPL_dB": 98.0,
+  "source": "spec_sheet",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "98dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-047--18lex1000fe-spec-sheet.pdf",
+  "drawing_url": null,
+  "diffs": {
+   "Cms_mm_per_N": [
+    5.7,
+    0.111
+   ]
+  },
+  "data_warnings": [
+   "PE lists Sd as 0.1255cm² (value is in m^2, mislabelled cm^2); converted to 1255 cm^2",
+   "PE lists Mms as 0.196g (value is in kg, mislabelled g); converted to 196 g",
+   "PE Cms 5.7mm/N does not match the spec sheet 111 um/N (0.111 mm/N) under any unit reading - PE value looks garbled",
+   "spec sheet differs materially from PE page: Cms_mm_per_N 5.7 (PE) vs 0.111 (sheet)"
+  ],
+  "dims": {
+   "outer_dia": 462,
+   "cutout_dia": 415,
+   "cutout_dia_rear": null,
+   "bolt_circle": 440,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7,
+   "depth_total": 224,
+   "flange_thickness": 20,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 7.5,
+   "vc_dia": 88.9,
+   "basket_dia": 415
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-047--beyma-18lex1000fe-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 204 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); displacement_L = volume displaced by driver from the spec sheet; displacement 7.5 L",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-18LEX1000Fe.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     88.9
+    ],
+    "dims.basket_dia": [
+     null,
+     415
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-18LEX1000Fe.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "8NMFW",
+  "sku": "253-086",
+  "url": "https://www.parts-express.com/Beyma-8NMFW-NMF-Series-8-Carbon-Fiber-Cone-Woofer-8-Ohm-253-086",
+  "pe_title": "Beyma 8NMFW NMF Series 8\" Carbon Fiber Cone Woofer 8 Ohm",
+  "price_usd": 306.31,
+  "size_in": 8.0,
+  "nominal_ohms": 8.0,
+  "Fs": 37.0,
+  "Re": 5.7,
+  "Le_mH": 1.1,
+  "Qms": 7.6,
+  "Qes": 0.36,
+  "Qts": 0.34,
+  "Vas_L": 26.9,
+  "Sd_cm2": 227,
+  "Mms_g": 48.0,
+  "Bl": 13.4,
+  "Cms_mm_per_N": 0.376,
+  "Xmax_mm": 9.0,
+  "Pe_W": 200.0,
+  "SPL_dB": 90.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "90dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-086--8nmfw-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.0227cm² (value is in m^2, mislabelled cm^2); converted to 227 cm^2",
+   "PE lists Mms as 0.048g (value is in kg, mislabelled g); converted to 48 g",
+   "PE lists Cms as 376mm/N (value is in um/N, mislabelled mm/N); converted to 0.376 mm/N",
+   "PE page Qts 0.37 is larger than Qes 0.36 (impossible); sheet gives Qts 0.34"
+  ],
+  "dims": {
+   "outer_dia": 227,
+   "cutout_dia": 181,
+   "cutout_dia_rear": null,
+   "bolt_circle": 210,
+   "bolt_count": 8,
+   "bolt_hole_dia": 5.5,
+   "depth_total": 137,
+   "flange_thickness": 12,
+   "magnet_dia": 134,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 50.8,
+   "basket_dia": 181
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-086--beyma-8nmfw-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 125 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published; magnet_dia = motor diameter dimensioned on the side view; octagonal frame; flange 12 mm dimensioned; magnet dia 134 mm",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-8NMFW.pdf",
+   "changed": {
+    "Qts": [
+     0.37,
+     0.34
+    ],
+    "dims.vc_dia": [
+     null,
+     50.8
+    ],
+    "dims.basket_dia": [
+     null,
+     181
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-8NMFW.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing; Qts: our rows differ (product_page=0.37, spec_sheet=0.34)"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "8NMFW",
+  "sku": "253-086",
+  "url": "https://www.parts-express.com/Beyma-8NMFW-NMF-Series-8-Carbon-Fiber-Cone-Woofer-8-Ohm-253-086",
+  "pe_title": "Beyma 8NMFW NMF Series 8\" Carbon Fiber Cone Woofer 8 Ohm",
+  "price_usd": 306.31,
+  "size_in": 8.0,
+  "nominal_ohms": 8.0,
+  "Fs": 37.0,
+  "Re": 5.7,
+  "Le_mH": 1.1,
+  "Qms": 7.6,
+  "Qes": 0.36,
+  "Qts": 0.34,
+  "Vas_L": 27.0,
+  "Sd_cm2": 227,
+  "Mms_g": 48.0,
+  "Bl": 13.4,
+  "Cms_mm_per_N": 0.376,
+  "Xmax_mm": 9.0,
+  "Pe_W": 200.0,
+  "SPL_dB": 90.0,
+  "source": "spec_sheet",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "90dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-086--8nmfw-spec-sheet.pdf",
+  "drawing_url": null,
+  "diffs": {
+   "Qts": [
+    0.37,
+    0.34
+   ]
+  },
+  "data_warnings": [
+   "PE lists Sd as 0.0227cm² (value is in m^2, mislabelled cm^2); converted to 227 cm^2",
+   "PE lists Mms as 0.048g (value is in kg, mislabelled g); converted to 48 g",
+   "PE lists Cms as 376mm/N (value is in um/N, mislabelled mm/N); converted to 0.376 mm/N",
+   "PE page Qts 0.37 is larger than Qes 0.36 (impossible); sheet gives Qts 0.34"
+  ],
+  "dims": {
+   "outer_dia": 227,
+   "cutout_dia": 181,
+   "cutout_dia_rear": null,
+   "bolt_circle": 210,
+   "bolt_count": 8,
+   "bolt_hole_dia": 5.5,
+   "depth_total": 137,
+   "flange_thickness": 12,
+   "magnet_dia": 134,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 50.8,
+   "basket_dia": 181
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-086--beyma-8nmfw-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 125 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published; magnet_dia = motor diameter dimensioned on the side view; octagonal frame; flange 12 mm dimensioned; magnet dia 134 mm",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-8NMFW.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     50.8
+    ],
+    "dims.basket_dia": [
+     null,
+     181
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-8NMFW.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing; Qts: our rows differ (product_page=0.37, spec_sheet=0.34)"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "10MI100",
+  "sku": "253-039",
+  "url": "https://www.parts-express.com/Beyma-10MI100-MI100-Series-10-Midrange-Speaker-8-Ohm-253-039",
+  "pe_title": "Beyma 10MI100 MI100 Series 10\" Midrange Speaker 8 Ohm",
+  "price_usd": 225.23,
+  "size_in": 10.0,
+  "nominal_ohms": 8.0,
+  "Fs": 50.0,
+  "Re": 6.3,
+  "Le_mH": 0.9,
+  "Qms": 6.6,
+  "Qes": 0.22,
+  "Qts": 0.21,
+  "Vas_L": 54.09,
+  "Sd_cm2": 380,
+  "Mms_g": 38.0,
+  "Bl": 18.7,
+  "Cms_mm_per_N": 0.266,
+  "Xmax_mm": 4.5,
+  "Pe_W": 350.0,
+  "SPL_dB": 98.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "98dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-039--10mi100-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.038cm² (value is in m^2, mislabelled cm^2); converted to 380 cm^2",
+   "PE lists Mms as 0.038g (value is in kg, mislabelled g); converted to 38 g",
+   "PE lists Cms as 266mm/N (value is in um/N, mislabelled mm/N); converted to 0.266 mm/N",
+   "PE/Beyma class this as a midrange (MI100 series), included as a large-cone midbass/midrange"
+  ],
+  "dims": {
+   "outer_dia": 260.5,
+   "cutout_dia": 228,
+   "cutout_dia_rear": null,
+   "bolt_circle": 243.5,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.6,
+   "depth_total": 122,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 3,
+   "vc_dia": 76.2,
+   "basket_dia": 228
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-039--beyma-10mi100-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; flange thickness not dimensioned; bolt_count from PE '# Mounting Holes' (matches drawing); displacement_L = volume displaced by driver from the spec sheet; displacement 3.0 L",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-10MI100.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     76.2
+    ],
+    "dims.basket_dia": [
+     null,
+     228
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-10MI100.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "12MCB700",
+  "sku": "253-021",
+  "url": "https://www.parts-express.com/Beyma-12MCB700-MCB-Series-12-Subwoofer-8-Ohm-253-021",
+  "pe_title": "Beyma 12MCB700 MCB Series 12\" Subwoofer 8 Ohm",
+  "price_usd": 238.74,
+  "size_in": 12.0,
+  "nominal_ohms": 8.0,
+  "Fs": 51.0,
+  "Re": 5.4,
+  "Le_mH": 0.9,
+  "Qms": 3.9,
+  "Qes": 0.29,
+  "Qts": 0.27,
+  "Vas_L": 59.5,
+  "Sd_cm2": 550,
+  "Mms_g": 69.0,
+  "Bl": 20.4,
+  "Cms_mm_per_N": 0.139,
+  "Xmax_mm": 7.0,
+  "Pe_W": 700.0,
+  "SPL_dB": 98.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "98dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-021--12mcb700-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.055cm² (value is in m^2, mislabelled cm^2); converted to 550 cm^2",
+   "PE lists Mms as 0.069g (value is in kg, mislabelled g); converted to 69 g",
+   "PE lists Cms as 139mm/N (value is in um/N, mislabelled mm/N); converted to 0.139 mm/N",
+   "spec sheet differs materially from PE page: Vas_L 13.31 (PE) vs 59.5 (sheet)",
+   "Vas_L corrected from 13.31 to 59.5 per the spec sheet (Parts Express value is off by a unit/digit)"
+  ],
+  "dims": {
+   "outer_dia": 312,
+   "cutout_dia": 278,
+   "cutout_dia_rear": null,
+   "bolt_circle": 294.5,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.5,
+   "depth_total": 145,
+   "flange_thickness": 12,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 76.2,
+   "basket_dia": 278
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-021--beyma-12mcb700-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 133 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-12MCB700.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     76.2
+    ],
+    "dims.basket_dia": [
+     null,
+     278
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-12MCB700.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "12MCB700",
+  "sku": "253-021",
+  "url": "https://www.parts-express.com/Beyma-12MCB700-MCB-Series-12-Subwoofer-8-Ohm-253-021",
+  "pe_title": "Beyma 12MCB700 MCB Series 12\" Subwoofer 8 Ohm",
+  "price_usd": 238.74,
+  "size_in": 12.0,
+  "nominal_ohms": 8.0,
+  "Fs": 51.0,
+  "Re": 5.4,
+  "Le_mH": 0.9,
+  "Qms": 3.9,
+  "Qes": 0.29,
+  "Qts": 0.27,
+  "Vas_L": 59.5,
+  "Sd_cm2": 550,
+  "Mms_g": 69.0,
+  "Bl": 20.4,
+  "Cms_mm_per_N": 0.139,
+  "Xmax_mm": 7.0,
+  "Pe_W": 700.0,
+  "SPL_dB": 98.0,
+  "source": "spec_sheet",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "98dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-021--12mcb700-spec-sheet.pdf",
+  "drawing_url": null,
+  "diffs": {
+   "Vas_L": [
+    13.31,
+    59.5
+   ]
+  },
+  "data_warnings": [
+   "PE lists Sd as 0.055cm² (value is in m^2, mislabelled cm^2); converted to 550 cm^2",
+   "PE lists Mms as 0.069g (value is in kg, mislabelled g); converted to 69 g",
+   "PE lists Cms as 139mm/N (value is in um/N, mislabelled mm/N); converted to 0.139 mm/N",
+   "spec sheet differs materially from PE page: Vas_L 13.31 (PE) vs 59.5 (sheet)"
+  ],
+  "dims": {
+   "outer_dia": 312,
+   "cutout_dia": 278,
+   "cutout_dia_rear": null,
+   "bolt_circle": 294.5,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.5,
+   "depth_total": 145,
+   "flange_thickness": 12,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 76.2,
+   "basket_dia": 278
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-021--beyma-12mcb700-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 133 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-12MCB700.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     76.2
+    ],
+    "dims.basket_dia": [
+     null,
+     278
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-12MCB700.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "10MCB700",
+  "sku": "253-020",
+  "url": "https://www.parts-express.com/Beyma-10MCB700-MCB-Series-10-Midbass-Woofer-8-Ohm-253-020",
+  "pe_title": "Beyma 10MCB700 MCB Series 10\" Midbass Woofer 8 Ohm",
+  "price_usd": 232.28,
+  "size_in": 10.0,
+  "nominal_ohms": 8.0,
+  "Fs": 75.0,
+  "Re": 5.3,
+  "Le_mH": 0.9,
+  "Qms": 4.9,
+  "Qes": 0.35,
+  "Qts": 0.33,
+  "Vas_L": 13.31,
+  "Sd_cm2": 350,
+  "Mms_g": 55.0,
+  "Bl": 20.1,
+  "Cms_mm_per_N": 0.076,
+  "Xmax_mm": 7.0,
+  "Pe_W": 700.0,
+  "SPL_dB": 96.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "96dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-020--10mcb700-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE spec table omits Nominal Diameter; size taken from the PE title (10\")",
+   "PE lists Sd as 0.035cm² (value is in m^2, mislabelled cm^2); converted to 350 cm^2",
+   "PE lists Mms as 0.055g (value is in kg, mislabelled g); converted to 55 g",
+   "PE lists Cms as 76mm/N (value is in um/N, mislabelled mm/N); converted to 0.076 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 261,
+   "cutout_dia": 228,
+   "cutout_dia_rear": null,
+   "bolt_circle": 243.5,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.5,
+   "depth_total": 129,
+   "flange_thickness": 11,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 76.2,
+   "basket_dia": 228
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-020--beyma-10mcb700-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 118 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-10MCB700.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     76.2
+    ],
+    "dims.basket_dia": [
+     null,
+     228
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-10MCB700.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "15LEX1000Nd",
+  "sku": "253-044",
+  "url": "https://www.parts-express.com/Beyma-15LEX1000Nd-LEX-Series-15-Neo-Subwoofer-8-Ohm-253-044",
+  "pe_title": "Beyma 15LEX1000Nd LEX Series 15\" Neo Subwoofer 8 Ohm",
+  "price_usd": 419.37,
+  "size_in": 15.0,
+  "nominal_ohms": 8.0,
+  "Fs": 41.0,
+  "Re": 5.2,
+  "Le_mH": 1.1,
+  "Qms": 3.9,
+  "Qes": 0.41,
+  "Qts": 0.37,
+  "Vas_L": 112.98,
+  "Sd_cm2": 880,
+  "Mms_g": 147.0,
+  "Bl": 21.9,
+  "Cms_mm_per_N": 0.103,
+  "Xmax_mm": 11.0,
+  "Pe_W": 1000.0,
+  "SPL_dB": 97.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "97dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-044--15lex1000nd-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.088cm² (value is in m^2, mislabelled cm^2); converted to 880 cm^2",
+   "PE lists Mms as 0.147g (value is in kg, mislabelled g); converted to 147 g",
+   "PE lists Cms as 103mm/N (value is in um/N, mislabelled mm/N); converted to 0.103 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 393,
+   "cutout_dia": 352,
+   "cutout_dia_rear": null,
+   "bolt_circle": 373,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7,
+   "depth_total": 189,
+   "flange_thickness": 15,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 4.5,
+   "vc_dia": 88.9,
+   "basket_dia": 352
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-044--beyma-15lex1000nd-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 174 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); displacement_L = volume displaced by driver from the spec sheet; displacement 4.5 L; bolt holes are slots 7 x 10 mm (bolt_hole_dia = slot width)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-15LEX1000Nd.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     88.9
+    ],
+    "dims.basket_dia": [
+     null,
+     352
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-15LEX1000Nd.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "10MCS500",
+  "sku": "253-023",
+  "url": "https://www.parts-express.com/Beyma-10MCS500-MCS-Series-10-Subwoofer-8-Ohm-253-023",
+  "pe_title": "Beyma 10MCS500 MCS Series 10\" Midbass Woofer 8 Ohm",
+  "price_usd": 172.18,
+  "size_in": 10.0,
+  "nominal_ohms": 8.0,
+  "Fs": 65.0,
+  "Re": 5.6,
+  "Le_mH": 1.1,
+  "Qms": 10.1,
+  "Qes": 0.33,
+  "Qts": 0.31,
+  "Vas_L": 24.07,
+  "Sd_cm2": 350,
+  "Mms_g": 44.0,
+  "Bl": 17.6,
+  "Cms_mm_per_N": 0.136,
+  "Xmax_mm": 8.0,
+  "Pe_W": 500.0,
+  "SPL_dB": 96.5,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "96.5dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-023--10mcs500-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.035cm² (value is in m^2, mislabelled cm^2); converted to 350 cm^2",
+   "PE lists Mms as 0.044g (value is in kg, mislabelled g); converted to 44 g",
+   "PE lists Cms as 136mm/N (value is in um/N, mislabelled mm/N); converted to 0.136 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 258,
+   "cutout_dia": 230,
+   "cutout_dia_rear": null,
+   "bolt_circle": 241,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.5,
+   "depth_total": 125,
+   "flange_thickness": 7,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 63.5,
+   "basket_dia": 230
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-023--beyma-10mcs500-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 118 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published; bolt holes are slots 6.5 x 10 mm (bolt_hole_dia = slot width)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-10MCS500.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     63.5
+    ],
+    "dims.basket_dia": [
+     null,
+     230
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-10MCS500.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "12G40",
+  "sku": "253-005",
+  "url": "https://www.parts-express.com/Beyma-12G40-G40-Series-12-Subwoofer-8-Ohm-253-005",
+  "pe_title": "Beyma 12G40 G40 Series 12\" Subwoofer 8 Ohm",
+  "price_usd": 220.64,
+  "size_in": 12.0,
+  "nominal_ohms": 8.0,
+  "Fs": 44.0,
+  "Re": 6.0,
+  "Le_mH": 2.1,
+  "Qms": 11.6,
+  "Qes": 0.3,
+  "Qts": 0.3,
+  "Vas_L": 80.99,
+  "Sd_cm2": 530,
+  "Mms_g": 62.0,
+  "Bl": 18.4,
+  "Cms_mm_per_N": 0.206,
+  "Xmax_mm": 7.0,
+  "Pe_W": 500.0,
+  "SPL_dB": 97.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "97dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-005--12g40-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.053cm² (value is in m^2, mislabelled cm^2); converted to 530 cm^2",
+   "PE lists Mms as 0.062g (value is in kg, mislabelled g); converted to 62 g",
+   "PE lists Cms as 206mm/N (value is in um/N, mislabelled mm/N); converted to 0.206 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 312,
+   "cutout_dia": 278,
+   "cutout_dia_rear": null,
+   "bolt_circle": 294.5,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.5,
+   "depth_total": 133,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 76.2,
+   "basket_dia": 278
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-005--beyma-12g40-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; flange thickness not dimensioned; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-speakers-data-sheet-low-mid-frequency-12G40.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     76.2
+    ],
+    "dims.basket_dia": [
+     null,
+     278
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-speakers-data-sheet-low-mid-frequency-12G40.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "8CMV2",
+  "sku": "253-027",
+  "url": "https://www.parts-express.com/Beyma-8CMV2-8-Woofer-8-Ohm-253-027",
+  "pe_title": "Beyma 8CMV2 8\" Woofer 8 Ohm",
+  "price_usd": 70.42,
+  "size_in": 8.0,
+  "nominal_ohms": 8.0,
+  "Fs": 75.0,
+  "Re": 5.1,
+  "Le_mH": 0.6,
+  "Qms": 7.7,
+  "Qes": 0.55,
+  "Qts": 0.52,
+  "Vas_L": 14.72,
+  "Sd_cm2": 220,
+  "Mms_g": 21.0,
+  "Bl": 9.6,
+  "Cms_mm_per_N": 0.213,
+  "Xmax_mm": 5.7,
+  "Pe_W": 250.0,
+  "SPL_dB": 94.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "94dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-027--8cmv2-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.022cm² (value is in m^2, mislabelled cm^2); converted to 220 cm^2",
+   "PE lists Mms as 0.021g (value is in kg, mislabelled g); converted to 21 g",
+   "PE lists Cms as 213mm/N (value is in um/N, mislabelled mm/N); converted to 0.213 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 210,
+   "cutout_dia": 180,
+   "cutout_dia_rear": null,
+   "bolt_circle": 196,
+   "bolt_count": 8,
+   "bolt_hole_dia": 5.5,
+   "depth_total": 92,
+   "flange_thickness": null,
+   "magnet_dia": 120,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 38.1,
+   "basket_dia": 180
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-027--beyma-8cmv2-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; flange thickness not dimensioned; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published; magnet_dia = motor diameter dimensioned on the side view; magnet dia 120 mm dimensioned",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-speakers-data-sheet-low-mid-frequency-8CMV2.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     38.1
+    ],
+    "dims.basket_dia": [
+     null,
+     180
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-speakers-data-sheet-low-mid-frequency-8CMV2.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "12MI100",
+  "sku": "253-040",
+  "url": "https://www.parts-express.com/Beyma-12MI100-MI100-Series-12-Midrange-Speaker-8-Ohm-253-040",
+  "pe_title": "Beyma 12MI100 MI100 Series 12\" Midrange Speaker 8 Ohm",
+  "price_usd": 237.14,
+  "size_in": 12.0,
+  "nominal_ohms": 8.0,
+  "Fs": 58.0,
+  "Re": 6.3,
+  "Le_mH": 1.0,
+  "Qms": 5.5,
+  "Qes": 0.23,
+  "Qts": 0.22,
+  "Vas_L": 64.0,
+  "Sd_cm2": 530,
+  "Mms_g": 47.0,
+  "Bl": 21.6,
+  "Cms_mm_per_N": 0.163,
+  "Xmax_mm": 3.0,
+  "Pe_W": 450.0,
+  "SPL_dB": 100.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "100dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-040--12mi100-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.053cm² (value is in m^2, mislabelled cm^2); converted to 530 cm^2",
+   "PE lists Mms as 0.047g (value is in kg, mislabelled g); converted to 47 g",
+   "PE lists Cms as 163mm/N (value is in um/N, mislabelled mm/N); converted to 0.163 mm/N",
+   "PE/Beyma class this as a midrange (MI100 series), included as a large-cone midbass/midrange"
+  ],
+  "dims": {
+   "outer_dia": 312,
+   "cutout_dia": 278,
+   "cutout_dia_rear": null,
+   "bolt_circle": 294.5,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.5,
+   "depth_total": 135,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 76.2,
+   "basket_dia": 278
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-040--beyma-12mi100-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; flange thickness not dimensioned; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-speakers-data-sheet-low-mid-frequency-12MI100.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     76.2
+    ],
+    "dims.basket_dia": [
+     null,
+     278
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-speakers-data-sheet-low-mid-frequency-12MI100.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "14MC700Nd",
+  "sku": "253-019",
+  "url": "https://www.parts-express.com/Beyma-14MC700Nd-14-Subwoofer-8-Ohm-253-019",
+  "pe_title": "Beyma 14MC700Nd 14\" Subwoofer 8 Ohm",
+  "price_usd": 401.08,
+  "size_in": 14.0,
+  "nominal_ohms": 8.0,
+  "Fs": 51.0,
+  "Re": 5.3,
+  "Le_mH": 1.0,
+  "Qms": 3.3,
+  "Qes": 0.3,
+  "Qts": 0.28,
+  "Vas_L": 77.87,
+  "Sd_cm2": 700,
+  "Mms_g": 86.0,
+  "Bl": 22.0,
+  "Cms_mm_per_N": 0.11,
+  "Xmax_mm": 7.0,
+  "Pe_W": 700.0,
+  "SPL_dB": 99.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "99dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-019--14mc700nd-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.07cm² (value is in m^2, mislabelled cm^2); converted to 700 cm^2",
+   "PE lists Mms as 0.086g (value is in kg, mislabelled g); converted to 86 g",
+   "PE lists Cms as 110mm/N (value is in um/N, mislabelled mm/N); converted to 0.11 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 359,
+   "cutout_dia": 323,
+   "cutout_dia_rear": null,
+   "bolt_circle": 342,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.5,
+   "depth_total": 166,
+   "flange_thickness": 10,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 3,
+   "vc_dia": 76.2,
+   "basket_dia": 323
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-019--beyma-14mc700nd-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 156 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); displacement_L = volume displaced by driver from the spec sheet; displacement 3.0 L; mounting table depth 166 mm, drawing 166.5 mm; bolt holes are slots 6.5 x 9 mm (bolt_hole_dia = slot width)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-14MC700Nd.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     76.2
+    ],
+    "dims.basket_dia": [
+     null,
+     323
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-14MC700Nd.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "15LEX1600Fe",
+  "sku": "253-045",
+  "url": "https://www.parts-express.com/Beyma-15LEX1600Fe-LEX-Series-15-Subwoofer-8-Ohm-253-045",
+  "pe_title": "Beyma 15LEX1600Fe LEX Series 15\" Subwoofer 8 Ohm",
+  "price_usd": 426.73,
+  "size_in": 15.0,
+  "nominal_ohms": 8.0,
+  "Fs": 38.0,
+  "Re": 5.3,
+  "Le_mH": 1.7,
+  "Qms": 6.9,
+  "Qes": 0.34,
+  "Qts": 0.33,
+  "Vas_L": 107.89,
+  "Sd_cm2": 880,
+  "Mms_g": 179.0,
+  "Bl": 25.8,
+  "Cms_mm_per_N": 0.097,
+  "Xmax_mm": 13.0,
+  "Pe_W": 1600.0,
+  "SPL_dB": 96.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "96dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-045--15lex1600fe-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.088cm² (value is in m^2, mislabelled cm^2); converted to 880 cm^2",
+   "PE lists Mms as 0.179g (value is in kg, mislabelled g); converted to 179 g",
+   "PE lists Cms as 97mm/N (value is in um/N, mislabelled mm/N); converted to 0.097 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 393,
+   "cutout_dia": 352,
+   "cutout_dia_rear": null,
+   "bolt_circle": 373,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7,
+   "depth_total": 191,
+   "flange_thickness": 16,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 5.5,
+   "vc_dia": 101.6,
+   "basket_dia": 352
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-045--beyma-15lex1600fe-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 175 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); displacement_L = volume displaced by driver from the spec sheet; displacement 5.5 L; bolt holes are slots 7 x 10 mm (bolt_hole_dia = slot width)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-15LEX1600Fe.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     101.6
+    ],
+    "dims.basket_dia": [
+     null,
+     352
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-15LEX1600Fe.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "15LEX1600Fe",
+  "sku": "253-045",
+  "url": "https://www.parts-express.com/Beyma-15LEX1600Fe-LEX-Series-15-Subwoofer-8-Ohm-253-045",
+  "pe_title": "Beyma 15LEX1600Fe LEX Series 15\" Subwoofer 8 Ohm",
+  "price_usd": 426.73,
+  "size_in": 15.0,
+  "nominal_ohms": 8.0,
+  "Fs": 38.0,
+  "Re": 5.3,
+  "Le_mH": 1.7,
+  "Qms": 6.9,
+  "Qes": 0.34,
+  "Qts": 0.33,
+  "Vas_L": 106.0,
+  "Sd_cm2": 880,
+  "Mms_g": 179.0,
+  "Bl": 25.8,
+  "Cms_mm_per_N": 0.097,
+  "Xmax_mm": 13.0,
+  "Pe_W": 1600.0,
+  "SPL_dB": 96.0,
+  "source": "spec_sheet",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "96dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-045--15lex1600fe-spec-sheet.pdf",
+  "drawing_url": null,
+  "diffs": {
+   "Vas_L": [
+    107.89,
+    106.0
+   ]
+  },
+  "data_warnings": [
+   "PE lists Sd as 0.088cm² (value is in m^2, mislabelled cm^2); converted to 880 cm^2",
+   "PE lists Mms as 0.179g (value is in kg, mislabelled g); converted to 179 g",
+   "PE lists Cms as 97mm/N (value is in um/N, mislabelled mm/N); converted to 0.097 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 393,
+   "cutout_dia": 352,
+   "cutout_dia_rear": null,
+   "bolt_circle": 373,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7,
+   "depth_total": 191,
+   "flange_thickness": 16,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 5.5,
+   "vc_dia": 101.6,
+   "basket_dia": 352
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-045--beyma-15lex1600fe-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 175 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); displacement_L = volume displaced by driver from the spec sheet; displacement 5.5 L; bolt holes are slots 7 x 10 mm (bolt_hole_dia = slot width)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-15LEX1600Fe.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     101.6
+    ],
+    "dims.basket_dia": [
+     null,
+     352
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-15LEX1600Fe.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "12MCS500",
+  "sku": "253-024",
+  "url": "https://www.parts-express.com/Beyma-12MCS500-MCS-Series-12-Midbass-Driver-8-Ohm-253-024",
+  "pe_title": "Beyma 12MCS500 MCS Series 12\" Midbass Driver 8 Ohm",
+  "price_usd": 180.43,
+  "size_in": 12.0,
+  "nominal_ohms": 8.0,
+  "Fs": 57.0,
+  "Re": 5.6,
+  "Le_mH": 1.1,
+  "Qms": 7.8,
+  "Qes": 0.38,
+  "Qts": 0.36,
+  "Vas_L": 56.92,
+  "Sd_cm2": 550,
+  "Mms_g": 59.0,
+  "Bl": 17.6,
+  "Cms_mm_per_N": 0.132,
+  "Xmax_mm": 8.0,
+  "Pe_W": 500.0,
+  "SPL_dB": 98.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "98dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-024--12mcs500-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.055cm² (value is in m^2, mislabelled cm^2); converted to 550 cm^2",
+   "PE lists Mms as 0.059g (value is in kg, mislabelled g); converted to 59 g",
+   "PE lists Cms as 132mm/N (value is in um/N, mislabelled mm/N); converted to 0.132 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 310,
+   "cutout_dia": 280,
+   "cutout_dia_rear": null,
+   "bolt_circle": 292,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.5,
+   "depth_total": 140,
+   "flange_thickness": 7.7,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 63.5,
+   "basket_dia": 280
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-024--beyma-12mcs500-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 132.3 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published; bolt holes are slots 6.5 x 10 mm (bolt_hole_dia = slot width)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-12MCS500.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     63.5
+    ],
+    "dims.basket_dia": [
+     null,
+     280
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-12MCS500.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "12MC700Nd",
+  "sku": "253-015",
+  "url": "https://www.parts-express.com/Beyma-12MC700Nd-MC-Series-12-Neo-Subwoofer-8-Ohm-253-015",
+  "pe_title": "Beyma 12MC700Nd MC Series 12\" Neo Subwoofer 8 Ohm",
+  "price_usd": 352.35,
+  "size_in": 12.0,
+  "nominal_ohms": 8.0,
+  "Fs": 51.0,
+  "Re": 5.2,
+  "Le_mH": 1.0,
+  "Qms": 4.1,
+  "Qes": 0.26,
+  "Qts": 0.24,
+  "Vas_L": 58.05,
+  "Sd_cm2": 550,
+  "Mms_g": 72.0,
+  "Bl": 21.6,
+  "Cms_mm_per_N": 0.136,
+  "Xmax_mm": 7.0,
+  "Pe_W": 700.0,
+  "SPL_dB": 99.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "99dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-015--12mc700nd-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.055cm² (value is in m^2, mislabelled cm^2); converted to 550 cm^2",
+   "PE lists Mms as 0.072g (value is in kg, mislabelled g); converted to 72 g",
+   "PE lists Cms as 136mm/N (value is in um/N, mislabelled mm/N); converted to 0.136 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 312,
+   "cutout_dia": 278,
+   "cutout_dia_rear": null,
+   "bolt_circle": 294.5,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.5,
+   "depth_total": 143,
+   "flange_thickness": 12,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 76.2,
+   "basket_dia": 278
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-015--beyma-12mc700nd-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 131 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-12MC700Nd.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     76.2
+    ],
+    "dims.basket_dia": [
+     null,
+     278
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-12MC700Nd.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "8MI100",
+  "sku": "253-038",
+  "url": "https://www.parts-express.com/Beyma-8MI100-MI100-Series-8-Midrange-8-Ohm-253-038",
+  "pe_title": "Beyma 8MI100 MI100 Series 8\" Midrange 8 Ohm",
+  "price_usd": 113.41,
+  "size_in": 8.0,
+  "nominal_ohms": 8.0,
+  "Fs": 90.0,
+  "Re": 6.0,
+  "Le_mH": 0.2,
+  "Qms": 7.5,
+  "Qes": 0.48,
+  "Qts": 0.45,
+  "Vas_L": 11.89,
+  "Sd_cm2": 220,
+  "Mms_g": 19.0,
+  "Bl": 11.5,
+  "Cms_mm_per_N": 0.175,
+  "Xmax_mm": 3.0,
+  "Pe_W": 250.0,
+  "SPL_dB": 96.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "96dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-038--8mi100-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.022cm² (value is in m^2, mislabelled cm^2); converted to 220 cm^2",
+   "PE lists Mms as 0.019g (value is in kg, mislabelled g); converted to 19 g",
+   "PE lists Cms as 175mm/N (value is in um/N, mislabelled mm/N); converted to 0.175 mm/N",
+   "PE/Beyma class this as a midrange (MI100 series), included as a large-cone midbass/midrange"
+  ],
+  "dims": {
+   "outer_dia": 212,
+   "cutout_dia": 181,
+   "cutout_dia_rear": null,
+   "bolt_circle": 198,
+   "bolt_count": 8,
+   "bolt_hole_dia": 5,
+   "depth_total": 94,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 50.8,
+   "basket_dia": 181
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-038--beyma-8mi100-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; flange thickness not dimensioned; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-8MI100.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     50.8
+    ],
+    "dims.basket_dia": [
+     null,
+     181
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-8MI100.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "12MC500",
+  "sku": "253-014",
+  "url": "https://www.parts-express.com/Beyma-12MC500-MC-Series-12-Subwoofer-8-Ohm-253-014",
+  "pe_title": "Beyma 12MC500 MC Series 12\" Subwoofer 8 Ohm",
+  "price_usd": 202.08,
+  "size_in": 12.0,
+  "nominal_ohms": 8.0,
+  "Fs": 57.0,
+  "Re": 5.6,
+  "Le_mH": 0.7,
+  "Qms": 7.8,
+  "Qes": 0.35,
+  "Qts": 0.34,
+  "Vas_L": 56.92,
+  "Sd_cm2": 550,
+  "Mms_g": 59.0,
+  "Bl": 18.3,
+  "Cms_mm_per_N": 0.132,
+  "Xmax_mm": 8.0,
+  "Pe_W": 500.0,
+  "SPL_dB": 98.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "98dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-014--12mc500-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.055cm² (value is in m^2, mislabelled cm^2); converted to 550 cm^2",
+   "PE lists Mms as 0.059g (value is in kg, mislabelled g); converted to 59 g",
+   "PE lists Cms as 132mm/N (value is in um/N, mislabelled mm/N); converted to 0.132 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 312,
+   "cutout_dia": 278,
+   "cutout_dia_rear": null,
+   "bolt_circle": 294.5,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.5,
+   "depth_total": 140,
+   "flange_thickness": 11,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 63.5,
+   "basket_dia": 278
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-014--beyma-12mc500-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 129 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published; drawing shows outer dia 313 mm, mounting table 312 mm",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-12MC500.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     63.5
+    ],
+    "dims.basket_dia": [
+     null,
+     278
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-12MC500.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "10MC500",
+  "sku": "253-012",
+  "url": "https://www.parts-express.com/Beyma-10MC500-MC-Series-10-Woofer-8-Ohm-253-012",
+  "pe_title": "Beyma 10MC500 MC Series 10\" Woofer 8 Ohm",
+  "price_usd": 191.77,
+  "size_in": 10.0,
+  "nominal_ohms": 8.0,
+  "Fs": 65.0,
+  "Re": 5.6,
+  "Le_mH": 1.0,
+  "Qms": 7.5,
+  "Qes": 0.3,
+  "Qts": 0.29,
+  "Vas_L": 24.07,
+  "Sd_cm2": 350,
+  "Mms_g": 44.0,
+  "Bl": 18.3,
+  "Cms_mm_per_N": 0.136,
+  "Xmax_mm": 8.0,
+  "Pe_W": 500.0,
+  "SPL_dB": 97.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "97dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-012--10mc500-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.035cm² (value is in m^2, mislabelled cm^2); converted to 350 cm^2",
+   "PE lists Mms as 0.044g (value is in kg, mislabelled g); converted to 44 g",
+   "PE lists Cms as 136mm/N (value is in um/N, mislabelled mm/N); converted to 0.136 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 261,
+   "cutout_dia": 228,
+   "cutout_dia_rear": null,
+   "bolt_circle": 243.5,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.5,
+   "depth_total": 124,
+   "flange_thickness": 10.2,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 63.5,
+   "basket_dia": 228
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-012--beyma-10mc500-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 113.8 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-10MC500.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     63.5
+    ],
+    "dims.basket_dia": [
+     null,
+     228
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-10MC500.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "12WR400",
+  "sku": "253-060",
+  "url": "https://www.parts-express.com/Beyma-12WR400-WR-Series-12-Subwoofer-8-Ohm-253-060",
+  "pe_title": "Beyma 12WR400 WR Series 12\" Subwoofer 8 Ohm",
+  "price_usd": 190.74,
+  "size_in": 12.0,
+  "nominal_ohms": 8.0,
+  "Fs": 42.0,
+  "Re": 5.6,
+  "Le_mH": 1.0,
+  "Qms": 5.6,
+  "Qes": 0.28,
+  "Qts": 0.27,
+  "Vas_L": 90.9,
+  "Sd_cm2": 530,
+  "Mms_g": 63.0,
+  "Bl": 18.0,
+  "Cms_mm_per_N": 0.228,
+  "Xmax_mm": 6.3,
+  "Pe_W": 400.0,
+  "SPL_dB": 97.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "97dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-060--12wr400-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.053cm² (value is in m^2, mislabelled cm^2); converted to 530 cm^2",
+   "PE lists Mms as 0.063g (value is in kg, mislabelled g); converted to 63 g",
+   "PE lists Cms as 228mm/N (value is in um/N, mislabelled mm/N); converted to 0.228 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 313,
+   "cutout_dia": 278,
+   "cutout_dia_rear": null,
+   "bolt_circle": 294.5,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.5,
+   "depth_total": 131,
+   "flange_thickness": 11,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 76.2,
+   "basket_dia": 278
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-060--beyma-12wr400-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 120 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-12WR400.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     76.2
+    ],
+    "dims.basket_dia": [
+     null,
+     278
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-12WR400.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "15WR400",
+  "sku": "253-061",
+  "url": "https://www.parts-express.com/Beyma-15WR400-WR-Series-15-Subwoofer-8-Ohm-253-061",
+  "pe_title": "Beyma 15WR400 WR Series 15\" Subwoofer 8 Ohm",
+  "price_usd": 229.23,
+  "size_in": 15.0,
+  "nominal_ohms": 8.0,
+  "Fs": 36.0,
+  "Re": 5.6,
+  "Le_mH": 1.0,
+  "Qms": 8.2,
+  "Qes": 0.31,
+  "Qts": 0.3,
+  "Vas_L": 235.88,
+  "Sd_cm2": 880,
+  "Mms_g": 91.0,
+  "Bl": 19.2,
+  "Cms_mm_per_N": 0.215,
+  "Xmax_mm": 6.3,
+  "Pe_W": 400.0,
+  "SPL_dB": 99.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "99dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-061--15wr400-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.088cm² (value is in m^2, mislabelled cm^2); converted to 880 cm^2",
+   "PE lists Mms as 0.091g (value is in kg, mislabelled g); converted to 91 g",
+   "PE lists Cms as 215mm/N (value is in um/N, mislabelled mm/N); converted to 0.215 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 388,
+   "cutout_dia": 350,
+   "cutout_dia_rear": null,
+   "bolt_circle": 370,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.5,
+   "depth_total": 163,
+   "flange_thickness": 15,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 76.2,
+   "basket_dia": 350
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-061--beyma-15wr400-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 148 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-15WR400.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     76.2
+    ],
+    "dims.basket_dia": [
+     null,
+     350
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-15WR400.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "10WR300",
+  "sku": "253-059",
+  "url": "https://www.parts-express.com/Beyma-10WR300-WR-Series-10-Woofer-8-Ohm-253-059",
+  "pe_title": "Beyma 10WR300 WR Series 10\" Woofer 8 Ohm",
+  "price_usd": 137.42,
+  "size_in": 10.0,
+  "nominal_ohms": 8.0,
+  "Fs": 52.0,
+  "Re": 6.1,
+  "Le_mH": 1.0,
+  "Qms": 3.9,
+  "Qes": 0.39,
+  "Qts": 0.35,
+  "Vas_L": 41.91,
+  "Sd_cm2": 350,
+  "Mms_g": 39.0,
+  "Bl": 14.2,
+  "Cms_mm_per_N": 0.24,
+  "Xmax_mm": 6.0,
+  "Pe_W": 300.0,
+  "SPL_dB": 95.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "95dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-059--10wr300-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.035cm² (value is in m^2, mislabelled cm^2); converted to 350 cm^2",
+   "PE lists Mms as 0.039g (value is in kg, mislabelled g); converted to 39 g",
+   "Xmax_mm filled in from the spec sheet (PE page omits it)",
+   "Cms_mm_per_N filled in from the spec sheet (PE page omits it)"
+  ],
+  "dims": {
+   "outer_dia": 261,
+   "cutout_dia": 228,
+   "cutout_dia_rear": null,
+   "bolt_circle": 243.5,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.5,
+   "depth_total": 114,
+   "flange_thickness": 11,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 50.8,
+   "basket_dia": 228
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-059--beyma-10wr300-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 103 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-10WR300.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     50.8
+    ],
+    "dims.basket_dia": [
+     null,
+     228
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-10WR300.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "21QLEX1600Fe",
+  "sku": "253-057",
+  "url": "https://www.parts-express.com/Beyma-21QLEX1600Fe-QLEX-Series-21-Subwoofer-8-Ohm-253-057",
+  "pe_title": "Beyma 21QLEX1600Fe QLEX Series 21\" Subwoofer 8 Ohm",
+  "price_usd": 694.91,
+  "size_in": 21.0,
+  "nominal_ohms": 8.0,
+  "Fs": 30.0,
+  "Re": 5.4,
+  "Le_mH": 4.0,
+  "Qms": 4.5,
+  "Qes": 0.3,
+  "Qts": 0.28,
+  "Vas_L": 308.94,
+  "Sd_cm2": 1734,
+  "Mms_g": 388.0,
+  "Bl": 36.4,
+  "Cms_mm_per_N": 0.072,
+  "Xmax_mm": 13.0,
+  "Pe_W": 1600.0,
+  "SPL_dB": 98.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "98dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-057--21qlex1600fe-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.1734cm² (value is in m^2, mislabelled cm^2); converted to 1734 cm^2",
+   "PE lists Mms as 0.388g (value is in kg, mislabelled g); converted to 388 g",
+   "PE lists Cms as 72mm/N (value is in um/N, mislabelled mm/N); converted to 0.072 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 545,
+   "cutout_dia": 492,
+   "cutout_dia_rear": null,
+   "bolt_circle": 522.5,
+   "bolt_count": 8,
+   "bolt_hole_dia": 9,
+   "depth_total": 266,
+   "flange_thickness": 19,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 11.5,
+   "vc_dia": 101.6,
+   "basket_dia": 492
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-057--beyma-21qlex1600fe-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 247 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); displacement_L = volume displaced by driver from the spec sheet; displacement 11.5 L; bolt holes are slots 9 x 13.5 mm (bolt_hole_dia = slot width)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-21QLEX1600Fe.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     101.6
+    ],
+    "dims.basket_dia": [
+     null,
+     492
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-21QLEX1600Fe.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "18QLEX1600Fe",
+  "sku": "253-056",
+  "url": "https://www.parts-express.com/Beyma-18QLEX1600Fe-QLEX-Series-18-Subwoofer-4-Ohm-253-056",
+  "pe_title": "Beyma 18QLEX1600Fe QLEX Series 18\" Subwoofer 4 Ohm",
+  "price_usd": 509.07,
+  "size_in": 18.0,
+  "nominal_ohms": 4.0,
+  "Fs": 31.0,
+  "Re": 3.6,
+  "Le_mH": 2.8,
+  "Qms": 11.6,
+  "Qes": 0.25,
+  "Qts": 0.25,
+  "Vas_L": 177.26,
+  "Sd_cm2": 1255,
+  "Mms_g": 336.0,
+  "Bl": 30.7,
+  "Cms_mm_per_N": 0.08,
+  "Xmax_mm": 13.0,
+  "Pe_W": 1600.0,
+  "SPL_dB": 96.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "96dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-056--18qlex1600fe-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.1255cm² (value is in m^2, mislabelled cm^2); converted to 1255 cm^2",
+   "PE lists Mms as 0.336g (value is in kg, mislabelled g); converted to 336 g",
+   "PE lists Cms as 80mm/N (value is in um/N, mislabelled mm/N); converted to 0.08 mm/N",
+   "sheet sensitivity is 1W/1m @ Zn; at 4 ohm 2.83 V is 2 W, so the PE '2.83V/1m' label understates it by ~3 dB"
+  ],
+  "dims": {
+   "outer_dia": 462,
+   "cutout_dia": 415,
+   "cutout_dia_rear": null,
+   "bolt_circle": 440,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7,
+   "depth_total": 233,
+   "flange_thickness": 20,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 8,
+   "vc_dia": 101.6,
+   "basket_dia": 415
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-056--beyma-18qlex1600fe-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 213 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); displacement_L = volume displaced by driver from the spec sheet; displacement 8 L (sheet prints '8 l / 2,8 ft3' - the ft3 figure is a sheet typo for 0.28)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-18QLEX1600Fe-4.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     101.6
+    ],
+    "dims.basket_dia": [
+     null,
+     415
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-18QLEX1600Fe-4.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "18QLEX1600Fe",
+  "sku": "253-055",
+  "url": "https://www.parts-express.com/Beyma-18QLEX1600Fe-QLEX-Series-18-Subwoofer-8-Ohm-253-055",
+  "pe_title": "Beyma 18QLEX1600Fe QLEX Series 18\" Subwoofer 8 Ohm",
+  "price_usd": 509.07,
+  "size_in": 18.0,
+  "nominal_ohms": 8.0,
+  "Fs": 30.0,
+  "Re": 5.3,
+  "Le_mH": 3.9,
+  "Qms": 6.5,
+  "Qes": 0.24,
+  "Qts": 0.23,
+  "Vas_L": 195.1,
+  "Sd_cm2": 1255,
+  "Mms_g": 323.0,
+  "Bl": 36.4,
+  "Cms_mm_per_N": 0.088,
+  "Xmax_mm": 13.0,
+  "Pe_W": 1600.0,
+  "SPL_dB": 97.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "97dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-055--18qlex1600fe-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.1255cm² (value is in m^2, mislabelled cm^2); converted to 1255 cm^2",
+   "PE lists Mms as 0.323g (value is in kg, mislabelled g); converted to 323 g",
+   "PE lists Cms as 88mm/N (value is in um/N, mislabelled mm/N); converted to 0.088 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 462,
+   "cutout_dia": 415,
+   "cutout_dia_rear": null,
+   "bolt_circle": 440,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7,
+   "depth_total": 233,
+   "flange_thickness": 20,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 8,
+   "vc_dia": 101.6,
+   "basket_dia": 415
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-055--beyma-18qlex1600fe-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 213 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); displacement_L = volume displaced by driver from the spec sheet; displacement 8.0 L",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-18QLEX1600Fe.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     101.6
+    ],
+    "dims.basket_dia": [
+     null,
+     415
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-18QLEX1600Fe.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "15QLEX1600Fe",
+  "sku": "253-054",
+  "url": "https://www.parts-express.com/Beyma-15QLEX1600Fe-QLEX-Series-15-Subwoofer-8-Ohm-253-054",
+  "pe_title": "Beyma 15QLEX1600Fe QLEX Series 15\" Subwoofer 8 Ohm",
+  "price_usd": 475.07,
+  "size_in": 15.0,
+  "nominal_ohms": 8.0,
+  "Fs": 33.0,
+  "Re": 5.3,
+  "Le_mH": 3.7,
+  "Qms": 6.3,
+  "Qes": 0.22,
+  "Qts": 0.21,
+  "Vas_L": 101.94,
+  "Sd_cm2": 880,
+  "Mms_g": 254.0,
+  "Bl": 35.6,
+  "Cms_mm_per_N": 0.093,
+  "Xmax_mm": 13.0,
+  "Pe_W": 1600.0,
+  "SPL_dB": 96.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "96dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-054--15qlex1600fe-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.088cm² (value is in m^2, mislabelled cm^2); converted to 880 cm^2",
+   "PE lists Mms as 0.254g (value is in kg, mislabelled g); converted to 254 g",
+   "PE lists Cms as 93mm/N (value is in um/N, mislabelled mm/N); converted to 0.093 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 393,
+   "cutout_dia": 352,
+   "cutout_dia_rear": null,
+   "bolt_circle": 373,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7,
+   "depth_total": 191,
+   "flange_thickness": 16,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 5.5,
+   "vc_dia": 101.6,
+   "basket_dia": 352
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-054--beyma-15qlex1600fe-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 175 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); displacement_L = volume displaced by driver from the spec sheet; displacement 5.5 L; bolt holes are slots 7 x 10 mm (bolt_hole_dia = slot width)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-15QLEX1600Fe.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     101.6
+    ],
+    "dims.basket_dia": [
+     null,
+     352
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-15QLEX1600Fe.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "15MCS500",
+  "sku": "253-025",
+  "url": "https://www.parts-express.com/Beyma-15MCS500-MCS-Series-15-Midbass-Driver-8-Ohm-253-025",
+  "pe_title": "Beyma 15MCS500 MCS Series 15\" Midbass Driver 8 Ohm",
+  "price_usd": 202.82,
+  "size_in": 15.0,
+  "nominal_ohms": 8.0,
+  "Fs": 46.0,
+  "Re": 5.6,
+  "Le_mH": 1.1,
+  "Qms": 7.8,
+  "Qes": 0.51,
+  "Qts": 0.48,
+  "Vas_L": 133.94,
+  "Sd_cm2": 880,
+  "Mms_g": 98.0,
+  "Bl": 17.6,
+  "Cms_mm_per_N": 0.122,
+  "Xmax_mm": 8.0,
+  "Pe_W": 500.0,
+  "SPL_dB": 98.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "98dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-025--15mcs500-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.088cm² (value is in m^2, mislabelled cm^2); converted to 880 cm^2",
+   "PE lists Mms as 0.098g (value is in kg, mislabelled g); converted to 98 g",
+   "PE lists Cms as 122mm/N (value is in um/N, mislabelled mm/N); converted to 0.122 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 385,
+   "cutout_dia": 353,
+   "cutout_dia_rear": null,
+   "bolt_circle": 367,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.5,
+   "depth_total": 172,
+   "flange_thickness": 10,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 63.5,
+   "basket_dia": 353
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-025--beyma-15mcs500-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 162 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published; bolt holes are slots 6.5 x 10 mm (bolt_hole_dia = slot width)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-15MCS500.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     63.5
+    ],
+    "dims.basket_dia": [
+     null,
+     353
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-15MCS500.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "18LEX1000Nd",
+  "sku": "253-048",
+  "url": "https://www.parts-express.com/Beyma-18LEX1000Nd-LEX-Series-18-Neo-Subwoofer-8-Ohm-253-048",
+  "pe_title": "Beyma 18LEX1000Nd LEX Series 18\" Neo Subwoofer 8 Ohm",
+  "price_usd": 435.68,
+  "size_in": 18.0,
+  "nominal_ohms": 8.0,
+  "Fs": 34.0,
+  "Re": 5.1,
+  "Le_mH": 1.6,
+  "Qms": 5.6,
+  "Qes": 0.42,
+  "Qts": 0.39,
+  "Vas_L": 259.95,
+  "Sd_cm2": 1255,
+  "Mms_g": 185.0,
+  "Bl": 22.0,
+  "Cms_mm_per_N": 0.117,
+  "Xmax_mm": 11.0,
+  "Pe_W": 1000.0,
+  "SPL_dB": 98.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "98dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-048--18lex1000nd-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.1255cm² (value is in m^2, mislabelled cm^2); converted to 1255 cm^2",
+   "PE lists Mms as 0.185g (value is in kg, mislabelled g); converted to 185 g",
+   "PE lists Cms as 117mm/N (value is in um/N, mislabelled mm/N); converted to 0.117 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 462,
+   "cutout_dia": 415,
+   "cutout_dia_rear": null,
+   "bolt_circle": 440,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7,
+   "depth_total": 233,
+   "flange_thickness": 22,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 7,
+   "vc_dia": 88.9,
+   "basket_dia": 415
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-048--beyma-18lex1000nd-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 211 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); displacement_L = volume displaced by driver from the spec sheet; displacement 7.0 L",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-18LEX1000Nd.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     88.9
+    ],
+    "dims.basket_dia": [
+     null,
+     415
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-18LEX1000Nd.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "8MC300Nd",
+  "sku": "253-010",
+  "url": "https://www.parts-express.com/Beyma-8MC300Nd-MC-Series-8-Neo-Woofer-8-Ohm-253-010",
+  "pe_title": "Beyma 8MC300Nd MC Series 8\" Neo Woofer 8 Ohm",
+  "price_usd": 235.56,
+  "size_in": 8.0,
+  "nominal_ohms": 8.0,
+  "Fs": 62.0,
+  "Re": 6.1,
+  "Le_mH": 0.6,
+  "Qms": 3.8,
+  "Qes": 0.24,
+  "Qts": 0.22,
+  "Vas_L": 18.0,
+  "Sd_cm2": 220,
+  "Mms_g": 25.0,
+  "Bl": 16.0,
+  "Cms_mm_per_N": 0.262,
+  "Xmax_mm": 6.0,
+  "Pe_W": 300.0,
+  "SPL_dB": 96.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "96dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-010--8mc300nd-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.022cm² (value is in m^2, mislabelled cm^2); converted to 220 cm^2",
+   "PE lists Mms as 0.025g (value is in kg, mislabelled g); converted to 25 g",
+   "PE lists Cms as 262mm/N (value is in um/N, mislabelled mm/N); converted to 0.262 mm/N",
+   "spec sheet differs materially from PE page: Vas_L 1.81 (PE) vs 18 (sheet)",
+   "Vas_L corrected from 1.81 to 18.0 per the spec sheet (Parts Express value is off by a unit/digit)"
+  ],
+  "dims": {
+   "outer_dia": 212,
+   "cutout_dia": 182,
+   "cutout_dia_rear": null,
+   "bolt_circle": 195,
+   "bolt_count": 8,
+   "bolt_hole_dia": 5.5,
+   "depth_total": 97,
+   "flange_thickness": 12,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 50.8,
+   "basket_dia": 182
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-010--beyma-8mc300nd-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 85 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published; bolt holes are slots 5.5 x 9 mm (bolt_hole_dia = slot width)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-8MC300Nd.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     50.8
+    ],
+    "dims.basket_dia": [
+     null,
+     182
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-8MC300Nd.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "8MC300Nd",
+  "sku": "253-010",
+  "url": "https://www.parts-express.com/Beyma-8MC300Nd-MC-Series-8-Neo-Woofer-8-Ohm-253-010",
+  "pe_title": "Beyma 8MC300Nd MC Series 8\" Neo Woofer 8 Ohm",
+  "price_usd": 235.56,
+  "size_in": 8.0,
+  "nominal_ohms": 8.0,
+  "Fs": 62.0,
+  "Re": 6.1,
+  "Le_mH": 0.6,
+  "Qms": 3.8,
+  "Qes": 0.24,
+  "Qts": 0.22,
+  "Vas_L": 18.0,
+  "Sd_cm2": 220,
+  "Mms_g": 25.0,
+  "Bl": 16.0,
+  "Cms_mm_per_N": 0.262,
+  "Xmax_mm": 6.0,
+  "Pe_W": 300.0,
+  "SPL_dB": 96.0,
+  "source": "spec_sheet",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "96dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-010--8mc300nd-spec-sheet.pdf",
+  "drawing_url": null,
+  "diffs": {
+   "Vas_L": [
+    1.81,
+    18.0
+   ]
+  },
+  "data_warnings": [
+   "PE lists Sd as 0.022cm² (value is in m^2, mislabelled cm^2); converted to 220 cm^2",
+   "PE lists Mms as 0.025g (value is in kg, mislabelled g); converted to 25 g",
+   "PE lists Cms as 262mm/N (value is in um/N, mislabelled mm/N); converted to 0.262 mm/N",
+   "spec sheet differs materially from PE page: Vas_L 1.81 (PE) vs 18 (sheet)"
+  ],
+  "dims": {
+   "outer_dia": 212,
+   "cutout_dia": 182,
+   "cutout_dia_rear": null,
+   "bolt_circle": 195,
+   "bolt_count": 8,
+   "bolt_hole_dia": 5.5,
+   "depth_total": 97,
+   "flange_thickness": 12,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 50.8,
+   "basket_dia": 182
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-010--beyma-8mc300nd-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 85 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published; bolt holes are slots 5.5 x 9 mm (bolt_hole_dia = slot width)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-8MC300Nd.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     50.8
+    ],
+    "dims.basket_dia": [
+     null,
+     182
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-8MC300Nd.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "15P80Fe/N",
+  "sku": "253-008",
+  "url": "https://www.parts-express.com/Beyma-15P80Fe-N-P80-Series-15-Subwoofer-8-Ohm-253-008",
+  "pe_title": "Beyma 15P80Fe/N P80 Series 15\" Subwoofer 8 Ohm",
+  "price_usd": 388.39,
+  "size_in": 15.0,
+  "nominal_ohms": 8.0,
+  "Fs": 32.0,
+  "Re": 5.3,
+  "Le_mH": 1.2,
+  "Qms": 5.5,
+  "Qes": 0.19,
+  "Qts": 0.18,
+  "Vas_L": 304.97,
+  "Sd_cm2": 880,
+  "Mms_g": 88.0,
+  "Bl": 22.1,
+  "Cms_mm_per_N": 0.279,
+  "Xmax_mm": 7.5,
+  "Pe_W": 800.0,
+  "SPL_dB": 101.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "101dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-008--15p80fen-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.088cm² (value is in m^2, mislabelled cm^2); converted to 880 cm^2",
+   "PE lists Mms as 0.088g (value is in kg, mislabelled g); converted to 88 g",
+   "PE lists Cms as 279mm/N (value is in um/N, mislabelled mm/N); converted to 0.279 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 388,
+   "cutout_dia": 352,
+   "cutout_dia_rear": null,
+   "bolt_circle": 370,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.8,
+   "depth_total": 164,
+   "flange_thickness": 16,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 101.6,
+   "basket_dia": 352
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-008--beyma-15p80fe-n-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 148 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-15P80FeN.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     101.6
+    ],
+    "dims.basket_dia": [
+     null,
+     352
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-15P80FeN.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "18LEX1600Nd",
+  "sku": "253-052",
+  "url": "https://www.parts-express.com/Beyma-18LEX1600Nd-LEX-Series-18-Neo-Subwoofer-8-Ohm-253-052",
+  "pe_title": "Beyma 18LEX1600Nd LEX Series 18\" Neo Subwoofer 8 Ohm",
+  "price_usd": 682.26,
+  "size_in": 18.0,
+  "nominal_ohms": 8.0,
+  "Fs": 33.0,
+  "Re": 5.8,
+  "Le_mH": 1.9,
+  "Qms": 11.4,
+  "Qes": 0.45,
+  "Qts": 0.43,
+  "Vas_L": 231.07,
+  "Sd_cm2": 1255,
+  "Mms_g": 229.0,
+  "Bl": 24.5,
+  "Cms_mm_per_N": 0.104,
+  "Xmax_mm": 14.5,
+  "Pe_W": 1600.0,
+  "SPL_dB": 96.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "96dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-052--18lex1600nd-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.1255cm² (value is in m^2, mislabelled cm^2); converted to 1255 cm^2",
+   "PE lists Mms as 0.229g (value is in kg, mislabelled g); converted to 229 g",
+   "PE lists Cms as 104mm/N (value is in um/N, mislabelled mm/N); converted to 0.104 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 462,
+   "cutout_dia": 415,
+   "cutout_dia_rear": null,
+   "bolt_circle": 440,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7,
+   "depth_total": 234,
+   "flange_thickness": 20,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 101.6,
+   "basket_dia": 415
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-052--beyma-18lex1600nd-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 214 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-18LEX1600Nd.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     101.6
+    ],
+    "dims.basket_dia": [
+     null,
+     415
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-18LEX1600Nd.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "10G40",
+  "sku": "253-004",
+  "url": "https://www.parts-express.com/Beyma-10G40-G40-Series-10-Subwoofer-8-Ohm-253-004",
+  "pe_title": "Beyma 10G40 G40 Series 10\" Subwoofer 8 Ohm",
+  "price_usd": 183.78,
+  "size_in": 10.0,
+  "nominal_ohms": 8.0,
+  "Fs": 45.0,
+  "Re": 6.2,
+  "Le_mH": 0.6,
+  "Qms": 7.1,
+  "Qes": 0.32,
+  "Qts": 0.3,
+  "Vas_L": 48.99,
+  "Sd_cm2": 380,
+  "Mms_g": 52.0,
+  "Bl": 17.0,
+  "Cms_mm_per_N": 0.241,
+  "Xmax_mm": 7.0,
+  "Pe_W": 400.0,
+  "SPL_dB": 95.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "95dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-004--10g40-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.038cm² (value is in m^2, mislabelled cm^2); converted to 380 cm^2",
+   "PE lists Mms as 0.052g (value is in kg, mislabelled g); converted to 52 g",
+   "PE lists Cms as 241mm/N (value is in um/N, mislabelled mm/N); converted to 0.241 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 260.5,
+   "cutout_dia": 228,
+   "cutout_dia_rear": null,
+   "bolt_circle": 243.5,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.6,
+   "depth_total": 118,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 3,
+   "vc_dia": 76.2,
+   "basket_dia": 228
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-004--beyma-10g40-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; flange thickness not dimensioned; bolt_count from PE '# Mounting Holes' (matches drawing); displacement_L = volume displaced by driver from the spec sheet; displacement 3.0 L",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-10G40.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     76.2
+    ],
+    "dims.basket_dia": [
+     null,
+     228
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-10G40.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "12LEX1000Fe",
+  "sku": "253-041",
+  "url": "https://www.parts-express.com/Beyma-12LEX1000Fe-LEX-Series-12-Subwoofer-8-Ohm-253-041",
+  "pe_title": "Beyma 12LEX1000Fe LEX Series 12\" Subwoofer 8 Ohm",
+  "price_usd": 336.34,
+  "size_in": 12.0,
+  "nominal_ohms": 8.0,
+  "Fs": 49.0,
+  "Re": 5.4,
+  "Le_mH": 1.7,
+  "Qms": 3.6,
+  "Qes": 0.32,
+  "Qts": 0.3,
+  "Vas_L": 38.51,
+  "Sd_cm2": 550,
+  "Mms_g": 118.0,
+  "Bl": 24.6,
+  "Cms_mm_per_N": 10.1,
+  "Xmax_mm": 11.0,
+  "Pe_W": 1000.0,
+  "SPL_dB": 95.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "95dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-041--12lex1000fe-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.055cm² (value is in m^2, mislabelled cm^2); converted to 550 cm^2",
+   "PE Mms 0.0118g does not match the spec sheet moving mass 0.118 kg (118 g) under any unit reading - PE value looks garbled",
+   "PE Cms 10.1mm/N does not match the spec sheet 89 um/N (0.089 mm/N) under any unit reading - PE value looks garbled",
+   "spec sheet differs materially from PE page: Mms_g 0.0118 (PE) vs 118 (sheet), Cms_mm_per_N 10.1 (PE) vs 0.089 (sheet)",
+   "Mms_g corrected from 0.0118 to 118.0 per the spec sheet (Parts Express value is off by a unit/digit)"
+  ],
+  "dims": {
+   "outer_dia": 315,
+   "cutout_dia": 282,
+   "cutout_dia_rear": null,
+   "bolt_circle": 297.5,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7,
+   "depth_total": 166,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 3.5,
+   "vc_dia": 88.9,
+   "basket_dia": 282
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-041--beyma-12lex1000fe-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; flange thickness not dimensioned; bolt_count from PE '# Mounting Holes' (matches drawing); displacement_L = volume displaced by driver from the spec sheet; displacement 3.5 L; bolt holes are slots 7 x 9.5 mm (bolt_hole_dia = slot width)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-12LEX1000Fe.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     88.9
+    ],
+    "dims.basket_dia": [
+     null,
+     282
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-12LEX1000Fe.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "12LEX1000Fe",
+  "sku": "253-041",
+  "url": "https://www.parts-express.com/Beyma-12LEX1000Fe-LEX-Series-12-Subwoofer-8-Ohm-253-041",
+  "pe_title": "Beyma 12LEX1000Fe LEX Series 12\" Subwoofer 8 Ohm",
+  "price_usd": 336.34,
+  "size_in": 12.0,
+  "nominal_ohms": 8.0,
+  "Fs": 49.0,
+  "Re": 5.4,
+  "Le_mH": 1.7,
+  "Qms": 3.6,
+  "Qes": 0.32,
+  "Qts": 0.3,
+  "Vas_L": 38.4,
+  "Sd_cm2": 550,
+  "Mms_g": 118.0,
+  "Bl": 24.6,
+  "Cms_mm_per_N": 0.089,
+  "Xmax_mm": 11.0,
+  "Pe_W": 1000.0,
+  "SPL_dB": 95.0,
+  "source": "spec_sheet",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "95dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-041--12lex1000fe-spec-sheet.pdf",
+  "drawing_url": null,
+  "diffs": {
+   "Mms_g": [
+    0.0118,
+    118.0
+   ],
+   "Cms_mm_per_N": [
+    10.1,
+    0.089
+   ]
+  },
+  "data_warnings": [
+   "PE lists Sd as 0.055cm² (value is in m^2, mislabelled cm^2); converted to 550 cm^2",
+   "PE Mms 0.0118g does not match the spec sheet moving mass 0.118 kg (118 g) under any unit reading - PE value looks garbled",
+   "PE Cms 10.1mm/N does not match the spec sheet 89 um/N (0.089 mm/N) under any unit reading - PE value looks garbled",
+   "spec sheet differs materially from PE page: Mms_g 0.0118 (PE) vs 118 (sheet), Cms_mm_per_N 10.1 (PE) vs 0.089 (sheet)"
+  ],
+  "dims": {
+   "outer_dia": 315,
+   "cutout_dia": 282,
+   "cutout_dia_rear": null,
+   "bolt_circle": 297.5,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7,
+   "depth_total": 166,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 3.5,
+   "vc_dia": 88.9,
+   "basket_dia": 282
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-041--beyma-12lex1000fe-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; flange thickness not dimensioned; bolt_count from PE '# Mounting Holes' (matches drawing); displacement_L = volume displaced by driver from the spec sheet; displacement 3.5 L; bolt holes are slots 7 x 9.5 mm (bolt_hole_dia = slot width)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-12LEX1000Fe.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     88.9
+    ],
+    "dims.basket_dia": [
+     null,
+     282
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-12LEX1000Fe.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "15MCB700",
+  "sku": "253-022",
+  "url": "https://www.parts-express.com/Beyma-15MCB700-MCB-Series-15-Subwoofer-8-Ohm-253-022",
+  "pe_title": "Beyma 15MCB700 MCB Series 15\" Subwoofer 8 Ohm",
+  "price_usd": 278.36,
+  "size_in": 15.0,
+  "nominal_ohms": 8.0,
+  "Fs": 44.0,
+  "Re": 5.3,
+  "Le_mH": 0.9,
+  "Qms": 5.4,
+  "Qes": 0.36,
+  "Qts": 0.34,
+  "Vas_L": 148.1,
+  "Sd_cm2": 880,
+  "Mms_g": 96.0,
+  "Bl": 20.0,
+  "Cms_mm_per_N": 0.135,
+  "Xmax_mm": 7.0,
+  "Pe_W": 700.0,
+  "SPL_dB": 99.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "99dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-022--15mcb700-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.088cm² (value is in m^2, mislabelled cm^2); converted to 880 cm^2",
+   "PE lists Mms as 0.096g (value is in kg, mislabelled g); converted to 96 g",
+   "PE lists Cms as 135mm/N (value is in um/N, mislabelled mm/N); converted to 0.135 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 388,
+   "cutout_dia": 349.5,
+   "cutout_dia_rear": null,
+   "bolt_circle": 370,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.5,
+   "depth_total": 177,
+   "flange_thickness": 16.5,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 76.2,
+   "basket_dia": 349.5
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-022--beyma-15mcb700-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 160.5 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-15MCB700.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     76.2
+    ],
+    "dims.basket_dia": [
+     null,
+     349.5
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-15MCB700.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "21LEX1600Nd",
+  "sku": "253-053",
+  "url": "https://www.parts-express.com/Beyma-21LEX1600Nd-LEX-Series-21-Neo-Subwoofer-8-Ohm-253-053",
+  "pe_title": "Beyma 21LEX1600Nd LEX Series 21\" Neo Subwoofer 8 Ohm",
+  "price_usd": 866.89,
+  "size_in": 21.0,
+  "nominal_ohms": 8.0,
+  "Fs": 30.0,
+  "Re": 5.4,
+  "Le_mH": 4.7,
+  "Qms": 8.6,
+  "Qes": 0.3,
+  "Qts": 0.29,
+  "Vas_L": 304.97,
+  "Sd_cm2": 1734,
+  "Mms_g": 393.0,
+  "Bl": 36.6,
+  "Cms_mm_per_N": 0.072,
+  "Xmax_mm": 14.0,
+  "Pe_W": 1600.0,
+  "SPL_dB": 98.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "98dB 2.83V/1m",
+  "spec_sheet_url": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-speakers-data-sheet-low-mid-frequency-21LEX1600Nd.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "no spec sheet on the PE product page; spec sheet values read from the Beyma official datasheet",
+   "PE lists Sd as 0.1734cm² (value is in m^2, mislabelled cm^2); converted to 1734 cm^2",
+   "PE lists Mms as 0.393g (value is in kg, mislabelled g); converted to 393 g",
+   "PE lists Cms as 72mm/N (value is in um/N, mislabelled mm/N); converted to 0.072 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 545,
+   "cutout_dia": 492,
+   "cutout_dia_rear": null,
+   "bolt_circle": 522.5,
+   "bolt_count": 8,
+   "bolt_hole_dia": 9,
+   "depth_total": 268,
+   "flange_thickness": 20,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 11,
+   "vc_dia": 101.6,
+   "basket_dia": 492
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma official datasheet (beyma.com) (saved as 253-053--beyma-21lex1600nd-spec-sheet.pdf); PE has no spec sheet or technical drawing for this SKU (no pedocs links on the product page); depth_total = overall depth incl. flange; depth behind mounting flange = 248 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); displacement_L = volume displaced by driver from the spec sheet; displacement 11.0 L; bolt holes are slots 9 x 13.5 mm (bolt_hole_dia = slot width)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-21LEX1600Nd.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     101.6
+    ],
+    "dims.basket_dia": [
+     null,
+     492
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-21LEX1600Nd.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "18LEX1200Nd",
+  "sku": "253-050",
+  "url": "https://www.parts-express.com/Beyma-18LEX1200Nd-LEX-Series-18-Neo-Subwoofer-8-Ohm-253-050",
+  "pe_title": "Beyma 18LEX1200Nd LEX Series 18\" Neo Subwoofer 8 Ohm",
+  "price_usd": 468.47,
+  "size_in": 18.0,
+  "nominal_ohms": 8.0,
+  "Fs": 36.0,
+  "Re": 5.3,
+  "Le_mH": 1.7,
+  "Qms": 10.9,
+  "Qes": 0.35,
+  "Qts": 0.33,
+  "Vas_L": 218.89,
+  "Sd_cm2": 1255.0,
+  "Mms_g": 200.0,
+  "Bl": 26.4,
+  "Cms_mm_per_N": 0.1,
+  "Xmax_mm": 11.0,
+  "Pe_W": 1200.0,
+  "SPL_dB": 98.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "98dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-050--18lex1200nd-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [],
+  "dims": {
+   "outer_dia": 462,
+   "cutout_dia": 415,
+   "cutout_dia_rear": null,
+   "bolt_circle": 440,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7.5,
+   "depth_total": 225,
+   "flange_thickness": 20,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 101.6,
+   "basket_dia": 415
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-050--beyma-18lex1200nd-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 205 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-18LEX1200Nd.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     101.6
+    ],
+    "dims.basket_dia": [
+     null,
+     415
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-18LEX1200Nd.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "18LEX1200Fe",
+  "sku": "253-049",
+  "url": "https://www.parts-express.com/Beyma-18LEX1200Fe-LEX-Series-18-Subwoofer-8-Ohm-253-049",
+  "pe_title": "Beyma 18LEX1200Fe LEX Series 18\" Subwoofer 8 Ohm",
+  "price_usd": 406.01,
+  "size_in": 18.0,
+  "nominal_ohms": 8.0,
+  "Fs": 32.0,
+  "Re": 5.3,
+  "Le_mH": 1.21,
+  "Qms": 12.2,
+  "Qes": 0.39,
+  "Qts": 0.38,
+  "Vas_L": 276.94,
+  "Sd_cm2": 1255.0,
+  "Mms_g": 200.0,
+  "Bl": 23.2,
+  "Cms_mm_per_N": 0.124,
+  "Xmax_mm": 11.0,
+  "Pe_W": 1200.0,
+  "SPL_dB": 97.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "97dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-049--18lex1200fe-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [],
+  "dims": {
+   "outer_dia": 462,
+   "cutout_dia": 415,
+   "cutout_dia_rear": null,
+   "bolt_circle": 440,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7.5,
+   "depth_total": 225,
+   "flange_thickness": 20,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 101.6,
+   "basket_dia": 415
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-049--beyma-18lex1200fe-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 205 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-18LEX1200Fe.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     101.6
+    ],
+    "dims.basket_dia": [
+     null,
+     415
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-18LEX1200Fe.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "15LEX1600Nd",
+  "sku": "253-046",
+  "url": "https://www.parts-express.com/Beyma-15LEX1600Nd-LEX-Series-15-Neo-Subwoofer-8-Ohm-253-046",
+  "pe_title": "Beyma 15LEX1600Nd LEX Series 15\" Neo Subwoofer 8 Ohm",
+  "price_usd": 639.18,
+  "size_in": 15.0,
+  "nominal_ohms": 8.0,
+  "Fs": 41.0,
+  "Re": 5.5,
+  "Le_mH": 1.6,
+  "Qms": 6.6,
+  "Qes": 0.38,
+  "Qts": 0.36,
+  "Vas_L": 90.9,
+  "Sd_cm2": 880,
+  "Mms_g": 175.0,
+  "Bl": 25.7,
+  "Cms_mm_per_N": 0.084,
+  "Xmax_mm": 14.5,
+  "Pe_W": 1600.0,
+  "SPL_dB": 96.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "96dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-046--15lex1600nd-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.088cm² (value is in m^2, mislabelled cm^2); converted to 880 cm^2",
+   "PE lists Mms as 0.175g (value is in kg, mislabelled g); converted to 175 g",
+   "PE lists Cms as 84mm/N (value is in um/N, mislabelled mm/N); converted to 0.084 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 393,
+   "cutout_dia": 352,
+   "cutout_dia_rear": null,
+   "bolt_circle": 373,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7,
+   "depth_total": 192,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 101.6
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-046--beyma-15lex1600nd-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; flange thickness not dimensioned; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published; bolt holes are slots 7 x 10 mm (bolt_hole_dia = slot width)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-15LEX1600Nd.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     101.6
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-15LEX1600Nd.pdf); vc_dia = Voice coil diameter"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "12LEX1300Nd",
+  "sku": "253-042",
+  "url": "https://www.parts-express.com/Beyma-12LEX1300Nd-LEX-Series-12-Neo-Subwoofer-8-Ohm-253-042",
+  "pe_title": "Beyma 12LEX1300Nd LEX Series 12\" Neo Subwoofer 8 Ohm",
+  "price_usd": 629.19,
+  "size_in": 12.0,
+  "nominal_ohms": 8.0,
+  "Fs": 45.0,
+  "Re": 5.0,
+  "Le_mH": 1.3,
+  "Qms": 4.2,
+  "Qes": 0.25,
+  "Qts": 0.24,
+  "Vas_L": 43.04,
+  "Sd_cm2": 550.0,
+  "Mms_g": 125.0,
+  "Bl": 26.4,
+  "Cms_mm_per_N": 0.1,
+  "Xmax_mm": 11.0,
+  "Pe_W": 1300.0,
+  "SPL_dB": 96.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "96dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-042--12lex1000nd-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Mms as 0.125g (value is in kg, mislabelled g); converted to 125 g",
+   "PE lists Cms as 100mm/N (value is in um/N, mislabelled mm/N); converted to 0.1 mm/N",
+   "PE links this SKU's spec sheet under the file name 12lex1000nd-spec-sheet.pdf, but the PDF content is the 12LEX1300Nd sheet"
+  ],
+  "dims": {
+   "outer_dia": 315,
+   "cutout_dia": 282,
+   "cutout_dia_rear": null,
+   "bolt_circle": 297.5,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7,
+   "depth_total": 176,
+   "flange_thickness": null,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": 3.5,
+   "vc_dia": 101.6,
+   "basket_dia": 282
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-042--beyma-12lex1300nd-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; flange thickness not dimensioned; bolt_count from PE '# Mounting Holes' (matches drawing); displacement_L = volume displaced by driver from the spec sheet; displacement 3.5 L; bolt holes are slots 7 x 9.5 mm (bolt_hole_dia = slot width)",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-12LEX1300Nd.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     101.6
+    ],
+    "dims.basket_dia": [
+     null,
+     282
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-12LEX1300Nd.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "15CMV2",
+  "sku": "253-030",
+  "url": "https://www.parts-express.com/Beyma-15CMV2-15-Subwoofer-8-Ohm-253-030",
+  "pe_title": "Beyma 15CMV2 15\" Subwoofer 8 Ohm",
+  "price_usd": 157.04,
+  "size_in": 15.0,
+  "nominal_ohms": 8.0,
+  "Fs": 49.0,
+  "Re": 6.0,
+  "Le_mH": 1.2,
+  "Qms": 4.1,
+  "Qes": 0.55,
+  "Qts": 0.49,
+  "Vas_L": 103.92,
+  "Sd_cm2": 880,
+  "Mms_g": 106.0,
+  "Bl": 18.8,
+  "Cms_mm_per_N": 0.095,
+  "Xmax_mm": 7.0,
+  "Pe_W": 350.0,
+  "SPL_dB": 97.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "97dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-030--15cmv2-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.088cm² (value is in m^2, mislabelled cm^2); converted to 880 cm^2",
+   "PE lists Mms as 0.106g (value is in kg, mislabelled g); converted to 106 g",
+   "PE lists Cms as 95mm/N (value is in um/N, mislabelled mm/N); converted to 0.095 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 385,
+   "cutout_dia": 353,
+   "cutout_dia_rear": null,
+   "bolt_circle": 367,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.5,
+   "depth_total": 165,
+   "flange_thickness": null,
+   "magnet_dia": 180,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 76.2,
+   "basket_dia": 353
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-030--beyma-15cmv2-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; flange thickness not dimensioned; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published; magnet_dia = motor diameter dimensioned on the side view; sheet is image-only (scanned) - read visually; magnet dia 180 mm dimensioned; bolt holes appear as 6.5 mm slots",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-speakers-data-sheet-low-mid-frequency-15CMV2.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     76.2
+    ],
+    "dims.basket_dia": [
+     null,
+     353
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-speakers-data-sheet-low-mid-frequency-15CMV2.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "15MC700Nd",
+  "sku": "253-017",
+  "url": "https://www.parts-express.com/Beyma-15MC700Nd-MC-Series-15-Neo-Subwoofer-8-Ohm-253-017",
+  "pe_title": "Beyma 15MC700Nd MC Series 15\" Neo Subwoofer 8 Ohm",
+  "price_usd": 379.69,
+  "size_in": 15.0,
+  "nominal_ohms": 8.0,
+  "Fs": 49.0,
+  "Re": 5.2,
+  "Le_mH": 0.8,
+  "Qms": 3.6,
+  "Qes": 0.34,
+  "Qts": 0.31,
+  "Vas_L": 105.06,
+  "Sd_cm2": 880,
+  "Mms_g": 107.0,
+  "Bl": 22.6,
+  "Cms_mm_per_N": 0.096,
+  "Xmax_mm": 7.0,
+  "Pe_W": 700.0,
+  "SPL_dB": 100.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "100dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-017--15mc700nd-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.088cm² (value is in m^2, mislabelled cm^2); converted to 880 cm^2",
+   "PE lists Mms as 0.107g (value is in kg, mislabelled g); converted to 107 g",
+   "PE lists Cms as 96mm/N (value is in um/N, mislabelled mm/N); converted to 0.096 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 388,
+   "cutout_dia": 349.5,
+   "cutout_dia_rear": null,
+   "bolt_circle": 370,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.5,
+   "depth_total": 175,
+   "flange_thickness": 16.5,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 76.2,
+   "basket_dia": 349.5
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-017--beyma-15mc700nd-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 158.5 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-15MC700Nd.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     76.2
+    ],
+    "dims.basket_dia": [
+     null,
+     349.5
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-15MC700Nd.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ },
+ {
+  "brand": "Beyma",
+  "model": "15MC500",
+  "sku": "253-016",
+  "url": "https://www.parts-express.com/Beyma-15MC500-MC-Series-15-Subwoofer-8-Ohm-253-016",
+  "pe_title": "Beyma 15MC500 MC Series 15\" Subwoofer 8 Ohm",
+  "price_usd": 232.16,
+  "size_in": 15.0,
+  "nominal_ohms": 8.0,
+  "Fs": 46.0,
+  "Re": 5.6,
+  "Le_mH": 1.1,
+  "Qms": 7.8,
+  "Qes": 0.47,
+  "Qts": 0.45,
+  "Vas_L": 133.94,
+  "Sd_cm2": 880,
+  "Mms_g": 98.0,
+  "Bl": 18.3,
+  "Cms_mm_per_N": 0.122,
+  "Xmax_mm": 8.0,
+  "Pe_W": 500.0,
+  "SPL_dB": 98.0,
+  "source": "product_page",
+  "pe_power_label": "RMS",
+  "pe_sensitivity_ref": "98dB 2.83V/1m",
+  "spec_sheet_url": "https://www.parts-express.com/pedocs/specs/253-016--15mc500-spec-sheet.pdf",
+  "drawing_url": null,
+  "data_warnings": [
+   "PE lists Sd as 0.088cm² (value is in m^2, mislabelled cm^2); converted to 880 cm^2",
+   "PE lists Mms as 0.098g (value is in kg, mislabelled g); converted to 98 g",
+   "PE lists Cms as 122mm/N (value is in um/N, mislabelled mm/N); converted to 0.122 mm/N"
+  ],
+  "dims": {
+   "outer_dia": 388,
+   "cutout_dia": 349.5,
+   "cutout_dia_rear": null,
+   "bolt_circle": 370,
+   "bolt_count": 8,
+   "bolt_hole_dia": 6.5,
+   "depth_total": 172,
+   "flange_thickness": 15.7,
+   "magnet_dia": null,
+   "magnet_depth": null,
+   "cone_dia_effective": null,
+   "displacement_L": null,
+   "vc_dia": 63.5,
+   "basket_dia": 349.5
+  },
+  "dims_source": "spec_sheet",
+  "dims_notes": "dims read from the mounting table and dimension drawing printed on the Beyma spec sheet linked from PE (saved as 253-016--beyma-15mc500-spec-sheet.pdf); PE has no separate technical drawing for this SKU (pedocs tech-diagrams URL not found); depth_total = overall depth incl. flange; depth behind mounting flange = 156.3 mm; flange_thickness derived as depth_total minus depth behind flange; bolt_count from PE '# Mounting Holes' (matches drawing); driver displacement volume not published",
+  "sheet_checked": true,
+  "mfr_check": {
+   "date": "2026-12-06",
+   "src": "https://www.beyma.com/speakers/Fichas_Tecnicas/beyma-altavoces-hoja-tecnica-baja-media-frecuencia-15MC500.pdf",
+   "changed": {
+    "dims.vc_dia": [
+     null,
+     63.5
+    ],
+    "dims.basket_dia": [
+     null,
+     349.5
+    ]
+   },
+   "why": "beyma.com datasheet (beyma-altavoces-hoja-tecnica-baja-media-frecuencia-15MC500.pdf); vc_dia = Voice coil diameter; basket_dia = the side-view diameter dimensioned at the basket behind the flange on the datasheet drawing"
+  }
+ }
+]

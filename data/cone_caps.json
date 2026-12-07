@@ -1,0 +1,4095 @@
+{
+ "_about": "Cones and dust caps measured from product photos (tools/conecap.py, tools/conecap_run.py). mm. cone: s straight / c curved; cap: dust cap diameter; ch: its height (+ domed, - dished); zc: its rim behind the frame front face; wz / zw: whizzer diameter and rim depth; plug / zp: phase plug diameter and tip depth; vc: voice coil diameter; src: the photo.",
+ "Aurum Cantus|AC-130F1": {
+  "cone": "c",
+  "plug": 21,
+  "vc": 25,
+  "src": "https://www.parts-express.com/296-400 (ALT_1)",
+  "note": "glossy inside a dark ring that reaches about 36"
+ },
+ "Aurum Cantus|AC-130MK2": {
+  "cone": "c",
+  "plug": 21,
+  "vc": 25,
+  "src": "https://www.parts-express.com/296-404 (ALT_1)",
+  "note": "glossy inside a dark ring that reaches about 36"
+ },
+ "Aurum Cantus|AC-165": {
+  "cone": "c",
+  "plug": 20,
+  "src": "https://www.parts-express.com/296-410 (ALT_1)",
+  "note": "glossy inside a dark ring that reaches about 35"
+ },
+ "Aurum Cantus|AC-180F1": {
+  "cone": "c",
+  "plug": 29,
+  "vc": 35,
+  "src": "https://www.parts-express.com/296-412 (ALT_1)",
+  "note": "glossy inside a dark ring that reaches about 44"
+ },
+ "Aurum Cantus|AC-180F1D": {
+  "cone": "c",
+  "plug": 28,
+  "vc": 35,
+  "src": "https://www.parts-express.com/296-414 (ALT_1)",
+  "note": "inside a dark ring that reaches about 43"
+ },
+ "Aurum Cantus|AC-200MK2": {
+  "cone": "c",
+  "cap": 56,
+  "ch": 7.3,
+  "vc": 50,
+  "src": "https://www.parts-express.com/296-420 (ALT_1)"
+ },
+ "Aurum Cantus|AC120/50CK": {
+  "cone": "c",
+  "plug": 26,
+  "vc": 50,
+  "src": "https://www.parts-express.com/296-440 (ALT_1)",
+  "note": "glossy narrower than the 50 mm coil"
+ },
+ "Aurum Cantus|AC165/50C2C": {
+  "cone": "c",
+  "cap": 52,
+  "ch": 6.8,
+  "zc": 20.1,
+  "vc": 50,
+  "src": "https://www.parts-express.com/296-446 (ALT_1)"
+ },
+ "Aurum Cantus|AC165/50CK": {
+  "cone": "c",
+  "cap": 52,
+  "ch": 6.7,
+  "zc": 18.0,
+  "vc": 50,
+  "src": "https://www.parts-express.com/296-444 (ALT_1)"
+ },
+ "Aurum Cantus|AC250/75C2C": {
+  "cone": "c",
+  "cap": 92,
+  "ch": 12.0,
+  "src": "https://www.parts-express.com/296-454 (ALT_1)"
+ },
+ "Aurum Cantus|AC500/75C2C": {
+  "cone": "c",
+  "cap": 89,
+  "ch": 11.5,
+  "src": "https://www.parts-express.com/296-458 (ALT_1)"
+ },
+ "Aurum Cantus|AC130/50CK": {
+  "cone": "c",
+  "plug": 30,
+  "vc": 50,
+  "src": "https://www.parts-express.com/296-442 (ALT_1)",
+  "note": "glossy narrower than the 50 mm coil"
+ },
+ "B&C|10BG76-8": {
+  "cone": "s",
+  "cap": 53,
+  "ch": 6.9,
+  "zc": 14.5,
+  "vc": 76,
+  "src": "https://www.parts-express.com/294-6470 (HR_0.default)"
+ },
+ "B&C|10CL51": {
+  "cone": "s",
+  "cap": 60,
+  "ch": 7.7,
+  "zc": 28.4,
+  "vc": 51,
+  "src": "https://www.parts-express.com/294-693 (HR_0.default)"
+ },
+ "B&C|10HPL64": {
+  "cone": "s",
+  "cap": 81,
+  "ch": 10.6,
+  "zc": 27.1,
+  "vc": 64,
+  "src": "https://www.parts-express.com/294-678 (HR_0.default)"
+ },
+ "B&C|10MD26": {
+  "cone": "s",
+  "cap": 76,
+  "ch": 9.8,
+  "zc": 27.6,
+  "vc": 76,
+  "src": "https://www.parts-express.com/294-658 (HR_0.default)"
+ },
+ "B&C|10NW76": {
+  "cone": "s",
+  "cap": 85,
+  "ch": 11.0,
+  "vc": 76,
+  "src": "https://www.parts-express.com/294-6050 (ALT_1)"
+ },
+ "B&C|10PLB76": {
+  "cone": "s",
+  "cap": 87,
+  "ch": 11.3,
+  "vc": 76,
+  "src": "https://www.parts-express.com/294-659 (ALT_1)"
+ },
+ "B&C|12BG100": {
+  "cone": "s",
+  "cap": 122,
+  "ch": 15.9,
+  "vc": 100,
+  "src": "https://www.parts-express.com/294-697 (ALT_0)"
+ },
+ "B&C|12CL64": {
+  "cone": "s",
+  "cap": 110,
+  "ch": 14.3,
+  "vc": 64,
+  "src": "https://www.parts-express.com/294-694 (ALT_1)"
+ },
+ "B&C|12FW76": {
+  "cone": "s",
+  "cap": 88,
+  "ch": 11.5,
+  "zc": 30.8,
+  "vc": 76,
+  "src": "https://www.parts-express.com/294-5951 (HR_0.default)"
+ },
+ "B&C|12HPL76": {
+  "cone": "s",
+  "cap": 102,
+  "ch": 13.3,
+  "zc": 43.7,
+  "vc": 76,
+  "src": "https://www.parts-express.com/294-680 (HR_0.default)"
+ },
+ "B&C|12NBX100": {
+  "cone": "s",
+  "cap": 136,
+  "ch": 17.6,
+  "vc": 100,
+  "src": "https://www.parts-express.com/294-5954 (ALT_1)"
+ },
+ "B&C|12PE32": {
+  "cone": "s",
+  "cap": 73,
+  "ch": 9.5,
+  "zc": 35.6,
+  "vc": 65,
+  "src": "https://www.parts-express.com/294-660 (HR_0.default)"
+ },
+ "B&C|12TBX100": {
+  "cone": "s",
+  "cap": 131,
+  "ch": 17.1,
+  "vc": 100,
+  "src": "https://www.parts-express.com/294-569 (ALT_1)"
+ },
+ "B&C|15BG100": {
+  "cone": "s",
+  "cap": 143,
+  "ch": 18.6,
+  "vc": 100,
+  "src": "https://www.parts-express.com/294-698 (ALT_0)"
+ },
+ "B&C|15CL76": {
+  "cone": "s",
+  "cap": 115,
+  "ch": 15.0,
+  "vc": 76,
+  "src": "https://www.parts-express.com/294-5980 (ALT_0)"
+ },
+ "B&C|15DS100": {
+  "cone": "s",
+  "cap": 143,
+  "ch": 18.6,
+  "vc": 100,
+  "src": "https://www.parts-express.com/294-6481 (ALT_1)"
+ },
+ "B&C|15DS115": {
+  "cone": "s",
+  "cap": 145,
+  "ch": 18.8,
+  "vc": 116,
+  "src": "https://www.parts-express.com/294-6058 (ALT_1)"
+ },
+ "B&C|15PLB76": {
+  "cone": "s",
+  "cap": 108,
+  "ch": 14.1,
+  "vc": 76,
+  "src": "https://www.parts-express.com/294-5986 (ALT_0)"
+ },
+ "B&C|15SW100": {
+  "cone": "s",
+  "cap": 152,
+  "ch": 19.8,
+  "vc": 100,
+  "src": "https://www.parts-express.com/294-5988 (ALT_0)"
+ },
+ "B&C|15SW115": {
+  "cone": "s",
+  "cap": 152,
+  "ch": 19.8,
+  "vc": 116,
+  "src": "https://www.parts-express.com/294-5990 (ALT_0)"
+ },
+ "B&C|18DS100": {
+  "cone": "s",
+  "cap": 144,
+  "ch": 18.7,
+  "vc": 100,
+  "src": "https://www.parts-express.com/294-5970 (ALT_1)"
+ },
+ "B&C|18DS115": {
+  "cone": "s",
+  "cap": 144,
+  "ch": 18.7,
+  "vc": 116,
+  "src": "https://www.parts-express.com/294-6026 (ALT_1)"
+ },
+ "B&C|18PS100": {
+  "cone": "s",
+  "cap": 138,
+  "ch": 17.9,
+  "vc": 100,
+  "src": "https://www.parts-express.com/294-6003 (ALT_0)"
+ },
+ "B&C|18PS76": {
+  "cone": "s",
+  "cap": 118,
+  "ch": 15.3,
+  "vc": 76,
+  "src": "https://www.parts-express.com/294-675 (ALT_1)"
+ },
+ "B&C|18PZB100": {
+  "cone": "s",
+  "cap": 94,
+  "ch": 12.2,
+  "zc": 61.4,
+  "vc": 100,
+  "src": "https://www.parts-express.com/294-677 (HR_0.default)"
+ },
+ "B&C|18SW100": {
+  "cone": "s",
+  "cap": 144,
+  "ch": 18.7,
+  "vc": 100,
+  "src": "https://www.parts-express.com/294-6005 (ALT_1)"
+ },
+ "B&C|21DS115": {
+  "cone": "s",
+  "cap": 184,
+  "ch": 23.9,
+  "vc": 116,
+  "src": "https://www.parts-express.com/294-6032 (ALT_1)"
+ },
+ "B&C|6MBX44": {
+  "cone": "d",
+  "cap": 67,
+  "ch": 8.7,
+  "zc": 15.0,
+  "vc": 44,
+  "src": "https://www.parts-express.com/294-6014 (HR_0.default)",
+  "note": "a dish like its 8MBX51 sibling: the photo shows the same flush disc in a bowl"
+ },
+ "B&C|8NSM64-8": {
+  "cone": "s",
+  "cap": 67,
+  "ch": 8.7,
+  "zc": 9.9,
+  "vc": 64,
+  "src": "https://www.parts-express.com/294-5946 (HR_0.default)"
+ },
+ "B&C|6PEV13": {
+  "cone": "s",
+  "plug": 28,
+  "zc": 8.8,
+  "zp": 0,
+  "vc": 38,
+  "src": "https://www.parts-express.com/294-650 (HR_0.default)"
+ },
+ "B&C|10NW64": {
+  "cone": "s",
+  "cap": 98,
+  "ch": 12.8,
+  "zc": 24.0,
+  "vc": 64,
+  "src": "https://www.parts-express.com/294-679 (HR_0.default)"
+ },
+ "B&C|12CL76": {
+  "cone": "s",
+  "cap": 68,
+  "ch": 8.9,
+  "zc": 25.0,
+  "vc": 76,
+  "src": "https://www.parts-express.com/294-695 (HR_0.default)"
+ },
+ "B&C|12CLX64": {
+  "cone": "s",
+  "cap": 94,
+  "ch": 12.2,
+  "zc": 63.6,
+  "vc": 64,
+  "src": "https://www.parts-express.com/294-5949 (ALT_1)"
+ },
+ "B&C|12MH32": {
+  "cone": "s",
+  "cap": 102,
+  "ch": 13.3,
+  "vc": 76,
+  "src": "https://www.parts-express.com/294-5953 (ALT_1)"
+ },
+ "B&C|12NDL76": {
+  "cone": "s",
+  "cap": 106,
+  "ch": 13.8,
+  "vc": 76,
+  "src": "https://www.parts-express.com/294-570 (ALT_1)"
+ },
+ "B&C|12NDL88": {
+  "cone": "s",
+  "cap": 110,
+  "ch": 14.2,
+  "vc": 88,
+  "src": "https://www.parts-express.com/294-5994 (ALT_0)"
+ },
+ "B&C|12NW76": {
+  "cone": "s",
+  "cap": 109,
+  "ch": 14.2,
+  "zc": 31.3,
+  "vc": 76,
+  "src": "https://www.parts-express.com/294-681 (HR_0.default)"
+ },
+ "B&C|12PLB76": {
+  "cone": "s",
+  "cap": 115,
+  "ch": 15.0,
+  "zc": 30.9,
+  "vc": 76,
+  "src": "https://www.parts-express.com/294-663 (HR_0.default)"
+ },
+ "B&C|12PS100": {
+  "cone": "s",
+  "cap": 112,
+  "ch": 14.6,
+  "zc": 33.8,
+  "vc": 100,
+  "src": "https://www.parts-express.com/294-665 (HR_0.default)"
+ },
+ "B&C|14NDL88": {
+  "cone": "s",
+  "cap": 115,
+  "ch": 14.9,
+  "vc": 88,
+  "src": "https://www.parts-express.com/294-5995 (ALT_1)"
+ },
+ "B&C|15FW76": {
+  "cone": "s",
+  "cap": 105,
+  "ch": 13.7,
+  "vc": 76,
+  "src": "https://www.parts-express.com/294-5981 (ALT_1)"
+ },
+ "B&C|15NDL88": {
+  "cone": "s",
+  "cap": 108,
+  "ch": 14.1,
+  "vc": 88,
+  "src": "https://www.parts-express.com/294-5996 (ALT_0)"
+ },
+ "B&C|15NW100": {
+  "cone": "s",
+  "cap": 151,
+  "ch": 19.7,
+  "zc": 28.9,
+  "vc": 100,
+  "src": "https://www.parts-express.com/294-572 (HR_0.default)"
+ },
+ "B&C|15PS100": {
+  "cone": "s",
+  "cap": 134,
+  "ch": 17.4,
+  "vc": 100,
+  "src": "https://www.parts-express.com/294-5987 (ALT_0)"
+ },
+ "B&C|15PZB100": {
+  "cone": "s",
+  "cap": 122,
+  "ch": 15.9,
+  "zc": 47.7,
+  "vc": 100,
+  "src": "https://www.parts-express.com/294-671 (HR_0.default)"
+ },
+ "B&C|15TBW100": {
+  "cone": "s",
+  "cap": 132,
+  "ch": 17.2,
+  "vc": 100,
+  "src": "https://www.parts-express.com/294-5992 (ALT_1)"
+ },
+ "B&C|15TBX100": {
+  "cone": "s",
+  "cap": 127,
+  "ch": 16.5,
+  "vc": 100,
+  "src": "https://www.parts-express.com/294-670 (ALT_1)"
+ },
+ "B&C|18NBX100": {
+  "cone": "s",
+  "cap": 136,
+  "ch": 17.7,
+  "vc": 100,
+  "src": "https://www.parts-express.com/294-6000 (ALT_1)"
+ },
+ "B&C|18NW100": {
+  "cone": "s",
+  "cap": 142,
+  "ch": 18.4,
+  "vc": 100,
+  "src": "https://www.parts-express.com/294-574 (ALT_1)"
+ },
+ "B&C|18RBX100": {
+  "cone": "s",
+  "cap": 127,
+  "ch": 16.5,
+  "vc": 100,
+  "src": "https://www.parts-express.com/294-6022 (ALT_1)"
+ },
+ "B&C|18SW115": {
+  "cone": "s",
+  "cap": 173,
+  "ch": 22.5,
+  "zc": 49.1,
+  "vc": 116,
+  "src": "https://www.parts-express.com/294-6006 (ALT_0)"
+ },
+ "B&C|18TBW100": {
+  "cone": "s",
+  "cap": 147,
+  "ch": 19.1,
+  "zc": 51.2,
+  "vc": 100,
+  "src": "https://www.parts-express.com/294-6007 (ALT_1)"
+ },
+ "B&C|18TBX100": {
+  "cone": "s",
+  "cap": 151,
+  "ch": 19.6,
+  "zc": 47.8,
+  "vc": 100,
+  "src": "https://www.parts-express.com/294-676 (ALT_1)"
+ },
+ "B&C|4NDF34-8": {
+  "cone": "s",
+  "cap": 48,
+  "ch": 6.2,
+  "zc": 5.3,
+  "vc": 34,
+  "src": "https://www.parts-express.com/294-5938 (ALT_1)"
+ },
+ "B&C|5MDN38": {
+  "cone": "s",
+  "cap": 52,
+  "ch": 6.8,
+  "vc": 38,
+  "src": "https://www.parts-express.com/294-5900 (ALT_0)"
+ },
+ "B&C|5NDL38": {
+  "cone": "s",
+  "cap": 65,
+  "ch": 8.5,
+  "vc": 38,
+  "src": "https://www.parts-express.com/294-5901 (ALT_0)"
+ },
+ "B&C|5NSM38-8": {
+  "cone": "s",
+  "cap": 60,
+  "ch": 7.8,
+  "vc": 38,
+  "src": "https://www.parts-express.com/294-5940 (ALT_1)"
+ },
+ "B&C|6MD38": {
+  "cone": "s",
+  "cap": 63,
+  "ch": 8.2,
+  "vc": 38,
+  "src": "https://www.parts-express.com/294-5902 (ALT_0)"
+ },
+ "B&C|6MDN44": {
+  "cone": "s",
+  "cap": 65,
+  "ch": 8.4,
+  "zc": 29.1,
+  "vc": 44,
+  "src": "https://www.parts-express.com/294-5903 (ALT_0)"
+ },
+ "B&C|6NDL44": {
+  "cone": "s",
+  "cap": 70,
+  "ch": 9.1,
+  "src": "https://www.parts-express.com/294-647 (ALT_1)"
+ },
+ "B&C|8BG51": {
+  "cone": "s",
+  "cap": 77,
+  "ch": 10.0,
+  "vc": 51,
+  "src": "https://www.parts-express.com/294-696 (ALT_1)",
+  "note": "(scaled 210/225: the octagonal frame measured across its flats, the data gives the corners)"
+ },
+ "B&C|8FG51": {
+  "cone": "s",
+  "cap": 79,
+  "ch": 10.3,
+  "vc": 51,
+  "src": "https://www.parts-express.com/294-5911 (ALT_1)",
+  "note": "(scaled 210/225: the octagonal frame measured across its flats, the data gives the corners)"
+ },
+ "B&C|8NDL64": {
+  "cone": "s",
+  "cap": 83,
+  "ch": 10.8,
+  "vc": 64,
+  "src": "https://www.parts-express.com/294-6012 (ALT_1)",
+  "note": "(scaled 210/225: the octagonal frame measured across its flats, the data gives the corners)"
+ },
+ "B&C|8PE21-8": {
+  "cone": "s",
+  "cap": 72,
+  "ch": 9.4,
+  "vc": 51,
+  "src": "https://www.parts-express.com/294-652 (ALT_1)",
+  "note": "(scaled 210/225: the octagonal frame measured across its flats, the data gives the corners)"
+ },
+ "B&C|8PS21-8": {
+  "cone": "s",
+  "cap": 74,
+  "ch": 9.6,
+  "vc": 51,
+  "src": "https://www.parts-express.com/294-654 (ALT_1)",
+  "note": "(scaled 210/225: the octagonal frame measured across its flats, the data gives the corners)"
+ },
+ "B&C|10MBX64": {
+  "cone": "d",
+  "cap": 85,
+  "ch": 6.0,
+  "zc": 20.6,
+  "vc": 64,
+  "src": "https://www.parts-express.com/294-6016 (ALT_1)",
+  "note": "a shallow spherical dish (the user, 2026-12-06); the seam (85) from the straight-on photo; its depth hidden in every photo, so scaled from the 8MBX51 (17.8 of 225 mm)"
+ },
+ "B&C|8MBX51": {
+  "cone": "d",
+  "cap": 87,
+  "ch": 0.0,
+  "zc": 16.4,
+  "vc": 51,
+  "src": "https://www.parts-express.com/294-6015 (ALT_1)",
+  "note": "a shallow spherical dish, the cap flush in it (the user, 2026-12-06) (scaled 210/225: the octagonal frame measured across its flats, the data gives the corners)"
+ },
+ "B&C|8MDN51": {
+  "cone": "s",
+  "cap": 78,
+  "ch": 5.5,
+  "zc": 21.6,
+  "vc": 51,
+  "src": "https://www.parts-express.com/294-648 (HR_0.default)"
+ },
+ "B&C|8NDL51": {
+  "cone": "s",
+  "cap": 73,
+  "ch": 5.1,
+  "zc": 22.2,
+  "vc": 51,
+  "src": "https://www.parts-express.com/294-649 (HR_0.default)"
+ },
+ "B&C|6NDL38": {
+  "cone": "s",
+  "cap": 58,
+  "ch": 7.6,
+  "vc": 38,
+  "src": "https://www.parts-express.com/294-646 (HR_0.default)",
+  "note": "frame square and turned 45 degrees: scale uncertain"
+ },
+ "B&C|6NSM51-8": {
+  "cone": "s",
+  "cap": 88,
+  "ch": 6.1,
+  "vc": 51,
+  "src": "https://www.parts-express.com/294-5944 (ALT_1)"
+ },
+ "Beyma|8G40": {
+  "cone": "s",
+  "cap": 75,
+  "ch": 9.7,
+  "zc": 24.3,
+  "vc": 63.5,
+  "src": "https://www.parts-express.com/253-003 (HR_0.default)"
+ },
+ "Beyma|8MC500Nd": {
+  "cone": "s",
+  "cap": 71,
+  "ch": 9.3,
+  "zc": 25.2,
+  "vc": 63.5,
+  "src": "https://www.parts-express.com/253-011 (HR_0.default)"
+ },
+ "Beyma|8MI100": {
+  "cone": "s",
+  "cap": 64,
+  "ch": 8.3,
+  "zc": 26.0,
+  "vc": 50.8,
+  "src": "https://www.beyma.com/speakers/ImgArtWeb/beyma-altavoces-imagen-producto-baja-media-frecuencia-8MI100.jpg"
+ },
+ "Beyma|10MC500": {
+  "cone": "s",
+  "cap": 96,
+  "ch": 12.5,
+  "zc": 31.8,
+  "vc": 63.5,
+  "src": "https://www.beyma.com/speakers/ImgArtWeb/beyma-speakers-product-picture-low-mid-frequency-10MC500.jpg"
+ },
+ "Beyma|10MI100": {
+  "cone": "s",
+  "cap": 102,
+  "ch": 13.2,
+  "zc": 28.7,
+  "vc": 76.2,
+  "src": "https://www.parts-express.com/253-039 (HR_0.default)"
+ },
+ "Beyma|12BR70": {
+  "cone": "s",
+  "cap": 102,
+  "ch": 13.3,
+  "zc": 30.7,
+  "vc": 50.8,
+  "src": "https://www.beyma.com/speakers/ImgArtWeb/beyma-altavoces-imagen-producto-baja-media-frecuencia-12BR70.jpg"
+ },
+ "Beyma|12P80Fe/V2": {
+  "cone": "s",
+  "cap": 112,
+  "ch": 14.5,
+  "zc": 31.0,
+  "vc": 101.6,
+  "src": "https://www.parts-express.com/253-006 (HR_0.default)"
+ },
+ "Beyma|10CMV2": {
+  "cone": "s",
+  "cap": 66,
+  "ch": 8.5,
+  "zc": 38.3,
+  "vc": 38.1,
+  "src": "https://www.beyma.com/speakers/ImgArtWeb/beyma-speakers-product-picture-low-mid-frequency-10CMV2.jpg",
+  "note": "ring set by width w=0.25"
+ },
+ "Beyma|10MC700Nd": {
+  "cone": "s",
+  "cap": 85,
+  "ch": 11.0,
+  "zc": 33.6,
+  "vc": 76.2,
+  "src": "https://www.beyma.com/speakers/ImgArtWeb/beyma-speakers-product-picture-low-mid-frequency-10MC700Nd.jpg",
+  "note": "ring set by width w=0.33"
+ },
+ "Beyma|10MCS500": {
+  "cone": "s",
+  "cap": 93,
+  "ch": 12.1,
+  "zc": 34.2,
+  "vc": 63.5,
+  "src": "https://www.beyma.com/speakers/ImgArtWeb/beyma-speakers-product-picture-low-mid-frequency-10MCS500.jpg",
+  "note": "ring set by width w=0.355"
+ },
+ "Beyma|12LEX1000Fe": {
+  "cone": "s",
+  "cap": 130,
+  "ch": 16.9,
+  "zc": 27.9,
+  "vc": 88.9,
+  "src": "https://www.beyma.com/speakers/ImgArtWeb/beyma-altavoces-imagen-producto-baja-media-frecuencia-12LEX1000Fe.jpg",
+  "note": "ring set by width w=0.42"
+ },
+ "Beyma|12LEX1300Nd": {
+  "cone": "s",
+  "cap": 126,
+  "ch": 16.4,
+  "zc": 23.0,
+  "vc": 101.6,
+  "src": "https://www.beyma.com/speakers/ImgArtWeb/beyma-altavoces-imagen-producto-baja-media-frecuencia-12LEX1300Nd.jpg",
+  "note": "ring set by width w=0.4"
+ },
+ "Beyma|12MI100": {
+  "cone": "s",
+  "cap": 95,
+  "ch": 12.4,
+  "zc": 36.8,
+  "vc": 76.2,
+  "src": "https://www.beyma.com/speakers/ImgArtWeb/beyma-speakers-product-picture-low-mid-frequency-12MI100.jpg",
+  "note": "ring set by width w=0.31"
+ },
+ "Beyma|12P80Nd/V2": {
+  "cone": "s",
+  "cap": 117,
+  "ch": 15.2,
+  "zc": 36.4,
+  "vc": 101.6,
+  "src": "https://www.parts-express.com/253-007 (HR_0.default)",
+  "note": "ring set by width w=0.37"
+ },
+ "Beyma|15LEX1600Fe": {
+  "cone": "s",
+  "cap": 132,
+  "ch": 17.1,
+  "zc": 29.7,
+  "vc": 101.6,
+  "src": "https://www.beyma.com/speakers/ImgArtWeb/beyma-altavoces-imagen-producto-baja-media-frecuencia-15LEX1600Fe.jpg",
+  "note": "ring set by width w=0.335"
+ },
+ "Beyma|15MCS500": {
+  "cone": "s",
+  "cap": 100,
+  "ch": 12.9,
+  "zc": 54.5,
+  "vc": 63.5,
+  "src": "https://www.beyma.com/speakers/ImgArtWeb/beyma-speakers-product-picture-low-mid-frequency-15MCS500.jpg",
+  "note": "ring set by width w=0.255"
+ },
+ "Beyma|18 G550": {
+  "cone": "s",
+  "cap": 110,
+  "ch": 14.3,
+  "zc": 46.6,
+  "src": "https://www.beyma.com/speakers/ImgArtWeb/beyma-speakers-product-picture-low-mid-frequency-18G550.jpg",
+  "note": "ring set by width w=0.235"
+ },
+ "Beyma|8MC300Nd": {
+  "cone": "s",
+  "cap": 70,
+  "ch": 9.1,
+  "zc": 25.9,
+  "vc": 50.8,
+  "src": "https://www.parts-express.com/253-010 (HR_0.default)",
+  "note": "ring set by width w=0.33"
+ },
+ "Beyma|8P300Fe/N": {
+  "cone": "s",
+  "cap": 73,
+  "ch": 9.5,
+  "zc": 27.7,
+  "vc": 63.5,
+  "src": "https://www.beyma.com/speakers/ImgArtWeb/beyma-speakers-product-picture-low-mid-frequency-8P300FeN.jpg",
+  "note": "ring set by width w=0.35"
+ },
+ "Celestion|TF1530": {
+  "cone": "s",
+  "cap": 103,
+  "ch": 13.4,
+  "vc": 75,
+  "src": "https://www.parts-express.com/294-2092 (ALT_1)"
+ },
+ "Celestion|Truvox 1225": {
+  "cone": "s",
+  "cap": 104,
+  "ch": 7.3,
+  "zc": 36.5,
+  "vc": 64,
+  "src": "https://www.parts-express.com/294-2513 (ALT_0)"
+ },
+ "Celestion|CF1230BMB": {
+  "cone": "s",
+  "cap": 113,
+  "ch": 14.6,
+  "zc": 35.3,
+  "vc": 75,
+  "src": "https://www.parts-express.com/294-1971 (HR_0.default)"
+ },
+ "Celestion|CF1840JD": {
+  "cone": "s",
+  "cap": 134,
+  "ch": 17.5,
+  "vc": 100,
+  "src": "https://www.parts-express.com/294-2102 (ALT_1)"
+ },
+ "Celestion|FTR12-3070C": {
+  "cone": "s",
+  "cap": 78,
+  "ch": 10.2,
+  "zc": 36.5,
+  "vc": 75,
+  "src": "https://www.parts-express.com/294-2000 (HR_0.default)",
+  "note": "near half of the cap hidden behind the near rim, fitted on its far edge"
+ },
+ "Celestion|PowerProX18": {
+  "cone": "s",
+  "cap": 131,
+  "ch": 17.0,
+  "zc": 65.9,
+  "vc": 100,
+  "src": "https://www.parts-express.com/294-1996 (ALT_0)"
+ },
+ "Celestion|TF0818": {
+  "cone": "s",
+  "cap": 62,
+  "ch": 8.0,
+  "vc": 44,
+  "src": "https://www.parts-express.com/294-2060 (ALT_1)"
+ },
+ "Celestion|TF1020": {
+  "cone": "s",
+  "cap": 94,
+  "ch": 0.0,
+  "zc": 24.3,
+  "vc": 50,
+  "src": "https://www.parts-express.com/294-2070 (HR_0.default)"
+ },
+ "Celestion|TF1225e": {
+  "cone": "s",
+  "cap": 73,
+  "ch": 9.5,
+  "zc": 37.6,
+  "vc": 64,
+  "src": "https://www.parts-express.com/294-2080 (HR_0.default)",
+  "note": "near half of the cap hidden behind the near rim, fitted on its far edge"
+ },
+ "Celestion|TF1525e": {
+  "cone": "s",
+  "cap": 77,
+  "ch": 10.0,
+  "zc": 43.4,
+  "vc": 64,
+  "src": "https://www.parts-express.com/294-2088 (HR_0.default)",
+  "note": "near half of the cap hidden behind the near rim, fitted on its far edge"
+ },
+ "Celestion|Truvox 1525": {
+  "cone": "s",
+  "cap": 95,
+  "ch": 12.4,
+  "zc": 56.8,
+  "vc": 64,
+  "src": "https://www.parts-express.com/294-2514 (ALT_0)"
+ },
+ "Ciare|CW161 N": {
+  "cone": "c",
+  "cap": 41,
+  "ch": 5.4,
+  "zc": 16.3,
+  "src": "https://www.ciare.com/uploads/products/images/CW161N.JPG",
+  "note": "(curved: the lead, from the check sheet)"
+ },
+ "Ciare|CW170": {
+  "cone": "c",
+  "cap": 42,
+  "ch": 5.5,
+  "zc": 10.8,
+  "src": "https://www.ciare.com/uploads/products/images/CW170.JPG",
+  "note": "(curved: the lead, from the check sheet)"
+ },
+ "Ciare|CW170 Z": {
+  "cone": "c",
+  "cap": 44,
+  "ch": 5.7,
+  "zc": 7.4,
+  "src": "https://www.ciare.com/uploads/products/images/CW170Z.JPG",
+  "note": "(curved: the lead, from the check sheet)"
+ },
+ "Ciare|CW202": {
+  "cone": "s",
+  "cap": 74,
+  "ch": 9.6,
+  "zc": 26.7,
+  "src": "https://www.ciare.com/uploads/products/images/CW202.JPG"
+ },
+ "Ciare|HW 250": {
+  "cone": "s",
+  "cap": 61,
+  "ch": 4.3,
+  "zc": 31.0,
+  "src": "https://www.ciare.com/uploads/products/images/HW250.JPG"
+ },
+ "Ciare|HW 320": {
+  "cone": "c",
+  "cap": 87,
+  "ch": 11.3,
+  "zc": 34.2,
+  "src": "https://www.ciare.com/uploads/products/images/HW320-1.JPG",
+  "note": "(curved: the lead, from the check sheet)"
+ },
+ "Ciare|PM 203": {
+  "cone": "s",
+  "cap": 59,
+  "ch": 4.2,
+  "zc": 26.1,
+  "src": "https://www.ciare.com/uploads/products/images/PM203.JPG"
+ },
+ "Ciare|PW 257": {
+  "cone": "s",
+  "cap": 104,
+  "ch": 7.3,
+  "zc": 22.3,
+  "src": "https://www.ciare.com/uploads/products/images/PW257.JPG"
+ },
+ "Ciare|PW 388": {
+  "cone": "s",
+  "cap": 116,
+  "ch": 8.1,
+  "zc": 47.4,
+  "src": "https://www.ciare.com/uploads/products/images/PW388.JPG"
+ },
+ "Ciare|PW 390": {
+  "cone": "s",
+  "cap": 143,
+  "ch": 10.0,
+  "zc": 40.8,
+  "src": "https://www.ciare.com/uploads/products/images/PW390.JPG"
+ },
+ "Ciare|CW130 Z": {
+  "cone": "c",
+  "cap": 35,
+  "ch": 4.5,
+  "zc": 16.6,
+  "src": "https://www.ciare.com/uploads/products/images/CW130Z.JPG",
+  "note": "(curved: the lead, from the check sheet)"
+ },
+ "Ciare|CW131": {
+  "cone": "c",
+  "cap": 34,
+  "ch": 4.5,
+  "zc": 14.0,
+  "src": "https://www.ciare.com/uploads/products/images/CW131.JPG",
+  "note": "(curved: the lead, from the check sheet)"
+ },
+ "Ciare|CW162": {
+  "cone": "s",
+  "cap": 41,
+  "ch": 5.3,
+  "zc": 16.7,
+  "src": "https://www.ciare.com/uploads/products/images/CW162.JPG",
+  "note": "cap base partly behind the frame rim"
+ },
+ "Ciare|CW200 Z": {
+  "cone": "c",
+  "cap": 48,
+  "ch": 6.2,
+  "zc": 27.7,
+  "src": "https://www.ciare.com/uploads/products/images/CW200Z.JPG",
+  "note": "(curved: the lead, from the check sheet)"
+ },
+ "Ciare|HW 131": {
+  "cone": "s",
+  "cap": 44,
+  "ch": 5.7,
+  "zc": 13.7,
+  "src": "https://www.ciare.com/uploads/products/images/HW131.JPG",
+  "note": "vs surrounding ring unclear (+-8%)"
+ },
+ "Ciare|HW 161 N": {
+  "cone": "c",
+  "cap": 44,
+  "ch": 5.8,
+  "zc": 17.6,
+  "src": "https://www.ciare.com/uploads/products/images/HW161N.JPG",
+  "note": "(curved: the lead, from the check sheet)"
+ },
+ "Ciare|HW 162": {
+  "cone": "c",
+  "cap": 45,
+  "ch": 5.8,
+  "zc": 20.2,
+  "src": "https://www.ciare.com/uploads/products/images/HW162.JPG",
+  "note": "(curved: the lead, from the check sheet)"
+ },
+ "Ciare|HW 203": {
+  "cone": "s",
+  "cap": 65,
+  "ch": 8.4,
+  "zc": 23.8,
+  "src": "https://www.ciare.com/uploads/products/images/HW203.JPG"
+ },
+ "Ciare|HW 321": {
+  "cone": "c",
+  "cap": 91,
+  "ch": 11.8,
+  "zc": 40.9,
+  "src": "https://www.ciare.com/uploads/products/images/HW321.JPG",
+  "note": "(curved: the lead, from the check sheet)"
+ },
+ "Ciare|PM 160": {
+  "cone": "c",
+  "cap": 48,
+  "ch": 6.3,
+  "zc": 20.9,
+  "src": "https://www.ciare.com/uploads/products/images/PM160.JPG",
+  "note": "(curved: the lead, from the check sheet)"
+ },
+ "Ciare|PW 320": {
+  "cone": "s",
+  "cap": 65,
+  "ch": 4.6,
+  "zc": 48.5,
+  "src": "https://www.ciare.com/uploads/products/images/PW320.JPG",
+  "note": "cap near half behind the frame rim"
+ },
+ "Dayton Audio|DA115-8": {
+  "cone": "s",
+  "cap": 35,
+  "ch": 4.5,
+  "zc": 8.9,
+  "vc": 25,
+  "src": "https://www.parts-express.com/295-328 (ALT_1)"
+ },
+ "Dayton Audio|DA215-8": {
+  "cone": "s",
+  "cap": 61,
+  "ch": 8.0,
+  "zc": 19.3,
+  "vc": 36,
+  "src": "https://www.parts-express.com/295-332 (HR_0.default)"
+ },
+ "Dayton Audio|DC130A-8": {
+  "cone": "s",
+  "cap": 42,
+  "ch": 5.4,
+  "vc": 25.4,
+  "src": "https://www.parts-express.com/295-303 (ALT_1)"
+ },
+ "Dayton Audio|DC200-8": {
+  "cone": "s",
+  "cap": 69,
+  "ch": 9.0,
+  "vc": 35,
+  "src": "https://www.parts-express.com/295-310 (ALT_1)"
+ },
+ "Dayton Audio|DC300-8": {
+  "cone": "s",
+  "cap": 90,
+  "ch": 11.6,
+  "vc": 51,
+  "src": "https://www.parts-express.com/295-320 (ALT_1)"
+ },
+ "Dayton Audio|DCS205-4": {
+  "cone": "s",
+  "cap": 73,
+  "ch": 9.5,
+  "vc": 38.5,
+  "src": "https://www.parts-express.com/295-200 (ALT_1)"
+ },
+ "Dayton Audio|DCS255-4": {
+  "cone": "s",
+  "cap": 97,
+  "ch": 12.6,
+  "vc": 49.5,
+  "src": "https://www.parts-express.com/295-202 (ALT_1)"
+ },
+ "Dayton Audio|DCS385-4": {
+  "cone": "s",
+  "cap": 124,
+  "ch": 16.1,
+  "vc": 65.5,
+  "src": "https://www.parts-express.com/295-206 (ALT_1)"
+ },
+ "Dayton Audio|DS175-8": {
+  "cone": "s",
+  "cap": 48,
+  "ch": 6.3,
+  "vc": 35.5,
+  "src": "https://www.parts-express.com/295-428 (ALT_1)"
+ },
+ "Dayton Audio|DS315-8": {
+  "cone": "s",
+  "cap": 77,
+  "ch": 10.0,
+  "vc": 49.5,
+  "src": "https://www.parts-express.com/295-434 (ALT_1)"
+ },
+ "Dayton Audio|LS10-44": {
+  "cone": "s",
+  "cap": 161,
+  "ch": 0.0,
+  "zc": 2.8,
+  "vc": 50,
+  "src": "https://www.parts-express.com/295-251 (HR_0.default)",
+  "note": "woven diaphragm across most of the cone"
+ },
+ "Dayton Audio|MB1025-8": {
+  "cone": "s",
+  "cap": 94,
+  "ch": 12.3,
+  "vc": 63.5,
+  "src": "https://www.parts-express.com/295-637 (ALT_1)"
+ },
+ "Dayton Audio|MB820-8": {
+  "cone": "s",
+  "cap": 68,
+  "ch": 8.8,
+  "vc": 50.8,
+  "src": "https://www.parts-express.com/295-636 (ALT_1)"
+ },
+ "Dayton Audio|MX10-22": {
+  "cone": "d",
+  "vc": 63.5,
+  "src": "https://www.parts-express.com/295-164 (ALT_2)",
+  "note": "seamless one-piece bowl: no dust cap seam or ring inside the bowl"
+ },
+ "Dayton Audio|MX12-22": {
+  "cone": "d",
+  "vc": 63.5,
+  "src": "https://www.parts-express.com/295-166 (ALT_2)",
+  "note": "seamless one-piece bowl: no dust cap seam or ring inside the bowl"
+ },
+ "Dayton Audio|MX15-22": {
+  "cone": "d",
+  "vc": 63.5,
+  "src": "https://www.parts-express.com/295-168 (ALT_2)",
+  "note": "seamless one-piece bowl: no dust cap seam or ring inside the bowl"
+ },
+ "Dayton Audio|MX5-22": {
+  "cone": "d",
+  "cap": 74,
+  "ch": 5.2,
+  "zc": 2.9,
+  "vc": 32,
+  "src": "https://www.parts-express.com/295-742 (HR_0.default)",
+  "note": "cap flush in a shallow bowl, seam only"
+ },
+ "Dayton Audio|PSS555-8": {
+  "cone": "s",
+  "cap": 145,
+  "ch": 18.9,
+  "vc": 114.3,
+  "src": "https://www.parts-express.com/295-050 (ALT_0)"
+ },
+ "Dayton Audio|RSS265HO-4": {
+  "cone": "s",
+  "cap": 85,
+  "ch": 11.1,
+  "vc": 64,
+  "src": "https://www.parts-express.com/295-462 (ALT_1)"
+ },
+ "Dayton Audio|RSS390HO-4": {
+  "cone": "s",
+  "cap": 149,
+  "ch": 19.4,
+  "vc": 64,
+  "src": "https://www.parts-express.com/295-469 (ALT_1)"
+ },
+ "Dayton Audio|SS10-22": {
+  "cone": "d",
+  "vc": 63.5,
+  "src": "https://www.parts-express.com/295-730 (ALT_1)",
+  "note": "seamless one-piece bowl: no dust cap seam or ring inside the bowl"
+ },
+ "Dayton Audio|SS12-22": {
+  "cone": "d",
+  "vc": 77,
+  "src": "https://www.parts-express.com/295-732 (ALT_1)",
+  "note": "seamless one-piece bowl: no dust cap seam or ring inside the bowl"
+ },
+ "Dayton Audio|SS15-22": {
+  "cone": "d",
+  "vc": 77,
+  "src": "https://www.parts-express.com/295-734 (ALT_1)",
+  "note": "seamless one-piece bowl: no dust cap seam or ring inside the bowl"
+ },
+ "Dayton Audio|SS18-22": {
+  "cone": "d",
+  "vc": 77,
+  "src": "https://www.parts-express.com/295-736 (ALT_1)",
+  "note": "seamless one-piece bowl: no dust cap seam or ring inside the bowl"
+ },
+ "Dayton Audio|SS8-22": {
+  "cone": "d",
+  "vc": 63.5,
+  "src": "https://www.parts-express.com/295-728 (ALT_1)",
+  "note": "seamless one-piece bowl: no dust cap seam or ring inside the bowl"
+ },
+ "Dayton Audio|UMII10-22": {
+  "cone": "d",
+  "vc": 63.5,
+  "src": "https://www.parts-express.com/295-710 (ALT_1)",
+  "note": "seamless one-piece bowl: no dust cap seam or ring inside the bowl"
+ },
+ "Dayton Audio|UMII12-22": {
+  "cone": "d",
+  "vc": 76,
+  "src": "https://www.parts-express.com/295-712 (ALT_1)",
+  "note": "seamless one-piece bowl: no dust cap seam or ring inside the bowl"
+ },
+ "Dayton Audio|UMII15-22": {
+  "cone": "d",
+  "vc": 76,
+  "src": "https://www.parts-express.com/295-714 (ALT_1)",
+  "note": "seamless one-piece bowl: no dust cap seam or ring inside the bowl"
+ },
+ "Dayton Audio|UMII18-22": {
+  "cone": "d",
+  "vc": 76,
+  "src": "https://www.parts-express.com/295-718 (ALT_1)",
+  "note": "seamless one-piece bowl: no dust cap seam or ring inside the bowl"
+ },
+ "Dayton Audio|UMII8-22": {
+  "cone": "d",
+  "vc": 63.5,
+  "src": "https://www.parts-express.com/295-708 (ALT_1)",
+  "note": "seamless one-piece bowl: no dust cap seam or ring inside the bowl"
+ },
+ "Dayton Audio|18SW1200N-8": {
+  "cone": "s",
+  "cap": 126,
+  "ch": 16.3,
+  "src": "https://www.parts-express.com/SSP%20Applications/PartsExpress@SuiteCentric/SCA%202019.1/img/295-644_ALT_1.jpg?resizeid=104&resizeh=600&resizew=600"
+ },
+ "Dayton Audio|CFC100-4": {
+  "cone": "s",
+  "cap": 31,
+  "ch": 4.1,
+  "vc": 20,
+  "src": "https://www.parts-express.com/295-601 (ALT_1)"
+ },
+ "Dayton Audio|CFC120-8": {
+  "cone": "s",
+  "cap": 39,
+  "ch": 5.1,
+  "vc": 25,
+  "src": "https://www.parts-express.com/295-603 (ALT_1)"
+ },
+ "Dayton Audio|CFC150-4": {
+  "cone": "s",
+  "cap": 44,
+  "ch": 5.8,
+  "vc": 25,
+  "src": "https://www.parts-express.com/295-606 (ALT_1)"
+ },
+ "Dayton Audio|CFC180-8": {
+  "cone": "s",
+  "cap": 57,
+  "ch": 7.4,
+  "vc": 25,
+  "src": "https://www.parts-express.com/295-608 (ALT_1)"
+ },
+ "Dayton Audio|DA135-8": {
+  "cone": "s",
+  "cap": 43,
+  "ch": 5.5,
+  "vc": 25,
+  "src": "https://www.parts-express.com/295-330 (ALT_1)"
+ },
+ "Dayton Audio|DA175-8": {
+  "cone": "s",
+  "cap": 59,
+  "ch": 7.7,
+  "vc": 35,
+  "src": "https://www.parts-express.com/295-335 (ALT_1)"
+ },
+ "Dayton Audio|DC130B-4": {
+  "cone": "s",
+  "cap": 44,
+  "ch": 5.7,
+  "vc": 25.4,
+  "src": "https://www.parts-express.com/295-307 (ALT_1)"
+ },
+ "Dayton Audio|DC130BS-4": {
+  "cone": "s",
+  "cap": 44,
+  "ch": 5.7,
+  "vc": 25,
+  "src": "https://www.parts-express.com/295-302 (ALT_1)"
+ },
+ "Dayton Audio|DC160-4": {
+  "cone": "s",
+  "cap": 67,
+  "ch": 8.8,
+  "vc": 35,
+  "src": "https://www.parts-express.com/295-309 (ALT_1)"
+ },
+ "Dayton Audio|DC250-8": {
+  "cone": "s",
+  "cap": 82,
+  "ch": 10.6,
+  "vc": 35,
+  "src": "https://www.parts-express.com/295-315 (ALT_1)"
+ },
+ "Dayton Audio|DC380-8": {
+  "cone": "s",
+  "cap": 117,
+  "ch": 15.2,
+  "vc": 51,
+  "src": "https://www.parts-express.com/295-325 (ALT_1)"
+ },
+ "Dayton Audio|DCS165-4": {
+  "cone": "s",
+  "cap": 73,
+  "ch": 9.5,
+  "vc": 38.5,
+  "src": "https://www.parts-express.com/295-198 (ALT_1)"
+ },
+ "Dayton Audio|DS115-8": {
+  "cone": "s",
+  "cap": 38,
+  "ch": 4.9,
+  "vc": 25.4,
+  "src": "https://www.parts-express.com/295-424 (ALT_1)"
+ },
+ "Dayton Audio|DS135-8": {
+  "cone": "s",
+  "cap": 37,
+  "ch": 4.8,
+  "vc": 25.4,
+  "src": "https://www.parts-express.com/295-426 (ALT_1)"
+ },
+ "Dayton Audio|DS215-8": {
+  "cone": "s",
+  "cap": 73,
+  "ch": 9.5,
+  "vc": 38.5,
+  "src": "https://www.parts-express.com/295-430 (ALT_1)"
+ },
+ "Dayton Audio|DS270-8": {
+  "cone": "s",
+  "cap": 71,
+  "ch": 9.3,
+  "vc": 38.5,
+  "src": "https://www.parts-express.com/295-432 (ALT_1)"
+ },
+ "Dayton Audio|DS90-8": {
+  "cone": "s",
+  "cap": 28,
+  "ch": 3.6,
+  "vc": 20.4,
+  "src": "https://www.parts-express.com/295-422 (ALT_1)"
+ },
+ "Dayton Audio|DSA115-8": {
+  "cone": "s",
+  "cap": 39,
+  "ch": 5.0,
+  "vc": 25.4,
+  "src": "https://www.parts-express.com/295-524 (ALT_1)"
+ },
+ "Dayton Audio|DSA135-8": {
+  "cone": "s",
+  "cap": 37,
+  "ch": 4.8,
+  "vc": 25.4,
+  "src": "https://www.parts-express.com/295-526 (ALT_1)"
+ },
+ "Dayton Audio|DSA175-8": {
+  "cone": "s",
+  "cap": 53,
+  "ch": 6.9,
+  "vc": 35.5,
+  "src": "https://www.parts-express.com/295-528 (ALT_1)"
+ },
+ "Dayton Audio|DSA215-8": {
+  "cone": "s",
+  "cap": 83,
+  "ch": 10.8,
+  "vc": 38.5,
+  "src": "https://www.parts-express.com/295-530 (ALT_1)"
+ },
+ "Dayton Audio|DSA90-8": {
+  "cone": "s",
+  "cap": 26,
+  "ch": 3.4,
+  "vc": 20.4,
+  "src": "https://www.parts-express.com/295-522 (ALT_1)"
+ },
+ "Dayton Audio|HTS545HE-4": {
+  "cone": "s",
+  "cap": 185,
+  "ch": 24.1,
+  "vc": 127,
+  "src": "https://www.parts-express.com/295-054 (ALT_1)"
+ },
+ "Dayton Audio|LW150-4": {
+  "cone": "s",
+  "cap": 84,
+  "ch": 0.0,
+  "vc": 31.8,
+  "src": "https://www.parts-express.com/295-255 (ALT_1)",
+  "note": "woven diaphragm across most of the cone"
+ },
+ "Dayton Audio|MX6-22": {
+  "cone": "d",
+  "cap": 87,
+  "ch": 6.1,
+  "vc": 38,
+  "src": "https://www.parts-express.com/295-744 (ALT_2)",
+  "note": "cap flush in a shallow bowl, seam only"
+ },
+ "Dayton Audio|ND91-8": {
+  "cone": "d",
+  "vc": 25,
+  "src": "https://www.parts-express.com/290-224 (ALT_1)",
+  "note": "seamless one-piece bowl: no dust cap seam or ring inside the bowl"
+ },
+ "Dayton Audio|PCS115-8": {
+  "cone": "s",
+  "cap": 44,
+  "ch": 3.1,
+  "vc": 25,
+  "src": "https://www.parts-express.com/295-660 (ALT_1)"
+ },
+ "Dayton Audio|PCS175-4": {
+  "cone": "s",
+  "cap": 60,
+  "ch": 4.2,
+  "vc": 25,
+  "src": "https://www.parts-express.com/295-664 (ALT_1)"
+ },
+ "Dayton Audio|PS180-8": {
+  "cone": "s",
+  "plug": 11,
+  "zc": 17.6,
+  "zp": 12,
+  "vc": 25.4,
+  "src": "https://www.parts-express.com/295-344 (ALT_1)",
+  "note": "thin in a smooth inner cup 53 mm wide"
+ },
+ "Dayton Audio|RS100-8": {
+  "cone": "s",
+  "plug": 25,
+  "vc": 25,
+  "src": "https://www.parts-express.com/295-378 (ALT_1)"
+ },
+ "Dayton Audio|RS100P-4": {
+  "cone": "s",
+  "plug": 26,
+  "vc": 25,
+  "src": "https://www.parts-express.com/295-369 (ALT_1)"
+ },
+ "Dayton Audio|RS125-8": {
+  "cone": "s",
+  "plug": 26,
+  "vc": 25,
+  "src": "https://www.parts-express.com/295-370 (ALT_1)"
+ },
+ "Dayton Audio|RS125P-8": {
+  "cone": "s",
+  "plug": 25,
+  "vc": 25,
+  "src": "https://www.parts-express.com/295-371 (ALT_1)"
+ },
+ "Dayton Audio|RS150-8": {
+  "cone": "s",
+  "plug": 26,
+  "vc": 25,
+  "src": "https://www.parts-express.com/295-372 (ALT_1)"
+ },
+ "Dayton Audio|RS150P-4A": {
+  "cone": "s",
+  "plug": 25,
+  "vc": 25,
+  "src": "https://www.parts-express.com/295-563 (ALT_1)"
+ },
+ "Dayton Audio|RS150P-8A": {
+  "cone": "s",
+  "plug": 25,
+  "vc": 25,
+  "src": "https://www.parts-express.com/295-573 (ALT_1)"
+ },
+ "Dayton Audio|RS180-8": {
+  "cone": "s",
+  "plug": 38,
+  "vc": 38,
+  "src": "https://www.parts-express.com/295-374 (ALT_1)"
+ },
+ "Dayton Audio|RS180P-4": {
+  "cone": "s",
+  "plug": 36,
+  "vc": 38.5,
+  "src": "https://www.parts-express.com/295-375 (ALT_1)"
+ },
+ "Dayton Audio|RS180S-8": {
+  "cone": "s",
+  "plug": 39,
+  "vc": 25,
+  "src": "https://www.parts-express.com/295-364 (ALT_1)"
+ },
+ "Dayton Audio|RS225-4": {
+  "cone": "s",
+  "plug": 38,
+  "vc": 38,
+  "src": "https://www.parts-express.com/295-376 (ALT_1)"
+ },
+ "Dayton Audio|RS225P-4A": {
+  "cone": "s",
+  "plug": 36,
+  "vc": 38.5,
+  "src": "https://www.parts-express.com/295-567 (ALT_1)"
+ },
+ "Dayton Audio|RS225P-8A": {
+  "cone": "s",
+  "plug": 37,
+  "vc": 38.6,
+  "src": "https://www.parts-express.com/295-577 (ALT_1)"
+ },
+ "Dayton Audio|RS270-8": {
+  "cone": "s",
+  "plug": 46,
+  "vc": 50,
+  "src": "https://www.parts-express.com/295-357 (ALT_1)"
+ },
+ "Dayton Audio|RS75-4": {
+  "cone": "s",
+  "plug": 16,
+  "vc": 16,
+  "src": "https://www.parts-express.com/295-380 (ALT_1)"
+ },
+ "Dayton Audio|RS75T-8": {
+  "cone": "s",
+  "plug": 17,
+  "vc": 16,
+  "src": "https://www.parts-express.com/295-336 (ALT_3)"
+ },
+ "Dayton Audio|RSS210HF-4": {
+  "cone": "s",
+  "cap": 62,
+  "ch": 8.1,
+  "vc": 51,
+  "src": "https://www.parts-express.com/295-456 (ALT_1)"
+ },
+ "Dayton Audio|RSS265HF-8": {
+  "cone": "s",
+  "cap": 88,
+  "ch": 11.5,
+  "vc": 65.5,
+  "src": "https://www.parts-express.com/295-460 (ALT_1)"
+ },
+ "Dayton Audio|RSS265HO-44": {
+  "cone": "s",
+  "cap": 88,
+  "ch": 11.4,
+  "vc": 65.5,
+  "src": "https://www.parts-express.com/295-463 (ALT_1)"
+ },
+ "Dayton Audio|RSS315HF-4": {
+  "cone": "s",
+  "cap": 124,
+  "ch": 16.2,
+  "vc": 64,
+  "src": "https://www.parts-express.com/295-464 (ALT_1)"
+ },
+ "Dayton Audio|RSS315HFA-8": {
+  "cone": "s",
+  "cap": 122,
+  "ch": 15.8,
+  "vc": 65.5,
+  "src": "https://www.parts-express.com/295-445 (ALT_1)"
+ },
+ "Dayton Audio|RSS315HO-4": {
+  "cone": "s",
+  "cap": 122,
+  "ch": 15.8,
+  "vc": 64,
+  "src": "https://www.parts-express.com/295-466 (ALT_1)"
+ },
+ "Dayton Audio|RSS315HO-44": {
+  "cone": "s",
+  "cap": 128,
+  "ch": 16.7,
+  "vc": 65.5,
+  "src": "https://www.parts-express.com/295-467 (ALT_1)"
+ },
+ "Dayton Audio|RSS390HF-4": {
+  "cone": "s",
+  "cap": 142,
+  "ch": 18.4,
+  "vc": 64,
+  "src": "https://www.parts-express.com/295-468 (ALT_1)"
+ },
+ "Dayton Audio|RSS460HO-4": {
+  "cone": "s",
+  "cap": 153,
+  "ch": 19.9,
+  "vc": 76.2,
+  "src": "https://www.parts-express.com/295-472 (ALT_1)"
+ },
+ "Dayton Audio|SD215A-88": {
+  "cone": "s",
+  "cap": 72,
+  "ch": 9.4,
+  "vc": 38.5,
+  "src": "https://www.parts-express.com/295-484 (ALT_1)"
+ },
+ "Dayton Audio|SD315A-88": {
+  "cone": "s",
+  "cap": 82,
+  "ch": 10.6,
+  "vc": 49.5,
+  "src": "https://www.parts-express.com/295-488 (ALT_1)"
+ },
+ "Dayton Audio|SIG225-4": {
+  "cone": "d",
+  "vc": 39,
+  "src": "https://www.parts-express.com/295-656 (ALT_1)",
+  "note": "seamless one-piece bowl: no dust cap seam or ring inside the bowl"
+ },
+ "Dayton Audio|SIG270-4": {
+  "cone": "d",
+  "vc": 51,
+  "src": "https://www.parts-express.com/295-658 (ALT_1)",
+  "note": "seamless one-piece bowl: no dust cap seam or ring inside the bowl"
+ },
+ "Dayton Audio|TCP115-4": {
+  "cone": "s",
+  "cap": 45,
+  "ch": 3.2,
+  "vc": 25.4,
+  "src": "https://www.parts-express.com/295-415 (ALT_1)"
+ },
+ "Dayton|Pro18": {
+  "cone": "s",
+  "cap": 126,
+  "ch": 16.3,
+  "src": "https://www.parts-express.com/SSP%20Applications/PartsExpress@SuiteCentric/SCA%202019.1/img/295-644_ALT_1.jpg?resizeid=104&resizeh=600&resizew=600",
+  "note": "same T/S data as the 18SW1200N-8: its photos"
+ },
+ "Dayton Audio|DC130AS-8": {
+  "cone": "s",
+  "cap": 45,
+  "ch": 5.9,
+  "vc": 25,
+  "src": "https://www.parts-express.com/295-300 (ALT_1)"
+ },
+ "Dayton Audio|DCS305-4": {
+  "cone": "s",
+  "cap": 116,
+  "ch": 15.1,
+  "vc": 65.5,
+  "src": "https://www.parts-express.com/295-204 (ALT_1)"
+ },
+ "Dayton Audio|DSA270-8": {
+  "cone": "s",
+  "cap": 83,
+  "ch": 10.8,
+  "vc": 38.5,
+  "src": "https://www.parts-express.com/295-532 (ALT_1)"
+ },
+ "Dayton Audio|PCS10-4": {
+  "cone": "s",
+  "cap": 110,
+  "ch": 7.7,
+  "vc": 36,
+  "src": "https://www.parts-express.com/295-672 (ALT_1)"
+ },
+ "Dayton Audio|PCS12-4": {
+  "cone": "s",
+  "cap": 105,
+  "ch": 7.3,
+  "vc": 39,
+  "src": "https://www.parts-express.com/295-674 (ALT_1)"
+ },
+ "Dayton Audio|PCS8-4": {
+  "cone": "s",
+  "cap": 112,
+  "ch": 7.8,
+  "vc": 36,
+  "src": "https://www.parts-express.com/295-670 (ALT_1)"
+ },
+ "Dayton Audio|PS220-8": {
+  "cone": "s",
+  "plug": 11,
+  "zc": 25.4,
+  "zp": 20,
+  "vc": 25.4,
+  "src": "https://www.parts-express.com/295-346 (ALT_1)",
+  "note": "thin in a smooth inner cup"
+ },
+ "Dayton Audio|RSS210HO-8": {
+  "cone": "s",
+  "cap": 65,
+  "ch": 8.4,
+  "vc": 50,
+  "src": "https://www.parts-express.com/295-458 (ALT_1)"
+ },
+ "Dayton Audio|DSA315-8": {
+  "cone": "s",
+  "cap": 84,
+  "ch": 10.9,
+  "vc": 49.5,
+  "src": "https://www.parts-express.com/295-534 (ALT_1)"
+ },
+ "Dayton Audio|SD270A-88": {
+  "cone": "s",
+  "cap": 70,
+  "ch": 9.1,
+  "vc": 38.5,
+  "src": "https://www.parts-express.com/295-486 (ALT_1)"
+ },
+ "Eminence|Alpha 3-32": {
+  "cone": "s",
+  "cap": 30,
+  "ch": 3.9,
+  "vc": 20,
+  "src": "https://www.parts-express.com/290-4018 (ALT_1)"
+ },
+ "Eminence|Alpha 3-8": {
+  "cone": "s",
+  "cap": 31,
+  "ch": 4.0,
+  "vc": 20,
+  "src": "https://www.parts-express.com/290-4014 (ALT_1)"
+ },
+ "Eminence|Alpha 4-4": {
+  "cone": "s",
+  "cap": 45,
+  "ch": 5.8,
+  "vc": 25,
+  "src": "https://www.parts-express.com/290-4010 (ALT_1)"
+ },
+ "Eminence|Alpha-10A": {
+  "cone": "s",
+  "cap": 83,
+  "ch": 10.8,
+  "vc": 38,
+  "src": "https://www.parts-express.com/290-403 (ALT_1)"
+ },
+ "Eminence|Alpha 10": {
+  "cone": "s",
+  "cap": 83,
+  "ch": 10.8,
+  "vc": 38,
+  "src": "https://www.parts-express.com/290-403 (ALT_1)",
+  "note": "(as Eminence|Alpha-10A)"
+ },
+ "Eminence|Alpha-12A": {
+  "cone": "s",
+  "cap": 91,
+  "ch": 11.8,
+  "vc": 38,
+  "src": "eminence_Alpha_12A.pdf (photo 0.0)",
+  "note": "datasheet photo (front turned beside the rear): diameter only"
+ },
+ "Eminence|Alpha 12": {
+  "cone": "s",
+  "cap": 91,
+  "ch": 11.8,
+  "vc": 38,
+  "src": "eminence_Alpha_12A.pdf (photo 0.0)",
+  "note": "datasheet photo (front turned beside the rear): diameter only (as Eminence|Alpha-12A)"
+ },
+ "Eminence|Alpha-15A": {
+  "cone": "s",
+  "cap": 103,
+  "ch": 13.4,
+  "vc": 38,
+  "src": "https://www.parts-express.com/290-407 (ALT_1)"
+ },
+ "Eminence|Alpha 15": {
+  "cone": "s",
+  "cap": 103,
+  "ch": 13.4,
+  "vc": 38,
+  "src": "https://www.parts-express.com/290-407 (ALT_1)",
+  "note": "(as Eminence|Alpha-15A)"
+ },
+ "Eminence|Alpha-6A": {
+  "cone": "s",
+  "cap": 42,
+  "ch": 5.4,
+  "vc": 38,
+  "src": "https://www.parts-express.com/290-400 (ALT_1)"
+ },
+ "Eminence|Alpha 6": {
+  "cone": "s",
+  "cap": 42,
+  "ch": 5.4,
+  "vc": 38,
+  "src": "https://www.parts-express.com/290-400 (ALT_1)",
+  "note": "(as Eminence|Alpha-6A)"
+ },
+ "Eminence|Alpha-8A": {
+  "cone": "s",
+  "cap": 88,
+  "ch": 11.4,
+  "vc": 38,
+  "src": "https://www.parts-express.com/290-401 (ALT_1)"
+ },
+ "Eminence|Alpha-8MRA": {
+  "cone": "s",
+  "cap": 41,
+  "ch": 5.3,
+  "vc": 38,
+  "src": "https://www.parts-express.com/290-402 (ALT_1)"
+ },
+ "Eminence|Basslite S2010": {
+  "cone": "s",
+  "cap": 116,
+  "ch": 8.1,
+  "zc": 25.1,
+  "vc": 50.8,
+  "src": "eminence_Basslite_S2010.pdf (photo 0.0)"
+ },
+ "Eminence|Basslite S2012": {
+  "cone": "s",
+  "cap": 110,
+  "ch": 7.7,
+  "zc": 37.3,
+  "vc": 50.8,
+  "src": "eminence_Basslite_S2012.pdf (photo 0.0)"
+ },
+ "Eminence|Beta-10A": {
+  "cone": "s",
+  "cap": 90,
+  "ch": 11.8,
+  "vc": 51,
+  "src": "https://www.parts-express.com/290-406 (ALT_1)"
+ },
+ "Eminence|Beta 10": {
+  "cone": "s",
+  "cap": 90,
+  "ch": 11.8,
+  "vc": 51,
+  "src": "https://www.parts-express.com/290-406 (ALT_1)",
+  "note": "(as Eminence|Beta-10A)"
+ },
+ "Eminence|Beta-10B": {
+  "cone": "s",
+  "cap": 107,
+  "ch": 13.9,
+  "vc": 51,
+  "src": "eminence_Beta10B.pdf (photo 0.1)",
+  "note": "datasheet photo (front turned beside the rear): diameter only"
+ },
+ "Eminence|Beta-12A-II": {
+  "cone": "s",
+  "cap": 106,
+  "ch": 13.8,
+  "vc": 51,
+  "src": "https://www.parts-express.com/290-408 (ALT_1)"
+ },
+ "Eminence|Beta-15A": {
+  "cone": "s",
+  "cap": 101,
+  "ch": 13.1,
+  "vc": 51,
+  "src": "https://www.parts-express.com/290-410 (ALT_1)"
+ },
+ "Eminence|Beta 15": {
+  "cone": "s",
+  "cap": 101,
+  "ch": 13.1,
+  "vc": 51,
+  "src": "https://www.parts-express.com/290-410 (ALT_1)",
+  "note": "(as Eminence|Beta-15A)"
+ },
+ "Eminence|Beta-6A": {
+  "cone": "s",
+  "cap": 53,
+  "ch": 6.9,
+  "vc": 51,
+  "src": "https://www.parts-express.com/290-662 (ALT_1)"
+ },
+ "Eminence|Beta-8A": {
+  "cone": "s",
+  "cap": 54,
+  "ch": 7.0,
+  "vc": 51,
+  "src": "https://www.parts-express.com/290-404 (ALT_1)"
+ },
+ "Eminence|CannaBass CB3010N-8": {
+  "cone": "s",
+  "cap": 98,
+  "ch": 12.7,
+  "vc": 76,
+  "src": "https://eminence.com/cdn/shop/products/CB3010N-8-2.jpg"
+ },
+ "Eminence|CannaBass CB3015N-8": {
+  "cone": "s",
+  "cap": 92,
+  "ch": 11.9,
+  "vc": 76,
+  "src": "https://eminence.com/cdn/shop/files/CB3015N-8-2.jpg"
+ },
+ "Eminence|Delta 15LF": {
+  "cone": "s",
+  "cap": 97,
+  "ch": 12.6,
+  "vc": 64,
+  "src": "https://www.parts-express.com/290-4504 (ALT_1)"
+ },
+ "Eminence|Delta Pro-12A": {
+  "cone": "s",
+  "cap": 104,
+  "ch": 13.6,
+  "vc": 64,
+  "src": "https://www.parts-express.com/290-510 (ALT_1)"
+ },
+ "Eminence|Delta PRO 12": {
+  "cone": "s",
+  "cap": 104,
+  "ch": 13.6,
+  "vc": 64,
+  "src": "https://www.parts-express.com/290-510 (ALT_1)",
+  "note": "(as Eminence|Delta Pro-12A)"
+ },
+ "Eminence|Delta Pro-15A": {
+  "cone": "s",
+  "cap": 100,
+  "ch": 12.9,
+  "vc": 64,
+  "src": "https://www.parts-express.com/290-512 (ALT_1)"
+ },
+ "Eminence|Delta PRO 15": {
+  "cone": "s",
+  "cap": 100,
+  "ch": 12.9,
+  "vc": 64,
+  "src": "https://www.parts-express.com/290-512 (ALT_1)",
+  "note": "(as Eminence|Delta Pro-15A)"
+ },
+ "Eminence|Delta Pro-18A": {
+  "cone": "s",
+  "cap": 124,
+  "ch": 16.1,
+  "vc": 64,
+  "src": "eminence_Delta_Pro_18A.pdf (photo 0.0)",
+  "note": "datasheet photo (front turned beside the rear): diameter only"
+ },
+ "Eminence|Delta-10A": {
+  "cone": "s",
+  "cap": 104,
+  "ch": 13.5,
+  "vc": 64,
+  "src": "eminence_Delta_10A.pdf (photo 0.0)",
+  "note": "datasheet photo (front turned beside the rear): diameter only"
+ },
+ "Eminence|Delta 10": {
+  "cone": "s",
+  "cap": 104,
+  "ch": 13.5,
+  "vc": 64,
+  "src": "eminence_Delta_10A.pdf (photo 0.0)",
+  "note": "datasheet photo (front turned beside the rear): diameter only (as Eminence|Delta-10A)"
+ },
+ "Eminence|Delta-10A-2": {
+  "cone": "s",
+  "cap": 115,
+  "ch": 14.9,
+  "vc": 64,
+  "src": "https://www.parts-express.com/290-421 (ALT_1)",
+  "note": "photo taken from one side: diameter only"
+ },
+ "Eminence|Delta-10B": {
+  "cone": "s",
+  "cap": 107,
+  "ch": 13.9,
+  "vc": 64,
+  "src": "https://www.parts-express.com/290-413 (ALT_1)"
+ },
+ "Eminence|Delta-12A": {
+  "cone": "s",
+  "cap": 106,
+  "ch": 13.8,
+  "vc": 64,
+  "src": "https://www.parts-express.com/290-414 (ALT_1)"
+ },
+ "Eminence|Delta 12": {
+  "cone": "s",
+  "cap": 106,
+  "ch": 13.8,
+  "vc": 64,
+  "src": "https://www.parts-express.com/290-414 (ALT_1)",
+  "note": "(as Eminence|Delta-12A)"
+ },
+ "Eminence|Delta-12B": {
+  "cone": "s",
+  "cap": 104,
+  "ch": 13.5,
+  "vc": 64,
+  "src": "https://www.parts-express.com/290-415 (ALT_1)"
+ },
+ "Eminence|Delta-12LFA": {
+  "cone": "s",
+  "cap": 107,
+  "ch": 13.9,
+  "vc": 64,
+  "src": "https://www.parts-express.com/290-416 (ALT_1)"
+ },
+ "Eminence|Delta 12LF": {
+  "cone": "s",
+  "cap": 107,
+  "ch": 13.9,
+  "vc": 64,
+  "src": "https://www.parts-express.com/290-416 (ALT_1)",
+  "note": "(as Eminence|Delta-12LFA)"
+ },
+ "Eminence|Delta-12LFC": {
+  "cone": "s",
+  "cap": 102,
+  "ch": 13.2,
+  "vc": 64,
+  "src": "https://www.parts-express.com/290-464 (ALT_1)"
+ },
+ "Eminence|Delta-15A": {
+  "cone": "s",
+  "cap": 102,
+  "ch": 13.3,
+  "vc": 64,
+  "src": "https://www.parts-express.com/290-418 (ALT_1)"
+ },
+ "Eminence|Delta-15B": {
+  "cone": "s",
+  "cap": 105,
+  "ch": 13.7,
+  "vc": 64,
+  "src": "https://www.parts-express.com/290-419 (ALT_1)"
+ },
+ "Eminence|Delta-15LFA": {
+  "cone": "s",
+  "cap": 98,
+  "ch": 12.8,
+  "vc": 64,
+  "src": "https://www.parts-express.com/290-417 (ALT_1)"
+ },
+ "Eminence|Deltalite II 2510": {
+  "cone": "s",
+  "cap": 105,
+  "ch": 13.7,
+  "vc": 64,
+  "src": "https://www.parts-express.com/290-591 (ALT_1)"
+ },
+ "Eminence|Deltalite II 2512": {
+  "cone": "s",
+  "cap": 102,
+  "ch": 13.3,
+  "vc": 64,
+  "src": "https://www.parts-express.com/290-593 (ALT_1)"
+ },
+ "Eminence|Deltalite II 2515": {
+  "cone": "s",
+  "cap": 105,
+  "ch": 13.6,
+  "vc": 64,
+  "src": "eminence_DeltaliteII_2515.pdf (photo 0.0)",
+  "note": "datasheet photo (front turned beside the rear): diameter only"
+ },
+ "Eminence|FS12.30A8": {
+  "cone": "s",
+  "cap": 110,
+  "ch": 14.3,
+  "vc": 64,
+  "src": "https://eminence.com/cdn/shop/files/FS12-30A8-12-High-Output-Ceramic-Woofer__angle-02.jpg"
+ },
+ "Eminence|FS15.30A8": {
+  "cone": "s",
+  "cap": 118,
+  "ch": 15.3,
+  "vc": 76,
+  "src": "https://eminence.com/cdn/shop/files/FS15-30A8-15-Ceramic-Woofer__angle-02.jpg"
+ },
+ "Eminence|Impero 12A": {
+  "cone": "s",
+  "cap": 117,
+  "ch": 15.2,
+  "vc": 102,
+  "src": "eminence_Impero_12A.pdf (photo 0.0)",
+  "note": "datasheet photo (front turned beside the rear): diameter only"
+ },
+ "Eminence|Impero 15A": {
+  "cone": "s",
+  "cap": 120,
+  "ch": 15.6,
+  "vc": 102,
+  "src": "eminence_Impero_15A.pdf (photo 0.0)",
+  "note": "datasheet photo (front turned beside the rear): diameter only"
+ },
+ "Eminence|Impero 15C": {
+  "cone": "s",
+  "cap": 120,
+  "ch": 15.6,
+  "vc": 102,
+  "src": "eminence_Impero_15C.pdf (photo 0.0)",
+  "note": "datasheet photo (front turned beside the rear): diameter only; the datasheet shows the 15A (same frame and 102 mm coil)"
+ },
+ "Eminence|Impero 18A": {
+  "cone": "s",
+  "cap": 115,
+  "ch": 15.0,
+  "vc": 102,
+  "src": "eminence_Impero_18A.pdf (photo 0.0)",
+  "note": "datasheet photo (front turned beside the rear): diameter only"
+ },
+ "Eminence|Impero 18C": {
+  "cone": "s",
+  "cap": 115,
+  "ch": 15.0,
+  "vc": 102,
+  "src": "eminence_Impero_18C.pdf (photo 0.0)",
+  "note": "datasheet photo (front turned beside the rear): diameter only; the datasheet shows the 18A (same frame and 102 mm coil)"
+ },
+ "Eminence|Kappa Pro-10A": {
+  "cone": "s",
+  "cap": 98,
+  "ch": 12.7,
+  "vc": 76,
+  "src": "https://www.parts-express.com/290-426 (ALT_1)"
+ },
+ "Eminence|Kappa PRO 10": {
+  "cone": "s",
+  "cap": 98,
+  "ch": 12.7,
+  "vc": 76,
+  "src": "https://www.parts-express.com/290-426 (ALT_1)",
+  "note": "(as Eminence|Kappa Pro-10A)"
+ },
+ "Eminence|Kappa Pro-10LF": {
+  "cone": "s",
+  "cap": 143,
+  "ch": 10.0,
+  "vc": 76,
+  "src": "https://www.parts-express.com/290-425 (ALT_1)"
+ },
+ "Eminence|Kappa Pro-12A": {
+  "cone": "s",
+  "cap": 102,
+  "ch": 13.3,
+  "vc": 76,
+  "src": "https://www.parts-express.com/290-424 (ALT_1)"
+ },
+ "Eminence|Kappa PRO 12": {
+  "cone": "s",
+  "cap": 102,
+  "ch": 13.3,
+  "vc": 76,
+  "src": "https://www.parts-express.com/290-424 (ALT_1)",
+  "note": "(as Eminence|Kappa Pro-12A)"
+ },
+ "Eminence|Kappa Pro-15A": {
+  "cone": "s",
+  "cap": 99,
+  "ch": 12.9,
+  "vc": 76,
+  "src": "https://www.parts-express.com/290-422 (ALT_1)"
+ },
+ "Eminence|Kappa PRO 15": {
+  "cone": "s",
+  "cap": 99,
+  "ch": 12.9,
+  "vc": 76,
+  "src": "https://www.parts-express.com/290-422 (ALT_1)",
+  "note": "(as Eminence|Kappa Pro-15A)"
+ },
+ "Eminence|Kappa Pro-15LF2": {
+  "cone": "s",
+  "cap": 130,
+  "ch": 16.9,
+  "vc": 76,
+  "src": "https://www.parts-express.com/290-420 (ALT_1)"
+ },
+ "Eminence|Kappa Pro-18LF2": {
+  "cone": "s",
+  "cap": 122,
+  "ch": 0.0,
+  "vc": 76,
+  "src": "https://www.parts-express.com/290-4630 (ALT_0)"
+ },
+ "Eminence|Kappa-12A": {
+  "cone": "s",
+  "cap": 106,
+  "ch": 13.8,
+  "vc": 76,
+  "src": "https://www.parts-express.com/290-456 (ALT_1)"
+ },
+ "Eminence|Kappa-15A": {
+  "cone": "s",
+  "cap": 102,
+  "ch": 13.3,
+  "vc": 76,
+  "src": "https://www.parts-express.com/290-458 (ALT_1)"
+ },
+ "Eminence|Kappa-15C": {
+  "cone": "s",
+  "cap": 104,
+  "ch": 13.5,
+  "vc": 76,
+  "src": "https://www.parts-express.com/290-459 (ALT_1)"
+ },
+ "Eminence|Kappa-15LFA": {
+  "cone": "s",
+  "cap": 102,
+  "ch": 13.2,
+  "vc": 76,
+  "src": "https://www.parts-express.com/290-460 (ALT_1)"
+ },
+ "Eminence|Kappalite 3012HO": {
+  "cone": "s",
+  "cap": 104,
+  "ch": 13.6,
+  "vc": 76,
+  "src": "https://www.parts-express.com/290-589 (ALT_1)"
+ },
+ "Eminence|Kappalite 3012LF": {
+  "cone": "s",
+  "cap": 104,
+  "ch": 13.5,
+  "vc": 76,
+  "src": "https://www.parts-express.com/290-590 (ALT_1)",
+  "note": "the cap rim, outer edge (the fit tilted a straight-on photo)"
+ },
+ "Eminence|Kappalite 3015": {
+  "cone": "s",
+  "cap": 126,
+  "ch": 16.4,
+  "vc": 76,
+  "src": "https://www.parts-express.com/290-597 (ALT_1)"
+ },
+ "Eminence|Kappalite 3015LF": {
+  "cone": "s",
+  "cap": 126,
+  "ch": 16.4,
+  "vc": 76,
+  "src": "https://www.parts-express.com/290-598 (ALT_1)"
+ },
+ "Eminence|Kappalite KL3010HO-8": {
+  "cone": "s",
+  "cap": 82,
+  "ch": 10.7,
+  "vc": 76.2,
+  "src": "eminence_KL3010HO_8.pdf (photo 0.0)",
+  "note": "datasheet photo (front turned beside the rear): diameter only; the cap rim, outer edge"
+ },
+ "Eminence|Kappalite 3010HO": {
+  "cone": "s",
+  "cap": 82,
+  "ch": 10.7,
+  "vc": 76.2,
+  "src": "eminence_KL3010HO_8.pdf (photo 0.0)",
+  "note": "datasheet photo (front turned beside the rear): diameter only; the cap rim, outer edge (as Eminence|Kappalite KL3010HO-8)"
+ },
+ "Eminence|Kappalite KL3010LF-8": {
+  "cone": "s",
+  "cap": 122,
+  "ch": 15.8,
+  "vc": 76.2,
+  "src": "eminence_KL3010LF_8.pdf (photo 0.1)",
+  "note": "datasheet photo (front turned beside the rear): diameter only"
+ },
+ "Eminence|Kilomax Pro-15A": {
+  "cone": "s",
+  "cap": 104,
+  "ch": 0.0,
+  "vc": 102,
+  "src": "eminence_Kilomax_Pro_15A.pdf (photo 0.0)",
+  "note": "heat-sink disc in place of a dust cap; datasheet photo: diameter only"
+ },
+ "Eminence|Kilomax 15": {
+  "cone": "s",
+  "cap": 104,
+  "ch": 0.0,
+  "vc": 102,
+  "src": "eminence_Kilomax_Pro_15A.pdf (photo 0.0)",
+  "note": "heat-sink disc in place of a dust cap; datasheet photo: diameter only (as Eminence|Kilomax Pro-15A)"
+ },
+ "Eminence|Kilomax Pro-18A": {
+  "cone": "s",
+  "cap": 121,
+  "ch": 0.0,
+  "zc": 31.9,
+  "vc": 102,
+  "src": "https://www.parts-express.com/290-434 (HR_0.default)",
+  "note": "heat-sink disc in place of a dust cap"
+ },
+ "Eminence|LA10850": {
+  "cone": "s",
+  "cap": 111,
+  "ch": -8.8,
+  "vc": 76,
+  "src": "eminence_LA10850.pdf (photo 0.0)",
+  "note": "datasheet photo (front turned beside the rear): diameter only"
+ },
+ "Eminence|LA12850": {
+  "cone": "s",
+  "cap": 155,
+  "ch": 20.2,
+  "vc": 102,
+  "src": "eminence_LA12850.pdf (photo 0.0)",
+  "note": "datasheet photo (front turned beside the rear): diameter only"
+ },
+ "Eminence|LA15850": {
+  "cone": "s",
+  "cap": 151,
+  "ch": -12.1,
+  "vc": 102,
+  "src": "eminence_LA15850.pdf (photo 0.0)",
+  "note": "datasheet photo (front turned beside the rear): diameter only"
+ },
+ "Eminence|LAB15": {
+  "cone": "d",
+  "cap": 162,
+  "ch": 0.0,
+  "vc": 76,
+  "src": "https://www.parts-express.com/290-575 (ALT_1)"
+ },
+ "Eminence|Legend B810": {
+  "cone": "s",
+  "cap": 100,
+  "ch": 12.9,
+  "vc": 51,
+  "src": "eminence_Legend_B810.pdf (photo 0.2)"
+ },
+ "Eminence|Legend BP102": {
+  "cone": "s",
+  "cap": 92,
+  "ch": 12.0,
+  "vc": 51,
+  "src": "eminence_Legend_BP102.pdf (photo 0.2)"
+ },
+ "Eminence|Legend BP122": {
+  "cone": "s",
+  "cap": 104,
+  "ch": 13.5,
+  "vc": 51,
+  "src": "eminence_Legend_BP122.pdf (photo 0.0)",
+  "note": "datasheet photo (front turned beside the rear): diameter only"
+ },
+ "Eminence|Legend BP1525": {
+  "cone": "s",
+  "cap": 122,
+  "ch": 15.8,
+  "vc": 64,
+  "src": "eminence_Legend_BP1525.pdf (photo 0.0)",
+  "note": "datasheet photo (front turned beside the rear): diameter only"
+ },
+ "Eminence|Legend CA154": {
+  "cone": "s",
+  "cap": 97,
+  "ch": 12.6,
+  "vc": 64,
+  "src": "eminence_Legend_CA154.pdf (photo 0.2)",
+  "note": "datasheet photo, taken from one side: diameter only"
+ },
+ "Eminence|Legend CB158": {
+  "cone": "s",
+  "cap": 105,
+  "ch": 13.7,
+  "vc": 64,
+  "src": "eminence_Legend_CB158.pdf (photo 0.2)",
+  "note": "photo taken from one side: diameter only"
+ },
+ "Eminence|NSW6021-124": {
+  "cone": "s",
+  "cap": 213,
+  "ch": 27.7,
+  "vc": 152,
+  "src": "https://www.parts-express.com/290-5664 (ALT_1)"
+ },
+ "Eminence|NSW6021-6": {
+  "cone": "s",
+  "cap": 213,
+  "ch": 27.7,
+  "vc": 152,
+  "src": "https://www.parts-express.com/290-5664 (ALT_1)",
+  "note": "(as Eminence|NSW6021-124)"
+ },
+ "Eminence|Omega Pro 12-2KW-8": {
+  "cone": "s",
+  "cap": 121,
+  "ch": 15.7,
+  "vc": 101.6,
+  "src": "https://www.parts-express.com/290-4300 (HR_0.default)"
+ },
+ "Eminence|Omega Pro 15-2KW-8": {
+  "cone": "s",
+  "cap": 136,
+  "ch": 17.7,
+  "vc": 101.6,
+  "src": "https://www.parts-express.com/290-4302 (HR_0.default)"
+ },
+ "Eminence|Omega Pro-15A": {
+  "cone": "s",
+  "cap": 125,
+  "ch": 16.3,
+  "vc": 102,
+  "src": "https://www.parts-express.com/290-430 (ALT_1)"
+ },
+ "Eminence|Omega Pro-18C": {
+  "cone": "s",
+  "cap": 128,
+  "ch": 16.6,
+  "vc": 102,
+  "src": "eminence_Omega_Pro_18C.pdf (photo 0.0)",
+  "note": "datasheet photo (front turned beside the rear): diameter only, read off by hand"
+ },
+ "Eminence|Sigma Pro-18A-2": {
+  "cone": "s",
+  "cap": 126,
+  "ch": 16.4,
+  "zc": 70.5,
+  "vc": 76,
+  "src": "https://www.parts-express.com/290-427 (ALT_1)"
+ },
+ "Eminence|Sigma PRO 18": {
+  "cone": "s",
+  "cap": 126,
+  "ch": 16.4,
+  "zc": 70.5,
+  "vc": 76,
+  "src": "https://www.parts-express.com/290-427 (ALT_1)",
+  "note": "(as Eminence|Sigma Pro-18A-2)"
+ },
+ "Faital Pro|10FE200": {
+  "cone": "s",
+  "cap": 53,
+  "ch": 6.9,
+  "zc": 36.0,
+  "vc": 37,
+  "src": "https://www.parts-express.com/294-1200 (HR_0.default)"
+ },
+ "Faital Pro|10FH500": {
+  "cone": "s",
+  "cap": 103,
+  "ch": 13.4,
+  "zc": 22.3,
+  "vc": 77,
+  "src": "faital_10FH500_16_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|10PR300": {
+  "cone": "s",
+  "cap": 108,
+  "ch": 14.0,
+  "zc": 16.6,
+  "vc": 65,
+  "src": "faital_10PR300_16_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|12HP1030": {
+  "cone": "s",
+  "cap": 124,
+  "ch": 16.1,
+  "zc": 16.6,
+  "vc": 100,
+  "src": "faital_12HP1030_8_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|12RS430": {
+  "cone": "s",
+  "cap": 99,
+  "ch": 12.8,
+  "vc": 65,
+  "src": "https://www.parts-express.com/294-1332 (ALT_1)"
+ },
+ "Faital Pro|15FH500": {
+  "cone": "s",
+  "cap": 99,
+  "ch": 12.9,
+  "zc": 40.7,
+  "vc": 77,
+  "src": "https://www.parts-express.com/294-1060 (HR_0.default)"
+ },
+ "Faital Pro|18XL1500": {
+  "cone": "s",
+  "cap": 158,
+  "ch": 11.1,
+  "zc": 56.2,
+  "vc": 100,
+  "src": "faital_18XL1500_8_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|5FE125": {
+  "cone": "s",
+  "cap": 60,
+  "ch": 4.2,
+  "zc": 8.3,
+  "vc": 32,
+  "src": "https://www.parts-express.com/294-1071 (HR_0.default)"
+ },
+ "Faital Pro|6FE400": {
+  "cone": "s",
+  "cap": 59,
+  "ch": 7.7,
+  "zc": 18.4,
+  "vc": 44,
+  "src": "https://www.parts-express.com/294-1352 (HR_0.default)"
+ },
+ "Faital Pro|8FE400": {
+  "cone": "s",
+  "cap": 59,
+  "ch": 7.7,
+  "zc": 23.2,
+  "vc": 44,
+  "src": "faital_8FE400_4_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|W10N8-200": {
+  "cone": "s",
+  "cap": 115,
+  "ch": 8.0,
+  "zc": 26.7,
+  "vc": 65,
+  "src": "faital_W10N8-200_8_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|W10N8-350": {
+  "cone": "s",
+  "cap": 115,
+  "ch": 8.0,
+  "zc": 26.7,
+  "vc": 77,
+  "src": "faital_W10N8-350_8_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|W10N8-700": {
+  "cone": "s",
+  "cap": 126,
+  "ch": 8.8,
+  "zc": 26.7,
+  "vc": 100,
+  "src": "faital_W10N8-700_8_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|W12N8-200": {
+  "cone": "s",
+  "cap": 110,
+  "ch": 7.7,
+  "zc": 47.8,
+  "vc": 65,
+  "src": "faital_W12N8-200_8_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|W12N8-350": {
+  "cone": "s",
+  "cap": 110,
+  "ch": 7.7,
+  "zc": 47.8,
+  "vc": 77,
+  "src": "faital_W12N8-350_8_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|W15N8-700": {
+  "cone": "s",
+  "cap": 142,
+  "ch": 9.9,
+  "zc": 52.0,
+  "vc": 100,
+  "src": "faital_W15N8-700_8_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|10FE300": {
+  "cone": "s",
+  "cap": 100,
+  "ch": 13.0,
+  "zc": 21.6,
+  "vc": 52,
+  "src": "faital_10FE300_4_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|10FE400": {
+  "cone": "s",
+  "cap": 79,
+  "ch": 10.3,
+  "vc": 44,
+  "src": "https://www.parts-express.com/294-1342 (ALT_1)"
+ },
+ "Faital Pro|10FH520": {
+  "cone": "s",
+  "cap": 94,
+  "ch": 12.2,
+  "zc": 26.2,
+  "vc": 77,
+  "src": "faital_10FH520_16_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|10FH530": {
+  "cone": "s",
+  "cap": 100,
+  "ch": 12.9,
+  "zc": 31.9,
+  "vc": 77,
+  "src": "faital_10FH530_16_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|10PR310": {
+  "cone": "s",
+  "cap": 109,
+  "ch": 14.1,
+  "zc": 21.4,
+  "vc": 65,
+  "src": "faital_10PR310_16_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|10PR330": {
+  "cone": "s",
+  "cap": 103,
+  "ch": 13.4,
+  "zc": 19.1,
+  "vc": 65,
+  "src": "faital_10PR330_16_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|10PR410": {
+  "cone": "s",
+  "cap": 91,
+  "ch": 11.8,
+  "zc": 27.2,
+  "vc": 65,
+  "src": "faital_10PR410_8_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|10RS350-8": {
+  "cone": "s",
+  "cap": 120,
+  "ch": 0.0,
+  "vc": 65,
+  "src": "https://www.parts-express.com/294-1322 (ALT_1)"
+ },
+ "Faital Pro|12FH510": {
+  "cone": "s",
+  "cap": 100,
+  "ch": 12.9,
+  "zc": 22.0,
+  "vc": 77,
+  "src": "faital_12FH510_8_datasheet.pdf (photo 0.1)",
+  "note": "ring read off the ruler by eye (0.315 of the frame, sides 0.135a below its centre): the fitted ring at that width sits on the near rim, too deep"
+ },
+ "Faital Pro|12FH520": {
+  "cone": "s",
+  "cap": 92,
+  "ch": 12.0,
+  "zc": 35.5,
+  "vc": 77,
+  "src": "faital_12FH520_16_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|12FH530": {
+  "cone": "s",
+  "cap": 90,
+  "ch": 11.7,
+  "zc": 28.7,
+  "vc": 77,
+  "src": "faital_12FH530_16_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|12HP1010": {
+  "cone": "s",
+  "cap": 127,
+  "ch": 16.5,
+  "zc": 21.7,
+  "vc": 100,
+  "src": "faital_12HP1010_8_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|12HP1060": {
+  "cone": "s",
+  "cap": 122,
+  "ch": 15.9,
+  "zc": 25.6,
+  "vc": 100,
+  "src": "faital_12HP1060_8_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|12PR320": {
+  "cone": "s",
+  "cap": 102,
+  "ch": 13.3,
+  "vc": 65,
+  "src": "https://www.parts-express.com/294-1326 (ALT_1)"
+ },
+ "Faital Pro|15FH520": {
+  "cone": "s",
+  "cap": 118,
+  "ch": 15.4,
+  "zc": 39.4,
+  "vc": 77,
+  "src": "faital_15FH520_16_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|15FX560": {
+  "cone": "s",
+  "cap": 113,
+  "ch": 14.7,
+  "zc": 26.8,
+  "vc": 77,
+  "src": "faital_15FX560_8_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|15HP1020": {
+  "cone": "s",
+  "cap": 111,
+  "ch": 14.5,
+  "zc": 32.4,
+  "vc": 100,
+  "src": "faital_15HP1020_8_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|15PR450": {
+  "cone": "s",
+  "cap": 112,
+  "ch": 14.5,
+  "vc": 77,
+  "src": "https://www.parts-express.com/294-1330 (ALT_1)"
+ },
+ "Faital Pro|18HW1070": {
+  "cone": "s",
+  "cap": 161,
+  "ch": 21.0,
+  "zc": 26.3,
+  "vc": 100,
+  "src": "https://www.parts-express.com/294-1069 (HR_0.default)"
+ },
+ "Faital Pro|18XL1600": {
+  "cone": "s",
+  "cap": 158,
+  "ch": 20.6,
+  "zc": 25.6,
+  "vc": 100,
+  "src": "https://www.parts-express.com/294-1313 (ALT_1)"
+ },
+ "Faital Pro|21XL3000": {
+  "cone": "s",
+  "cap": 214,
+  "ch": 27.9,
+  "vc": 165,
+  "src": "https://www.parts-express.com/294-1090 (ALT_3)"
+ },
+ "Faital Pro|6FE200": {
+  "cone": "s",
+  "cap": 54,
+  "ch": 7.0,
+  "zc": 12.3,
+  "vc": 37,
+  "src": "https://www.parts-express.com/294-1152 (HR_0.default)"
+ },
+ "Faital Pro|6PR160": {
+  "cone": "s",
+  "cap": 62,
+  "ch": 8.0,
+  "vc": 37,
+  "src": "https://www.parts-express.com/294-1320 (ALT_1)"
+ },
+ "Faital Pro|6RS140": {
+  "cone": "s",
+  "cap": 98,
+  "ch": 0.0,
+  "vc": 44,
+  "src": "https://www.parts-express.com/294-1321 (ALT_1)"
+ },
+ "Faital Pro|8FE200": {
+  "cone": "s",
+  "cap": 55,
+  "ch": 7.2,
+  "zc": 24.2,
+  "vc": 37,
+  "src": "https://www.parts-express.com/294-1170 (HR_0.default)"
+ },
+ "Faital Pro|8PR150": {
+  "cone": "s",
+  "cap": 62,
+  "ch": 8.1,
+  "zc": 18.1,
+  "vc": 52,
+  "src": "faital_8PR150_8_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|8PR155": {
+  "cone": "s",
+  "cap": 59,
+  "ch": 7.7,
+  "zc": 16.7,
+  "vc": 52,
+  "src": "faital_8PR155_16_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|8PR210": {
+  "cone": "s",
+  "cap": 71,
+  "ch": 9.3,
+  "zc": 11.4,
+  "vc": 52,
+  "src": "faital_8PR210_16_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|8PR320": {
+  "cone": "s",
+  "cap": 88,
+  "ch": 11.5,
+  "vc": 65,
+  "src": "https://www.parts-express.com/294-1166 (ALT_1)"
+ },
+ "Faital Pro|8RS340": {
+  "cone": "s",
+  "cap": 82,
+  "ch": 10.7,
+  "zc": 13.1,
+  "vc": 65,
+  "src": "https://www.parts-express.com/294-1344 (HR_0.default)"
+ },
+ "Faital Pro|W12N8-700": {
+  "cone": "s",
+  "cap": 131,
+  "ch": 9.2,
+  "zc": 38.4,
+  "vc": 100,
+  "src": "faital_W12N8-700_8_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|W18N8-1000": {
+  "cone": "s",
+  "cap": 120,
+  "ch": 8.4,
+  "zc": 55.5,
+  "vc": 100,
+  "src": "faital_W18N8-1000_8_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|10FE330": {
+  "cone": "s",
+  "cap": 86,
+  "ch": 11.2,
+  "zc": 26.8,
+  "vc": 52,
+  "src": "https://www.parts-express.com/294-1340 (HR_0.default)"
+ },
+ "Faital Pro|10PR320": {
+  "cone": "s",
+  "cap": 98,
+  "ch": 12.8,
+  "zc": 19.7,
+  "vc": 65,
+  "src": "faital_10PR320_8_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|12FH500": {
+  "cone": "s",
+  "cap": 106,
+  "ch": 13.8,
+  "zc": 33.2,
+  "vc": 77,
+  "src": "faital_12FH500_16_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|12HP1020": {
+  "cone": "s",
+  "cap": 127,
+  "ch": 16.5,
+  "zc": 24.1,
+  "vc": 100,
+  "src": "faital_12HP1020_8_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|12PR300": {
+  "cone": "s",
+  "cap": 107,
+  "ch": 13.9,
+  "zc": 28.8,
+  "vc": 65,
+  "src": "https://www.parts-express.com/294-1241 (HR_0.default)"
+ },
+ "Faital Pro|12XL1200": {
+  "cone": "s",
+  "cap": 116,
+  "ch": 15.0,
+  "zc": 20.1,
+  "vc": 100,
+  "src": "faital_12XL1200_8_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|15FH510": {
+  "cone": "s",
+  "cap": 95,
+  "ch": 12.4,
+  "zc": 39.4,
+  "vc": 77,
+  "src": "https://www.parts-express.com/294-1274 (HR_0.default)"
+ },
+ "Faital Pro|15FH530": {
+  "cone": "s",
+  "cap": 116,
+  "ch": 15.1,
+  "zc": 31.4,
+  "vc": 77,
+  "src": "faital_15FH530_8_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|18HP1030": {
+  "cone": "s",
+  "cap": 161,
+  "ch": 20.9,
+  "zc": 42.5,
+  "vc": 100,
+  "src": "faital_18HP1030_8_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|5PR120": {
+  "cone": "s",
+  "cap": 45,
+  "ch": 5.8,
+  "zc": 16.0,
+  "vc": 32,
+  "src": "https://www.parts-express.com/294-1380 (HR_0.default)"
+ },
+ "Faital Pro|8PR200": {
+  "cone": "s",
+  "cap": 64,
+  "ch": 8.4,
+  "zc": 13.6,
+  "vc": 52,
+  "src": "faital_8PR200_16_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|8RS350": {
+  "cone": "s",
+  "cap": 84,
+  "ch": 10.9,
+  "zc": 18.3,
+  "vc": 65,
+  "src": "faital_8RS350_8_datasheet.pdf (photo 0.1)"
+ },
+ "Faital Pro|10HP1020": {
+  "cone": "s",
+  "cap": 117,
+  "ch": 15.2,
+  "zc": 19.0,
+  "vc": 100,
+  "src": "faital_10HP1020_8_datasheet.pdf (photo 0.1)",
+  "note": "ring read off the ruler by eye (0.45 of the frame, sides 0.13a below its centre): no fitted ring at that width"
+ },
+ "Fane|Colossus 15XB": {
+  "cone": "s",
+  "cap": 129,
+  "ch": 16.8,
+  "zc": 44.5,
+  "src": "https://www.fane-international.com/images/Fane-Colossus-15XB-Face-web.jpg"
+ },
+ "Fostex|F200A": {
+  "cone": "s",
+  "cap": 46,
+  "ch": 6.0,
+  "zc": 31.0,
+  "src": "https://www.fostex.jp/cms/wp-content/uploads/2014/08/F200A_01.jpg"
+ },
+ "Fostex|FE108E": {
+  "cone": "c",
+  "plug": 15,
+  "zc": 9.8,
+  "zp": 2,
+  "src": "https://www.fostex.jp/cms/wp-content/uploads/37d8b4adb892bd5b7f2c9ac8978c3a49.jpg",
+  "note": "the data FE108E is the FE108E Sigma (Fs 77 Hz, Mms 2.7 g, a 4.0 cm match the maker page)"
+ },
+ "Fostex|FW108N": {
+  "cone": "s",
+  "cap": 27,
+  "ch": 3.5,
+  "zc": 5.0,
+  "src": "https://www.fostex.jp/cms/wp-content/uploads/2014/08/FW108N_01.jpg"
+ },
+ "Fostex|FW167": {
+  "cone": "s",
+  "cap": 63,
+  "ch": 4.4,
+  "zc": 8.0,
+  "src": "https://www.fostex.jp/cms/wp-content/uploads/2014/09/FW167_01.jpg"
+ },
+ "Fostex|FW168N": {
+  "cone": "s",
+  "cap": 50,
+  "ch": 0.0,
+  "zc": 9.2,
+  "src": "https://www.fostex.jp/cms/wp-content/uploads/2014/08/FW168N_01.jpg"
+ },
+ "Fostex|FW208N": {
+  "cone": "s",
+  "cap": 62,
+  "ch": 0.0,
+  "zc": 17.5,
+  "src": "https://www.fostex.jp/cms/wp-content/uploads/2014/08/FW208N_01.jpg"
+ },
+ "Fostex|FW305": {
+  "cone": "s",
+  "cap": 100,
+  "ch": 12.9,
+  "zc": 33.6,
+  "src": "https://www.fostex.jp/cms/wp-content/uploads/FW305.jpg"
+ },
+ "Fostex|FE208E-Sigma": {
+  "cone": "c",
+  "plug": 35,
+  "zc": 24.9,
+  "zp": 8,
+  "src": "https://www.fostex.jp/cms/wp-content/uploads/506016c50584b5bee507253a99876b06.jpg"
+ },
+ "Fostex|FW137": {
+  "cone": "s",
+  "cap": 50,
+  "ch": 6.5,
+  "zc": 10.2,
+  "src": "https://www.fostex.jp/cms/wp-content/uploads/2014/09/FW137_01.jpg"
+ },
+ "Fostex|FX120": {
+  "cone": "s",
+  "cap": 27,
+  "ch": 3.5,
+  "zc": 14.3,
+  "src": "https://www.fostex.jp/cms/wp-content/uploads/2014/08/FX120_01.jpg"
+ },
+ "Fostex|W300AII": {
+  "cone": "s",
+  "cap": 96,
+  "ch": 12.5,
+  "zc": 34.4,
+  "src": "https://www.fostex.jp/cms/wp-content/uploads/2014/08/W300AII_01.jpg"
+ },
+ "Fostex|FE168E-Sigma": {
+  "cone": "c",
+  "plug": 29,
+  "zc": 17.6,
+  "zp": 3,
+  "src": "https://www.fostex.jp/cms/wp-content/uploads/719ce0b97450cad55a4fbfd6b9677b3c.jpg"
+ },
+ "GRS|10SW-4": {
+  "cone": "s",
+  "cap": 113,
+  "ch": 0.0,
+  "vc": 51,
+  "src": "https://www.parts-express.com/292-482 (ALT_1)"
+ },
+ "GRS|10SW-4HE": {
+  "cone": "s",
+  "cap": 117,
+  "ch": 8.2,
+  "vc": 50.8,
+  "src": "https://www.parts-express.com/292-818 (ALT_1)"
+ },
+ "GRS|12SW-4": {
+  "cone": "s",
+  "cap": 120,
+  "ch": 0.0,
+  "vc": 51,
+  "src": "https://www.parts-express.com/292-484 (ALT_1)"
+ },
+ "GRS|12SW-4HE": {
+  "cone": "s",
+  "cap": 126,
+  "ch": 8.8,
+  "vc": 50.8,
+  "src": "https://www.parts-express.com/292-820 (ALT_1)"
+ },
+ "GRS|15SSW-4HE": {
+  "cone": "s",
+  "cap": 153,
+  "ch": 10.7,
+  "vc": 63.5,
+  "src": "https://www.parts-express.com/292-822 (ALT_1)"
+ },
+ "GRS|8SW-4": {
+  "cone": "s",
+  "cap": 73,
+  "ch": 0.0,
+  "vc": 38,
+  "src": "https://www.parts-express.com/292-480 (ALT_1)"
+ },
+ "GRS|8SW-4HE": {
+  "cone": "s",
+  "cap": 102,
+  "ch": 7.1,
+  "vc": 50.8,
+  "src": "https://www.parts-express.com/292-816 (ALT_1)"
+ },
+ "GRS|K-33-4": {
+  "cone": "s",
+  "cap": 108,
+  "ch": 14.0,
+  "vc": 50.8,
+  "src": "https://www.parts-express.com/292-830 (ALT_1)"
+ },
+ "GRS|10PF-8": {
+  "cone": "s",
+  "cap": 86,
+  "ch": 11.2,
+  "vc": 38,
+  "src": "https://www.parts-express.com/292-410 (ALT_1)"
+ },
+ "GRS|10PR-8": {
+  "cone": "s",
+  "cap": 89,
+  "ch": 11.6,
+  "vc": 38,
+  "src": "https://www.parts-express.com/292-421 (ALT_1)"
+ },
+ "GRS|10S-8": {
+  "cone": "s",
+  "cap": 30,
+  "ch": 4.0,
+  "vc": 15,
+  "src": "https://www.parts-express.com/292-569 (ALT_1)"
+ },
+ "GRS|10SFPC-B": {
+  "cone": "s",
+  "cap": 79,
+  "ch": 10.3,
+  "vc": 38,
+  "src": "https://www.parts-express.com/290-912 (ALT_1)"
+ },
+ "GRS|12PF-8": {
+  "cone": "s",
+  "cap": 102,
+  "ch": 13.2,
+  "vc": 38,
+  "src": "https://www.parts-express.com/292-412 (ALT_1)"
+ },
+ "GRS|12PR-8": {
+  "cone": "s",
+  "cap": 121,
+  "ch": 15.8,
+  "vc": 51,
+  "src": "https://www.parts-express.com/292-422 (ALT_1)"
+ },
+ "GRS|12SFPC-B": {
+  "cone": "s",
+  "cap": 89,
+  "ch": 11.6,
+  "vc": 38,
+  "src": "https://www.parts-express.com/290-916 (ALT_1)"
+ },
+ "GRS|15PF-8": {
+  "cone": "s",
+  "cap": 120,
+  "ch": 15.6,
+  "zc": 35.0,
+  "vc": 38,
+  "src": "https://www.parts-express.com/292-415 (ALT_1)"
+ },
+ "GRS|4PF-8": {
+  "cone": "s",
+  "cap": 35,
+  "ch": 4.6,
+  "vc": 25,
+  "src": "https://www.parts-express.com/292-404 (ALT_1)"
+ },
+ "GRS|4SMP-4": {
+  "cone": "s",
+  "cap": 45,
+  "ch": 5.8,
+  "vc": 26,
+  "src": "https://www.parts-express.com/292-854 (ALT_1)"
+ },
+ "GRS|5PF-8": {
+  "cone": "s",
+  "cap": 40,
+  "ch": 5.2,
+  "vc": 25,
+  "src": "https://www.parts-express.com/292-405 (ALT_1)"
+ },
+ "GRS|5SMP-4": {
+  "cone": "s",
+  "cap": 45,
+  "ch": 5.9,
+  "zc": 11.6,
+  "vc": 26,
+  "src": "https://www.parts-express.com/292-858 (ALT_1)"
+ },
+ "GRS|6LPSW-4": {
+  "cone": "s",
+  "cap": 79,
+  "ch": 0.0,
+  "zc": 7.4,
+  "vc": 38,
+  "src": "https://www.parts-express.com/292-461 (ALT_1)"
+ },
+ "GRS|6PF-8": {
+  "cone": "s",
+  "cap": 59,
+  "ch": 7.6,
+  "vc": 38,
+  "src": "https://www.parts-express.com/292-406 (ALT_1)"
+ },
+ "GRS|6PR-8": {
+  "cone": "s",
+  "cap": 57,
+  "ch": 7.4,
+  "vc": 38,
+  "src": "https://www.parts-express.com/292-426 (ALT_1)"
+ },
+ "GRS|6SMP-4": {
+  "cone": "s",
+  "cap": 57,
+  "ch": 7.4,
+  "vc": 39,
+  "src": "https://www.parts-express.com/292-862 (ALT_1)"
+ },
+ "GRS|8FR-8": {
+  "cone": "s",
+  "cap": 46,
+  "ch": 5.9,
+  "wz": 95,
+  "vc": 38,
+  "src": "https://www.parts-express.com/292-430 (ALT_1)"
+ },
+ "GRS|8PF-8": {
+  "cone": "s",
+  "cap": 76,
+  "ch": 9.9,
+  "zc": 22.3,
+  "vc": 38,
+  "src": "https://www.parts-express.com/292-408 (ALT_1)"
+ },
+ "GRS|8PR-8": {
+  "cone": "s",
+  "cap": 72,
+  "ch": 9.3,
+  "vc": 38,
+  "src": "https://www.parts-express.com/292-428 (ALT_1)"
+ },
+ "GRS|8SMP-4": {
+  "cone": "s",
+  "cap": 65,
+  "ch": 8.5,
+  "vc": 39,
+  "src": "https://www.parts-express.com/292-866 (ALT_1)"
+ },
+ "GRS|10SMP-4": {
+  "cone": "s",
+  "cap": 99,
+  "ch": 12.8,
+  "vc": 39,
+  "src": "https://www.parts-express.com/292-870 (ALT_1)"
+ },
+ "GRS|12SMP-8": {
+  "cone": "s",
+  "cap": 113,
+  "ch": 14.7,
+  "zc": 34.5,
+  "vc": 50,
+  "src": "https://www.parts-express.com/292-874 (ALT_1)"
+ },
+ "GRS|A25-10": {
+  "cone": "s",
+  "cap": 38,
+  "ch": 4.9,
+  "vc": 38,
+  "src": "https://www.parts-express.com/292-468 (ALT_1)",
+  "note": "edge equals the voice coil; a dark ring round it reaches about 44"
+ },
+ "HiVi|E6.5": {
+  "cone": "s",
+  "cap": 48,
+  "ch": 6.2,
+  "vc": 25,
+  "src": "https://www.parts-express.com/297-478 (ALT_1)"
+ },
+ "HiVi|E8": {
+  "cone": "s",
+  "cap": 49,
+  "ch": 6.4,
+  "vc": 35,
+  "src": "https://www.parts-express.com/297-480 (ALT_1)"
+ },
+ "HiVi|F10": {
+  "cone": "c",
+  "cap": 111,
+  "ch": 14.4,
+  "zc": 14.2,
+  "src": "https://www.parts-express.com/297-450 (HR_0.default)"
+ },
+ "HiVi|F6": {
+  "cone": "c",
+  "plug": 26,
+  "zc": 16.5,
+  "zp": 4,
+  "vc": 25,
+  "src": "https://www.parts-express.com/297-440 (HR_0.default)"
+ },
+ "HiVi|F8": {
+  "cone": "c",
+  "cap": 54,
+  "ch": 7.0,
+  "zc": 16.8,
+  "src": "https://www.parts-express.com/297-445 (HR_0.default)"
+ },
+ "HiVi|M8N-1": {
+  "cone": "d",
+  "src": "https://www.parts-express.com/297-446 (HR_0.default)",
+  "note": "one-piece bowl as the M8N-1B (the lead)"
+ },
+ "HiVi|C6.5": {
+  "cone": "s",
+  "cap": 49,
+  "ch": 6.3,
+  "vc": 25,
+  "src": "https://www.parts-express.com/297-474 (ALT_1)"
+ },
+ "HiVi|C8": {
+  "cone": "s",
+  "cap": 49,
+  "ch": 6.4,
+  "vc": 35,
+  "src": "https://www.parts-express.com/297-476 (ALT_1)"
+ },
+ "HiVi|D5.4-II": {
+  "cone": "s",
+  "cap": 55,
+  "ch": 3.8,
+  "vc": 52.5,
+  "src": "https://www.parts-express.com/297-472 (ALT_1)",
+  "note": "ring on the outer edge of a ring of vent notches round the 47 mm cap (the coil is 52.5)"
+ },
+ "HiVi|D6.8B": {
+  "cone": "s",
+  "cap": 75,
+  "ch": 5.3,
+  "src": "https://www.parts-express.com/297-444 (ALT_1)",
+  "note": "ring on the outer edge of a ring of vent notches round the cap"
+ },
+ "HiVi|F5": {
+  "cone": "c",
+  "plug": 26,
+  "src": "https://www.parts-express.com/297-435 (ALT_1)"
+ },
+ "HiVi|M5N": {
+  "cone": "d",
+  "src": "https://www.parts-express.com/297-436 (ALT_1)",
+  "note": "one-piece metal bowl, no cap or seam (the lead)"
+ },
+ "HiVi|M5N-B": {
+  "cone": "d",
+  "vc": 25,
+  "src": "https://www.parts-express.com/297-486 (ALT_1)",
+  "note": "one-piece bowl as the M5N (the lead)"
+ },
+ "HiVi|M6N": {
+  "cone": "d",
+  "src": "https://www.parts-express.com/297-441 (ALT_1)",
+  "note": "one-piece metal bowl, no cap or seam (the lead)"
+ },
+ "HiVi|M6N-B": {
+  "cone": "d",
+  "vc": 25,
+  "src": "https://www.parts-express.com/297-488 (ALT_1)",
+  "note": "one-piece bowl as the M6N (the lead)"
+ },
+ "HiVi|M8N-1B": {
+  "cone": "d",
+  "vc": 35,
+  "src": "https://www.parts-express.com/297-490 (ALT_1)",
+  "note": "one-piece bowl, no cap or seam (the lead)"
+ },
+ "Lavoce|SAF184.01": {
+  "cone": "s",
+  "cap": 132,
+  "ch": 17.2,
+  "vc": 100,
+  "src": "https://www.parts-express.com/293-727 (ALT_1)"
+ },
+ "Lavoce|SAF184.02": {
+  "cone": "s",
+  "cap": 138,
+  "ch": 17.9,
+  "vc": 100,
+  "src": "https://www.parts-express.com/293-728 (ALT_1)"
+ },
+ "Lavoce|SAF184.03": {
+  "cone": "s",
+  "cap": 145,
+  "ch": 18.9,
+  "vc": 100,
+  "src": "https://www.parts-express.com/293-730 (ALT_1)"
+ },
+ "Lavoce|SAF184.50": {
+  "cone": "s",
+  "cap": 140,
+  "ch": 18.2,
+  "vc": 115,
+  "src": "https://www.parts-express.com/293-752 (ALT_1)"
+ },
+ "Lavoce|SAN184.03": {
+  "cone": "s",
+  "cap": 144,
+  "ch": 18.7,
+  "vc": 100,
+  "src": "https://www.parts-express.com/293-731 (ALT_1)"
+ },
+ "Lavoce|SSF102.50L": {
+  "cone": "s",
+  "cap": 101,
+  "ch": 13.2,
+  "vc": 65,
+  "src": "https://www.parts-express.com/293-786 (ALT_1)"
+ },
+ "Lavoce|WAF124.01": {
+  "cone": "s",
+  "cap": 124,
+  "ch": 16.1,
+  "vc": 100,
+  "src": "https://www.parts-express.com/293-812 (ALT_1)"
+ },
+ "Lavoce|WAF153.00": {
+  "cone": "s",
+  "cap": 104,
+  "ch": 13.5,
+  "vc": 75,
+  "src": "https://www.parts-express.com/293-720 (ALT_1)"
+ },
+ "Lavoce|WAF154.00": {
+  "cone": "s",
+  "cap": 138,
+  "ch": 18.0,
+  "vc": 100,
+  "src": "https://www.parts-express.com/293-725 (ALT_1)"
+ },
+ "Lavoce|WAN082.50": {
+  "cone": "s",
+  "cap": 86,
+  "ch": 6.1,
+  "vc": 65,
+  "src": "https://www.parts-express.com/293-715 (ALT_1)"
+ },
+ "Lavoce|WAN102.50": {
+  "cone": "s",
+  "cap": 87,
+  "ch": 11.3,
+  "vc": 65,
+  "src": "https://www.parts-express.com/293-717 (ALT_1)"
+ },
+ "Lavoce|MAF082.00": {
+  "cone": "s",
+  "cap": 64,
+  "ch": 8.3,
+  "vc": 51,
+  "src": "https://www.parts-express.com/293-748 (ALT_1)"
+ },
+ "Lavoce|SAF214.50": {
+  "cone": "s",
+  "cap": 204,
+  "ch": 26.5,
+  "zc": 57.7,
+  "vc": 115,
+  "src": "https://www.parts-express.com/293-816 (HR_0.default)",
+  "note": "tall dome; ring on the outer edge of its flange"
+ },
+ "Lavoce|SAN214.50": {
+  "cone": "s",
+  "cap": 184,
+  "ch": 23.9,
+  "zc": 55.6,
+  "vc": 115,
+  "src": "https://www.parts-express.com/293-732 (ALT_1)"
+ },
+ "Lavoce|SSF082.00L": {
+  "cone": "s",
+  "cap": 88,
+  "ch": 11.4,
+  "vc": 51,
+  "src": "https://www.parts-express.com/293-784 (ALT_1)"
+ },
+ "Lavoce|SSF122.50L": {
+  "cone": "s",
+  "cap": 108,
+  "ch": 14.0,
+  "vc": 65,
+  "src": "https://www.parts-express.com/293-788 (ALT_1)"
+ },
+ "Lavoce|WAF102.50": {
+  "cone": "s",
+  "cap": 89,
+  "ch": 11.5,
+  "vc": 65,
+  "src": "https://www.parts-express.com/293-716 (ALT_1)"
+ },
+ "Lavoce|WAF123.01": {
+  "cone": "s",
+  "cap": 110,
+  "ch": 14.2,
+  "vc": 75,
+  "src": "https://www.parts-express.com/293-718 (ALT_1)"
+ },
+ "Lavoce|WAF154.02": {
+  "cone": "s",
+  "cap": 135,
+  "ch": 17.6,
+  "vc": 100,
+  "src": "https://www.parts-express.com/293-722 (ALT_1)"
+ },
+ "Lavoce|WAN123.00": {
+  "cone": "s",
+  "cap": 112,
+  "ch": 14.6,
+  "vc": 75,
+  "src": "https://www.parts-express.com/293-719 (ALT_1)"
+ },
+ "Lavoce|WAN153.00": {
+  "cone": "s",
+  "cap": 108,
+  "ch": 14.0,
+  "vc": 75,
+  "src": "https://www.parts-express.com/293-721 (ALT_1)"
+ },
+ "Lavoce|WSF081.82": {
+  "cone": "s",
+  "cap": 68,
+  "ch": 8.8,
+  "zc": 24.4,
+  "vc": 45,
+  "src": "https://www.parts-express.com/293-806 (HR_0.default)",
+  "note": "ring on the outer edge of the flange round the"
+ },
+ "Lavoce|WXF15.400": {
+  "cone": "s",
+  "cap": 100,
+  "ch": 13.0,
+  "zc": 40.0,
+  "vc": 75,
+  "src": "https://www.parts-express.com/293-810 (HR_0.default)"
+ },
+ "Morel|CAW 638": {
+  "cone": "s",
+  "cap": 75,
+  "ch": -6.0,
+  "zc": 11.4,
+  "vc": 75,
+  "src": "https://www.parts-express.com/297-084 (HR_0.default)",
+  "note": "large dished cap as wide as the 75 mm coil"
+ },
+ "Morel|CAW 538": {
+  "cone": "s",
+  "cap": 75,
+  "ch": -6.0,
+  "vc": 75,
+  "src": "https://www.parts-express.com/297-082 (ALT_1)",
+  "note": "large dished cap as wide as the 75 mm coil"
+ },
+ "Morel|CAW 938": {
+  "cone": "s",
+  "cap": 75,
+  "ch": -6.0,
+  "zc": 13.7,
+  "vc": 75,
+  "src": "https://www.parts-express.com/297-086 (HR_0.default)",
+  "note": "large dished cap as wide as the 75 mm coil"
+ },
+ "Morel|MW 1058": {
+  "cone": "s",
+  "cap": 123,
+  "ch": 8.6,
+  "src": "https://www.parts-express.com/297-136 (ALT_1)"
+ },
+ "Morel|MW 1075": {
+  "cone": "s",
+  "cap": 74,
+  "ch": -5.9,
+  "zc": 19.1,
+  "src": "https://www.parts-express.com/297-045 (HR_0.default)"
+ },
+ "Morel|MW 1258": {
+  "cone": "s",
+  "cap": 115,
+  "ch": 8.0,
+  "src": "https://www.parts-express.com/297-140 (ALT_1)"
+ },
+ "Morel|MW-266": {
+  "cone": "s",
+  "cap": 76,
+  "ch": 5.3,
+  "src": "https://www.parts-express.com/297-040 (ALT_1)"
+ },
+ "Morel|TSCM 634": {
+  "cone": "s",
+  "cap": 78,
+  "ch": -6.2,
+  "vc": 75,
+  "src": "https://www.parts-express.com/297-106 (ALT_0)"
+ },
+ "Morel|TSCW 636": {
+  "cone": "s",
+  "cap": 78,
+  "ch": -6.2,
+  "vc": 75,
+  "src": "https://www.parts-express.com/297-107 (ALT_1)"
+ },
+ "Morel|TSCW938": {
+  "cone": "s",
+  "cap": 78,
+  "ch": -6.2,
+  "vc": 75,
+  "src": "https://www.parts-express.com/297-112 (ALT_1)"
+ },
+ "Morel|TiCW 638Nd": {
+  "cone": "s",
+  "cap": 74,
+  "ch": -5.9,
+  "vc": 75,
+  "src": "https://www.parts-express.com/297-105 (ALT_1)",
+  "note": "cap as wide as the 75 mm coil (reads 74)"
+ },
+ "Morel|TiW 634Ft": {
+  "cone": "s",
+  "cap": 74,
+  "ch": -5.9,
+  "vc": 75,
+  "src": "https://www.parts-express.com/297-100 (ALT_1)",
+  "note": "cap as wide as the 75 mm coil (reads 74)"
+ },
+ "Morel|TiW 638Ft": {
+  "cone": "s",
+  "cap": 74,
+  "ch": -5.9,
+  "vc": 75,
+  "src": "https://www.parts-express.com/297-101 (ALT_1)",
+  "note": "cap as wide as the 75 mm coil (reads 74)"
+ },
+ "Morel|TiW 638Nd": {
+  "cone": "s",
+  "cap": 74,
+  "ch": -5.9,
+  "vc": 75,
+  "src": "https://www.parts-express.com/297-103 (ALT_1)",
+  "note": "cap as wide as the 75 mm coil (reads 74)"
+ },
+ "Precision Devices|PD.121": {
+  "cone": "s",
+  "cap": 100,
+  "ch": 13.0,
+  "zc": 30.2,
+  "src": "https://www.precision-devices.com/wp-content/uploads/2020/10/PD-121-2-prod-img-5.png",
+  "note": "photo of the /2 revision"
+ },
+ "Precision Devices|PD.153.ER": {
+  "cone": "s",
+  "cap": 97,
+  "ch": 12.6,
+  "zc": 47.7,
+  "src": "https://www.precision-devices.com/wp-content/uploads/2020/10/PD-153ER-2-prod-img-5.png",
+  "note": "photo of the /2 revision"
+ },
+ "Precision Devices|PD.154": {
+  "cone": "s",
+  "cap": 131,
+  "ch": 17.0,
+  "zc": 51.8,
+  "src": "https://www.precision-devices.com/wp-content/uploads/2020/10/PD-154-2-prod-img-5.png",
+  "note": "photo of the /2 revision"
+ },
+ "Precision Devices|PD.1550": {
+  "cone": "s",
+  "cap": 128,
+  "ch": 16.6,
+  "zc": 52.8,
+  "src": "https://www.precision-devices.com/wp-content/uploads/2020/10/PD-1550-2-prod-img-5.png",
+  "note": "photo of the /2 revision"
+ },
+ "Precision Devices|PD.186": {
+  "cone": "s",
+  "cap": 147,
+  "ch": 19.1,
+  "zc": 49.6,
+  "src": "https://www.precision-devices.com/wp-content/uploads/2020/10/PD-186-3-prod-img-5.png",
+  "note": "photo of the /3 revision"
+ },
+ "PrecisionDevices|PD.1850": {
+  "cone": "s",
+  "cap": 159,
+  "ch": 20.7,
+  "zc": 54.1,
+  "src": "https://www.precision-devices.com/wp-content/uploads/2020/10/PD-1850-3-prod-img-5.png",
+  "note": "photo of the /3 revision"
+ },
+ "Seas|21 F-WB": {
+  "cone": "s",
+  "cap": 53,
+  "ch": 6.9,
+  "zc": 23.3,
+  "src": "https://www.seas.no/images/stories/vintage/pdfdataheet/h134_21f-wb.pdf (page 1 photo)"
+ },
+ "Seas|25 F-EW": {
+  "cone": "s",
+  "cap": 59,
+  "ch": 7.6,
+  "zc": 33.9,
+  "src": "https://www.seas.no/images/stories/vintage/pdfdataheet/h085_25f-ew.pdf (page 1 photo)"
+ },
+ "Seas|25 F-EWX": {
+  "cone": "s",
+  "cap": 64,
+  "ch": 8.3,
+  "zc": 25.8,
+  "src": "https://www.seas.no/images/stories/vintage/pdfdataheet/h108_25f-ewx.pdf (page 1 photo)"
+ },
+ "Seas|33 F-WB": {
+  "cone": "s",
+  "cap": 100,
+  "ch": -8.0,
+  "zc": 30.8,
+  "src": "https://www.seas.no/images/stories/vintage/pdfdataheet/h172_and_179_33f-wb_and_dd.pdf (page 1 photo)"
+ },
+ "Seas|33 F-WKA": {
+  "cone": "s",
+  "cap": 97,
+  "ch": -7.7,
+  "zc": 29.3,
+  "src": "https://www.seas.no/images/stories/vintage/pdfdataheet/h097_and_h190_33f-wka_and_dd.pdf (page 1 photo)"
+ },
+ "Seas|33 F-ZBX-DD": {
+  "cone": "s",
+  "cap": 86,
+  "ch": -6.9,
+  "zc": 29.8,
+  "src": "https://www.seas.no/images/stories/vintage/pdfdataheet/h175_33fzbxdd.pdf (page 1 photo)"
+ },
+ "Seas|A 17 RC": {
+  "cone": "s",
+  "cap": 35,
+  "ch": 4.6,
+  "zc": 16.8,
+  "src": "https://www.seas.no/images/stories/vintage/pdfdataheet/h083_a17rc.pdf (page 1 photo)"
+ },
+ "Seas|CA 17 RC": {
+  "cone": "s",
+  "cap": 38,
+  "ch": 4.9,
+  "zc": 15.4,
+  "src": "https://www.seas.no/images/stories/vintage/pdfdataheet/h223_-_ca17rc.pdf (page 1 photo)"
+ },
+ "Seas|CA 17 RCY": {
+  "cone": "s",
+  "cap": 36,
+  "ch": 4.7,
+  "zc": 16.5,
+  "src": "https://www.seas.no/images/stories/vintage/pdfdataheet/h309_ca17rcy.pdf (page 1 photo)"
+ },
+ "Seas|L12RCY-P": {
+  "cone": "s",
+  "plug": 19,
+  "zc": 5.2,
+  "zp": 0,
+  "src": "https://www.seas.no/images/stories/prestige/woofers/images_big/e_seas_prestige_loudspeaker_woofer_4.5inch_12cm_H1207_L12RCY.jpg",
+  "note": "ring set by width w=0.2"
+ },
+ "Seas|L15RLY-P": {
+  "cone": "s",
+  "plug": 18,
+  "zc": 7.0,
+  "zp": 0,
+  "src": "https://www.seas.no/images/stories/prestige/woofers/images_big/e_seas_prestige_loudspeaker_woofer_5_inch_15cm_H1141_L15RLYb.jpg",
+  "note": "ring set by width w=0.155"
+ },
+ "Seas|L18RCY-P": {
+  "cone": "s",
+  "plug": 23,
+  "zc": 13.8,
+  "zp": 2,
+  "src": "https://www.seas.no/images/stories/prestige/woofers/images_big/e_seas_prestige_loudspeaker_woofer_6.5_inch_18cm_H1085_L18RC.jpg",
+  "note": "ring set by width w=0.15"
+ },
+ "Seas|L18RNX-P": {
+  "cone": "s",
+  "plug": 32,
+  "src": "https://www.seas.no/images/stories/prestige/woofers/images_big/e_seas_prestige_loudspeaker_woofer_6.5%20inch_18cm_H1224_L18RN.jpg",
+  "note": "ring set by width w=0.21"
+ },
+ "Seas|L22RN4X-P": {
+  "cone": "s",
+  "plug": 36,
+  "src": "https://www.seas.no/images/stories/prestige/woofers/images_big/e_seas_prestige_loudspeaker_woofer_8_inch_22cm_H1208_L22RN4X.jpg",
+  "note": "ring set by width w=0.18"
+ },
+ "Seas|L22RNX-P": {
+  "cone": "s",
+  "plug": 37,
+  "src": "https://www.seas.no/images/stories/prestige/woofers/images_big/e_seas_prestige_loudspeaker_woofer_8%20inch_22cm_H1252_L22RNX-.jpg",
+  "note": "ring set by width w=0.184"
+ },
+ "Seas|L26RFX-P": {
+  "cone": "s",
+  "plug": 49,
+  "src": "https://www.seas.no/images/stories/prestige/woofers/images_big/e_seas_prestige_loudspeaker_woofer_10_inch_26cm_H1209_L26RFX.jpg",
+  "note": "ring set by width w=0.2"
+ },
+ "Seas|W12CY001": {
+  "cone": "s",
+  "plug": 20,
+  "zc": 9.0,
+  "zp": 0,
+  "src": "https://www.seas.no/images/stories/excel/woofers/images_big/e_seas_Excel_loudspeaker_woofer_4.5%20inch_12cm_E0021_W12CY001.jpg",
+  "note": "ring set by width w=0.205"
+ },
+ "Seas|W15CH001": {
+  "cone": "s",
+  "plug": 21,
+  "src": "https://www.seas.no/images/stories/excel/woofers/images_big/e_seas_Excel_loudspeaker_woofer_5%20inch_15%20cm_E0037_W15CH001b.jpg",
+  "note": "ring set by width w=0.18"
+ },
+ "Seas|W15CY001": {
+  "cone": "s",
+  "plug": 21,
+  "src": "https://www.seas.no/images/stories/excel/woofers/images_big/e_seas_Excel_loudspeaker_woofer_5%20inch_15%20cm_E0015_W15CY001b.jpg",
+  "note": "ring set by width w=0.177"
+ },
+ "Seas|W18E001": {
+  "cone": "s",
+  "plug": 34,
+  "src": "https://www.seas.no/images/stories/excel/woofers/images_big/e_seas_Excel_loudspeaker_woofer_6.5%20inch_18%20cm_E0018_W18E001.jpg",
+  "note": "ring set by width w=0.221"
+ },
+ "Seas|W18EX001": {
+  "cone": "s",
+  "plug": 32,
+  "zc": 16.6,
+  "zp": 1,
+  "src": "https://www.seas.no/images/stories/excel/woofers/images_big/e_seas_excel_loudspeaker_woofer_6.5_inch_18_cm_e0017_w18ex001b.jpg",
+  "note": "ring set by width w=0.209"
+ },
+ "Seas|W22EX001": {
+  "cone": "s",
+  "plug": 36,
+  "src": "https://www.seas.no/images/stories/excel/woofers/images_big/e_seas_Excel_loudspeaker_woofer_8%20inch_22cm_E0022_W22EX001b.jpg",
+  "note": "ring set by width w=0.18"
+ },
+ "Seas|W26FX001": {
+  "cone": "s",
+  "plug": 46,
+  "src": "https://www.seas.no/images/stories/excel/woofers/images_big/e_seas_Excel_loudspeaker_woofer_10%20inch_26cm_E0026_W26FX001b.jpg",
+  "note": "ring set by width w=0.186"
+ },
+ "Seas|21 F-WBX": {
+  "cone": "s",
+  "cap": 56,
+  "ch": 7.3,
+  "zc": 14.0,
+  "src": "https://www.seas.no/images/stories/vintage/pdfdataheet/h183_h182_21f-wbx_and_dd.pdf (page 1 photo)"
+ },
+ "Seas|CA15RLY": {
+  "cone": "s",
+  "cap": 26,
+  "ch": 3.4,
+  "zc": 9.3,
+  "src": "https://www.seas.no/images/stories/prestige/woofers/images_big/e_seas_prestige_loudspeaker_woofer_5_inch_15cm_H1216_CA15RLY.jpg"
+ },
+ "Seas|CA18RNX": {
+  "cone": "s",
+  "cap": 46,
+  "ch": 3.2,
+  "zc": 19.6,
+  "src": "https://www.seas.no/images/stories/prestige/woofers/images_big/e_seas_prestige_loudspeaker_woofer_6.5_inch_18cm_H1215_CA18R.jpg"
+ },
+ "Seas|25 F-WBX": {
+  "cone": "s",
+  "cap": 64,
+  "ch": 8.3,
+  "zc": 28.7,
+  "src": "https://www.seas.no/images/stories/vintage/pdfdataheet/h157_and_h166_25f-wbx_and_dd_.pdf (page 1 photo)",
+  "note": "ring set by width w=0.25"
+ },
+ "Seas|A 33 RE4Y-DC": {
+  "cone": "s",
+  "cap": 100,
+  "ch": -8.0,
+  "zc": 31.5,
+  "src": "https://www.seas.no/images/stories/vintage/pdfdataheet/h339_a33re4ydc.pdf (page 1 photo)",
+  "note": "ring set by width w=0.316"
+ },
+ "Seas|CA 17 RCX": {
+  "cone": "s",
+  "cap": 38,
+  "ch": 5.0,
+  "zc": 20.5,
+  "src": "https://www.seas.no/images/stories/vintage/pdfdataheet/h290_ca17rcx.pdf (page 1 photo)",
+  "note": "ring set by width w=0.24"
+ },
+ "Seas|CA18RLY": {
+  "cone": "s",
+  "cap": 34,
+  "ch": 4.4,
+  "zc": 20.5,
+  "src": "https://www.seas.no/images/stories/prestige/woofers/images_big/e_seas_prestige_loudspeaker_woofer_6.5%20inch_18cm_H1217_CA18R.jpg",
+  "note": "cap seen off the frame axis, near half fitted ring set by width w=0.215"
+ },
+ "Tang Band|W5-1138SM": {
+  "cone": "s",
+  "cap": 65,
+  "ch": 0.0,
+  "vc": 32,
+  "src": "https://www.parts-express.com/264-831 (ALT_0)",
+  "note": "large cap; a narrow cone ring outside it"
+ },
+ "Tang Band|W5-1138SMF": {
+  "cone": "s",
+  "cap": 66,
+  "ch": 0.0,
+  "zc": 2.1,
+  "vc": 32,
+  "src": "https://www.parts-express.com/264-917 (HR_0.default)",
+  "note": "large cap; a narrow cone ring outside it"
+ },
+ "Tang Band|W5-1611SAF": {
+  "cone": "s",
+  "plug": 26,
+  "zc": 18.3,
+  "zp": 5,
+  "vc": 25.4,
+  "src": "https://www.parts-express.com/264-918 (HR_0.default)"
+ },
+ "Tang Band|W8-2314": {
+  "cone": "s",
+  "plug": 44,
+  "vc": 44.4,
+  "src": "https://www.parts-express.com/264-9004 (ALT_1)",
+  "note": "decorative vented in the opening of the coil former; a copper collar round it reaches 57"
+ },
+ "Tang Band|W8-740P": {
+  "cone": "s",
+  "cap": 85,
+  "ch": 11.0,
+  "vc": 49.5,
+  "src": "https://www.parts-express.com/264-854 (ALT_1)"
+ },
+ "TangBand|W6-789": {
+  "cone": "s",
+  "cap": 42,
+  "ch": 5.5,
+  "zc": 16.1,
+  "src": "https://www.tb-speaker.com/uploads/images/5f4a36a35fb60337f56eb85389b15659.png",
+  "note": "photo of the same-number variant with a letter added (maker current page)"
+ },
+ "TangBand|WT-998": {
+  "cone": "s",
+  "cap": 65,
+  "ch": 8.5,
+  "zc": 14.1,
+  "src": "https://www.tb-speaker.com/uploads/images/afe482975ba3d8b109de250cd0d4b940.png",
+  "note": "photo of the same-number variant with a letter added (maker current page)"
+ },
+ "Tang Band|W4-1337SDF": {
+  "cone": "s",
+  "plug": 31,
+  "zc": 14.9,
+  "zp": 0,
+  "vc": 25.4,
+  "src": "https://www.parts-express.com/264-916 (HR_0.default)",
+  "note": "ring round the base of the bullet where it leaves the neck"
+ },
+ "Tang Band|W4-1720": {
+  "cone": "s",
+  "cap": 37,
+  "ch": 4.8,
+  "zc": 14.3,
+  "vc": 32,
+  "src": "https://www.parts-express.com/264-872 (HR_0.default)",
+  "note": "near half hidden behind the near rim, fitted on its far edge"
+ },
+ "Tang Band|W5-704D": {
+  "cone": "s",
+  "cap": 34,
+  "ch": 4.5,
+  "vc": 25,
+  "src": "https://www.parts-express.com/264-850 (ALT_1)",
+  "note": "tall bullet-shaped dome (taller than the app draws)"
+ },
+ "Tang Band|W6-1139SI": {
+  "cone": "s",
+  "cap": 73,
+  "ch": 0.0,
+  "vc": 38.5,
+  "src": "https://www.parts-express.com/264-832 (ALT_1)",
+  "note": "large cap"
+ },
+ "Tang Band|W6-1139SIF": {
+  "cone": "s",
+  "cap": 75,
+  "ch": 0.0,
+  "vc": 38.5,
+  "src": "https://www.parts-express.com/264-919 (ALT_1)",
+  "note": "large cap"
+ },
+ "Tang Band|W6-2090": {
+  "cone": "s",
+  "cap": 30,
+  "ch": 4.0,
+  "vc": 25.4,
+  "src": "https://www.parts-express.com/264-964 (ALT_1)"
+ },
+ "Tang Band|W6-2253S": {
+  "cone": "d",
+  "cap": 40,
+  "ch": 0.0,
+  "vc": 32,
+  "src": "https://www.parts-express.com/264-937 (ALT_1)",
+  "note": "ribbed diaphragm; ring on the round centre hub"
+ },
+ "Tang Band|W6-2313": {
+  "cone": "s",
+  "plug": 44,
+  "vc": 44.4,
+  "src": "https://www.parts-express.com/264-9002 (ALT_1)",
+  "note": "decorative vented in the opening of the coil former; a copper collar round it reaches 57"
+ },
+ "Tang Band|W8-2096B": {
+  "cone": "s",
+  "cap": 60,
+  "ch": 7.8,
+  "vc": 49.5,
+  "src": "https://www.parts-express.com/264-859 (ALT_1)",
+  "note": "ring on the outer edge of a dark band round the 48 mm dome (the coil is 49.5)"
+ },
+ "Tang Band|W8-2282": {
+  "cone": "s",
+  "cap": 44,
+  "ch": 0.0,
+  "vc": 38.5,
+  "src": "https://www.parts-express.com/264-9006 (ALT_1)",
+  "note": "ribbed diaphragm; ring on the round centre hub (the dish kind draws a bogus bowl here: the driver is too shallow)"
+ },
+ "TangBand|W3-926S": {
+  "cone": "s",
+  "plug": 16,
+  "src": "https://www.tb-speaker.com/uploads/images/05689f6fb16a8a8341baff8de44ec030.png",
+  "note": "photo of the same-number variant with a letter added (maker page)"
+ },
+ "TangBand|W4-992S": {
+  "cone": "s",
+  "cap": 41,
+  "ch": 2.9,
+  "src": "https://www.tb-speaker.com/uploads/images/8f2eb88e6ee6f37df8b8fdc9b89a8e1c.png",
+  "note": "faceted (five-sided) centre piece; photo of the same-number variant with a letter added (maker page)"
+ },
+ "TangBand|W5-704": {
+  "cone": "s",
+  "cap": 27,
+  "ch": 3.5,
+  "src": "https://www.tb-speaker.com/uploads/images/8f526fe2ce1e85dea11842e9325fdb80.png",
+  "note": "tall bullet-shaped dome; photo of the same-number variant with a letter added (maker page)"
+ },
+ "TangBand|W6-623": {
+  "cone": "s",
+  "cap": 31,
+  "ch": 4.0,
+  "src": "https://www.tb-speaker.com/uploads/images/2f8f3a6132c6ac2f11768e162fb2aef2.png",
+  "note": "photo of the same-number variant with a letter added (maker page)"
+ },
+ "Visaton|AL 130 A 8": {
+  "cone": "s",
+  "cap": 31,
+  "ch": 4.0,
+  "zc": 12.1,
+  "src": "https://www.visaton.de/sites/default/files/product_360/2017-12/003_0.jpg"
+ },
+ "Visaton|AL 200": {
+  "cone": "s",
+  "cap": 66,
+  "ch": 8.5,
+  "zc": 18.1,
+  "vc": 38,
+  "src": "https://www.parts-express.com/292-7805 (HR_0.default)"
+ },
+ "Visaton|GF 200": {
+  "cone": "s",
+  "cap": 57,
+  "ch": 7.4,
+  "zc": 17.4,
+  "vc": 38,
+  "src": "https://www.parts-express.com/292-7808 (HR_0.default)"
+ },
+ "Visaton|PAW 38": {
+  "cone": "s",
+  "cap": 117,
+  "ch": 15.2,
+  "zc": 52.2,
+  "vc": 100,
+  "src": "https://www.parts-express.com/292-7833 (HR_0.default)"
+ },
+ "Visaton|W 150 X": {
+  "cone": "s",
+  "cap": 39,
+  "ch": 0.0,
+  "zc": 6.5,
+  "src": "https://www.parts-express.com/292-7843 (HR_0.default)",
+  "note": "recessed centre disc"
+ },
+ "Visaton|WS25": {
+  "cone": "s",
+  "cap": 82,
+  "ch": 10.6,
+  "vc": 25,
+  "src": "https://www.parts-express.com/292-598 (ALT_1)"
+ },
+ "Visaton|WS-17E": {
+  "cone": "s",
+  "cap": 70,
+  "ch": -5.6,
+  "vc": 25,
+  "src": "https://www.parts-express.com/292-599 (ALT_1)"
+ },
+ "Eminence|LAB12C": {
+  "cone": "d",
+  "cap": 165,
+  "ch": 0.0,
+  "zc": 18.8,
+  "sr": 213,
+  "so": 280,
+  "vc": 64,
+  "src": "photo supplied by the user (2026-12-06, 2)",
+  "note": "from the photos the user sent: a shallow spherical dish with the cap flush in it, inside a wide half-roll surround (213 to 280 mm); LAB 12 has the same cone"
+ },
+ "Eminence|LAB 12": {
+  "cone": "d",
+  "cap": 165,
+  "ch": 0.0,
+  "zc": 18.8,
+  "sr": 213,
+  "so": 280,
+  "vc": 64,
+  "src": "photo supplied by the user (2026-12-06, 2)",
+  "note": "from the photos the user sent: a shallow spherical dish with the cap flush in it, inside a wide half-roll surround (213 to 280 mm); LAB 12 has the same cone (as Eminence|LAB12C)"
+ }
+}
