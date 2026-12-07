@@ -1657,9 +1657,85 @@
   }
   const SLAT_HOLES = new WeakMap();
 
+  /** Corner ports: a board turned across the width (p.tw) and stopped short of one side panel (p.zr), running along
+   *  the cabinet, closes off a triangle against that side panel and a board parallel to it (the floor or the top):
+   *  a port along it, its mouth where one end reaches the cabinet's outside. Each as a round port of the same area and
+   *  length (the model's way with a port it can't see in the side view's slice), centred on the triangle:
+   *  {id: 'c' + board id, x, y (on the outside wall's centre-line), nx, ny (out), d, L, n: 1, wallA (the board's own
+   *  section in the corner, mm2: out of the chamber with the port), corner: board id, S (mm2)} */
+  function cornerPorts(design) {
+    const W = design.W,
+      tD = design.t,
+      all = (design.panels || []).filter((q) => !q.arc && !q.fabric),
+      pts = all.flatMap((q) => panelOutline(q, tD)),
+      out = [];
+    for (const p of all) {
+      if (!p.tw || !partWidth(design, p)) continue;
+      const t = p.t || tD,
+        L = len(p.x2 - p.x1, p.y2 - p.y1) || 1,
+        ux = (p.x2 - p.x1) / L,
+        uy = (p.y2 - p.y1) / L,
+        nx = -uy,
+        ny = ux,
+        sl = p.tw, // (across the board's normal, per mm across the width)
+        side0 = p.zr[0] < 0.5,
+        side1 = p.zr[1] > W - 0.5;
+      if (side0 === side1) continue;
+      const zc = (p.zr[0] + p.zr[1]) / 2, // (its turn is about the middle of its own span)
+        zS = side0 ? 0 : W,
+        dir = side0 ? 1 : -1, // (away from that side panel)
+        dS = sl * (zS - zc), // its plane at the side panel, along its normal from its side-view line
+        uP = (x, y) => (x - p.x1) * ux + (y - p.y1) * uy;
+      let best = null;
+      for (const q of all) {
+        if (q === p || partWidth(design, q)) continue;
+        const Lq = len(q.x2 - q.x1, q.y2 - q.y1) || 1;
+        if (Math.abs(ux * (q.y2 - q.y1) - uy * (q.x2 - q.x1)) / Lq > 0.05) continue; // (parallel to it only)
+        const q0 = uP(q.x1, q.y1),
+          q1 = uP(q.x2, q.y2);
+        if (Math.max(q0, q1) < L / 2 || Math.min(q0, q1) > L / 2) continue; // (along its middle)
+        const dq = (q.x1 - p.x1) * nx + (q.y1 - p.y1) * ny,
+          sg = Math.sign(dq - dS) || 1,
+          vf = dq - (sg * (q.t || tD)) / 2, // that board's face toward it
+          vp = dS + (sg * t * Math.sqrt(1 + sl * sl)) / 2, // its own face toward that board, at the side panel
+          h0 = sg * (vf - vp);
+        if (!(h0 > 1) || Math.sign(sl * dir) !== sg) continue; // (it has to close in on that board away from the side)
+        const wz = h0 / Math.abs(sl);
+        if (wz > p.zr[1] - p.zr[0] + 2 * t) continue; // (it stops before it gets there: no closed corner)
+        if (!best || h0 < best.h0) best = { sg, vf, h0, wz };
+      }
+      if (!best) continue;
+      // the mouth: the end of it nearer the cabinet's outside, along it
+      const us = pts.map((v) => uP(v.x, v.y)),
+        d1 = -Math.min(...us),
+        d2 = Math.max(...us) - L,
+        m1 = d1 <= d2,
+        dist = Math.max(0, m1 ? d1 : d2);
+      if (dist > 3 * t) continue;
+      const S = (best.h0 * best.wz) / 2,
+        vc = best.vf - (best.sg * best.h0) / 3, // (the triangle's middle, across)
+        uc = m1 ? -dist / 2 : L + dist / 2; // (the outside wall's middle, along)
+      out.push({
+        id: 'c' + p.id,
+        x: p.x1 + ux * uc + nx * vc,
+        y: p.y1 + uy * uc + ny * vc,
+        nx: m1 ? -ux : ux,
+        ny: m1 ? -uy : uy,
+        d: 2 * Math.sqrt(S / Math.PI),
+        L: L + dist,
+        n: 1,
+        wallA: t * Math.hypot(best.h0, best.wz),
+        corner: p.id,
+        S,
+      });
+    }
+    return out;
+  }
   // ---------------- main analysis ----------------
   const OUT = 1;
   function analyse(design, lib) {
+    // (corner ports, from the part-width boards that make them, before those are taken out)
+    const corners = cornerPorts(design);
     if ((design.panels || []).some((p) => p.fabric || partWidth(design, p)))
       design = { ...design, panels: design.panels.filter((p) => !p.fabric && !partWidth(design, p)) }; // fabric lets sound through, and the air runs round a part-width board
     // a weight-saving hole lets the air through its board: a round port of the same area, the board's thickness long
@@ -1667,7 +1743,8 @@
       const ht = [];
       for (const h of design.holes || []) {
         const p = design.panels.find((q) => q.id === h.pid);
-        if (!p || p.arc || holeGaps(design, h).length) continue; // (one the middle passes through opens the board: makeGrid)
+        // (h.mouth: the opening of a corner port, which carries its air: not a port of its own)
+        if (!p || p.arc || h.mouth || holeGaps(design, h).length) continue; // (one the middle passes through opens the board: makeGrid)
         const L = len(p.x2 - p.x1, p.y2 - p.y1) || 1,
           ux = (p.x2 - p.x1) / L,
           uy = (p.y2 - p.y1) / L,
@@ -1685,6 +1762,7 @@
           mount: { pid: p.id },
         });
       }
+      ht.push(...corners);
       if (ht.length) design = { ...design, tubes: [...(design.tubes || []), ...ht] };
     }
     const warnings = [];
@@ -2425,10 +2503,11 @@
       });
       // the tube's own volume (its outside, a 3 mm wall) comes out of the chamber it reaches back into
       if (ti.inner.kind === 'chamber') {
-        const ro = ti.d / 2 + 3;
+        const ro = ti.d / 2 + (ti.tb.corner ? 0 : 3); // (a corner port has no tube wall of its own)
         dispByChamber.set(
           ti.inner.label,
-          (dispByChamber.get(ti.inner.label) || 0) + (ti.n * Math.PI * ro * ro * Math.max(0, ti.L - ti.Tb)) / 1e6,
+          (dispByChamber.get(ti.inner.label) || 0) +
+            ((ti.n * Math.PI * ro * ro + (ti.tb.wallA || 0)) * Math.max(0, ti.L - ti.Tb)) / 1e6, // (a corner port's board too)
         );
       }
     });
@@ -2661,6 +2740,7 @@
     jointBlocks: () => BLOCKS,
     jointPieces: () => PIECES,
     withRabbets,
+    cornerPorts,
     /** a board's end cuts from the last computeJoints: {1, 2} (a rabbet's or dado's: .rabbet) */
     cutOf: (id) => CUTS.get(id),
     holeOutline,

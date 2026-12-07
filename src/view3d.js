@@ -298,7 +298,12 @@
       const hh = { r: h.r, rect: !!h.rect, rs: h.rs || h.r, rx: h.rx || h.r, pr: h.pr, es: h.es, ex: h.ex };
       const fits = (es, ex) =>
         s.every((v, i) => v - es > pad && v + es < faces[i].len - pad) && h.cx - ex > x0 + pad && h.cx + ex < x1 - pad;
-      if (!fits(ext(hh, 's'), ext(hh, 'x'))) continue;
+      // (h.lim: its reach each way from its middle, [s-, s+, x-, x+], where it isn't the same both ways)
+      const fitsLim = (L) =>
+        s.every((v, i) => v + L[0] > pad && v + L[1] < faces[i].len - pad) &&
+        h.cx + L[2] > x0 + pad &&
+        h.cx + L[3] < x1 - pad;
+      if (!(h.lim ? fitsLim(h.lim) : fits(ext(hh, 's'), ext(hh, 'x')))) continue;
       // the wall's profile, where it fits: which face its last point is on, and the opening on each face
       const big = h.wall && !hh.rect && Math.max(...h.wall.map((w) => w[0]));
       if (big && fits(big, big)) {

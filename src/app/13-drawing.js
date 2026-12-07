@@ -2483,6 +2483,13 @@ function tubeBoardT(tb) {
 }
 /** "Round port 2": numbered in the order they were added */
 const tubeName = (tb) => 'Round port ' + ((design.tubes || []).indexOf(tb) + 1);
+/** a port the model added by id: a round port's name, or a corner port ('c' + its board) or a hole ('h' + its id) */
+function portName(id) {
+  const k = String(id);
+  if (k[0] === 'c') return 'Corner port ' + k.slice(1);
+  if (k[0] === 'h') return 'Hole ' + k.slice(1);
+  return tubeName((design.tubes || []).find((q) => q.id === +id) || {});
+}
 function drawTube(tb, drawing) {
   const G = tubeGeom(tb),
     s = drawing || isSel('tube', tb.id),
@@ -2536,6 +2543,7 @@ function drawBoards() {
     },
     order = design.panels.slice().sort((a, b) => inset(a) - inset(b));
   for (const p of order) {
+    if (!flatView() && cornerLike(p)) continue; // (a corner board: the true section shows where the slice cuts it)
     const q = HG.withRabbets(p.id, HG.panelOutline(p, design.t)); // (a rabbet's step in it)
     if (!atSlice(p)) {
       // (a part-width board the side view's slice misses: its outline only, a wireframe)

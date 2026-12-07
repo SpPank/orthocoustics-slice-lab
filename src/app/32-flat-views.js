@@ -74,14 +74,20 @@ function untaperZ(x, y, z) {
     b = HG.sideZ(design, 1, x, y);
   return z < a ? z - a : z > b ? W + z - b : ((z - a) / (b - a || 1)) * W;
 }
-/** board p's frame: along it (ux, uy), its normal (nx, ny), and z of the middle of the width at its middle */
+/** board p's frame: along it (ux, uy), its normal (nx, ny), and zc, the z its turn is about (where its place in the
+ *  side view is): the middle of the width at its middle, or of its own span for a board stopped short of a side
+ *  panel (a corner board then stays in its corner) */
 function bFrame(p) {
   const L = hyp(p.x2 - p.x1, p.y2 - p.y1) || 1,
     ux = (p.x2 - p.x1) / L,
     uy = (p.y2 - p.y1) / L,
     mx = (p.x1 + p.x2) / 2,
-    my = (p.y1 + p.y2) / 2;
-  return { L, ux, uy, nx: -uy, ny: ux, zc: (HG.sideZ(design, 0, mx, my) + HG.sideZ(design, 1, mx, my)) / 2 };
+    my = (p.y1 + p.y2) / 2,
+    a = HG.sideZ(design, 0, mx, my),
+    b = HG.sideZ(design, 1, mx, my),
+    W = design.W,
+    part = p.zr && (p.zr[0] > 0.5 || p.zr[1] < W - 0.5);
+  return { L, ux, uy, nx: -uy, ny: ux, zc: part ? a + (((p.zr[0] + p.zr[1]) / 2) * (b - a)) / (W || 1) : (a + b) / 2 };
 }
 /** each board's move across the width: id -> {p, f (bFrame), tw, c: [end 1, end 2] -> [a, b] (its slide along it at z:
  *  a + b z, to stay on the turned board joined there)} */
@@ -113,7 +119,7 @@ function tiltField() {
       const p = B.p,
         d1 = hyp(j.x - p.x1, j.y - p.y1),
         d2 = hyp(j.x - p.x2, j.y - p.y2),
-        r = 3 * (p.t || design.t);
+        r = p.t || design.t; // (within a board's thickness: the box's corner; a shelf near it is just a shelf)
       be = d1 < r && d1 <= d2 ? 1 : d2 < r ? 2 : 0;
     }
     slide(F.get(j.a.id), j.a.end, B);
@@ -282,11 +288,18 @@ function flatParts(fv) {
     out.push({ p, near, ...shape([[q, p.id]], zRange(p)) });
   }
   out.sort((a, b) => a.near - b.near);
-  // (each side panel's outline, carried on past the boards where its ends were pulled: design.sideExt)
+  const quadsAll = quads;
+  // (each side panel's outline, carried on past the boards where its ends were pulled: design.sideExt; from the boards
+  // that reach it: one stopped short of it, a corner board on the far side say, isn't there to turn into its place)
   const grownQuads = (id) => {
     const X = design.sideExt || {},
       ex = X['x' + id] || [0, 0],
-      ey = X['y' + id] || [0, 0];
+      ey = X['y' + id] || [0, 0],
+      quads = quadsAll.filter(([, pid]) => {
+        const p = design.panels.find((r) => r.id === pid),
+          zr = p && zRange(p);
+        return !zr || (id === -1 ? zr[0] < 0.5 : zr[1] > W - 0.5);
+      });
     if (!ex[0] && !ex[1] && !ey[0] && !ey[1]) return quads;
     const all = quads.flatMap(([q]) => q),
       xs = all.map((v) => v.x),
@@ -936,8 +949,16 @@ function inSlice(lo, hi) {
  *  through their own code.) */
 function pickable(p) {
   if (flatView() || p.arc) return true;
+  if (cornerLike(p)) return false; // (no one place in the side view: picked in Front, Top or the Outliner)
   const [z0, z1] = zRange(p);
   return inSlice(z0, z1);
+}
+/** is board p turned across the width (p.tw) and stopped short of a side panel: a corner port's board, a slanted
+ *  brace. It has no one place in the side view (its line there is where it would be at the middle of its own span):
+ *  the side view shows only where the slice cuts it (the true section), not that line */
+function cornerLike(p) {
+  const [z0, z1] = zRange(p);
+  return !p.arc && !!p.tw && (z0 > 0.5 || z1 < design.W - 0.5);
 }
 /** can round port tb be picked in the side view: one of its tubes across the width is in the slice */
 function tubePickable(tb) {
@@ -1376,7 +1397,15 @@ function viewWriteBack(g) {
     }
     const other = ax === 'x' ? 'y' : 'x',
       t = design.t;
-    let a = r1((A.a + B.a) / 2);
+    // (its place is where the drawn line crosses the middle of the width, as a turned board's is: a short brace
+    // drawn near a side panel, turned, would otherwise land its turn's distance off)
+    // (the middle of the width, or for a board stopped short of a side panel the middle of its own span: bFrame)
+    const Wd = design.W,
+      zLo = Math.min(A.z, B.z) < 1 ? 0 : clamp(Math.min(A.z, B.z), 0, Wd),
+      zHi = Math.max(A.z, B.z) > Wd - 1 ? Wd : clamp(Math.max(A.z, B.z), 0, Wd),
+      zMid = (zLo + zHi) / 2,
+      mDrawn = (B.a - A.a) / (B.z - A.z || 1e-9);
+    let a = r1(Math.abs(mDrawn) > 0.005 ? A.a + mDrawn * (zMid - A.z) : (A.a + B.a) / 2);
     while (design.panels.some((p) => viewCrossing(g.fv, p) && Math.abs(p[ax + 1] - a) < t)) a = r1(a + 50);
     // the boards it meets: those across the other way whose span takes in a; else the cabinet's inside
     const at = design.panels
@@ -2377,6 +2406,13 @@ function hole3dPts(pts, h) {
     pr,
     es: Math.max(...O.map((q) => Math.abs(q[0] - a.s))),
     ex: Math.max(...O.map((q) => Math.abs(q[1] - a.z))),
+    // (its reach each way from its middle: a triangle in a corner reaches further one way than the other)
+    lim: [
+      Math.min(...O.map((q) => q[0] - a.s)),
+      Math.max(...O.map((q) => q[0] - a.s)),
+      Math.min(...O.map((q) => q[1] - a.z)),
+      Math.max(...O.map((q) => q[1] - a.z)),
+    ],
   };
 }
 /** a board's hole for the 3-D view: its middle in the side view (x, y) and across (cx) */

@@ -544,8 +544,8 @@ function seriesFor() {
   return base;
 }
 const prettyRad = (lb) => {
-  const mt = /tube (\d+) (start|end)/.exec(lb || '');
-  if (mt) return tubeName((design.tubes || []).find((q) => q.id === +mt[1]) || {});
+  const mt = /tube (\w+) (start|end)/.exec(lb || '');
+  if (mt) return portName(mt[1]);
   const m = /path (\d+) (start|end)/.exec(lb || '');
   if (m) {
     const p = design.paths.find((q) => q.id === +m[1]);

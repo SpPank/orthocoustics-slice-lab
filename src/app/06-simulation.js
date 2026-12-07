@@ -613,9 +613,7 @@ function portStatus() {
   R.ports.forEach((p, k) => {
     if (!p) return;
     const ov = portRatio(k, kv),
-      name = p.tube
-        ? esc(tubeName((design.tubes || []).find((q) => q.id === p.tube) || {}))
-        : `Path ${esc(nameOf(p.pid))} ${p.port ? 'port' : 'mouth'}`;
+      name = p.tube ? esc(portName(p.tube)) : `Path ${esc(nameOf(p.pid))} ${p.port ? 'port' : 'mouth'}`;
     let bi = -1;
     R.f.forEach((f, i) => {
       if (f >= f0 && f <= f1 && (bi < 0 || R.vel[i][k] > R.vel[bi][k])) bi = i;
