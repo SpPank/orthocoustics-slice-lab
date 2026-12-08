@@ -521,7 +521,11 @@
 
     const fillR = P.fillR || new Map(),
       serR = (R) => [cx(1), cx(R), cx(0), cx(1)]; // (a series resistance as a two-port)
-    for (const d of P.ducts) {
+    // the network already solved for this frequency and these drives (the GPU's, 36-gpu-acoustics.js): only the
+    // results below are worked out from it
+    const pre = !opts.build && !opts.rx && !opts.air && opts.eg == null && P.solved ? P.solved(P, f) : null;
+    // (opts.build: the system without its ducts, for the GPU to add them and solve it)
+    for (const d of pre || opts.build ? [] : P.ducts) {
       let T = chainABCD(d.pieces, w, d.loss || 0, air);
       // leaving a stuffed chamber: through the fill first
       if (fillR.has(d.ai)) T = mmul(serR(fillR.get(d.ai)), T);
@@ -535,7 +539,7 @@
       addY(d.bi, d.ai, y12);
       addY(d.bi, d.bi, y22);
     }
-    for (const c of P.chambers) {
+    for (const c of pre ? [] : P.chambers) {
       const Ca = c.V / (air.rho * air.c * air.c);
       let y = cx(0, w * Ca);
       if (c.fill && c.fill.phi > 0) {
@@ -548,7 +552,8 @@
       if (c.Qa) y = add(y, cx((w * Ca) / c.Qa)); // absorption: G = wC/Q
       addY(c.ni, c.ni, y);
     }
-    const radZ = P.radiators.map((r) => zRad(r.S, w, m, air));
+    // (each frequency's radiation impedances already worked out, when the GPU solved the network: P.radZf)
+    const radZ = (!opts.air && P.radZf && P.radZf.get(f)) || P.radiators.map((r) => zRad(r.S, w, m, air));
     // opts.rx: an extra series resistance (acoustic ohms) per radiator, between its node and the air, e.g. a port's
     // flow loss at a given drive (the app's compression estimate). Left out, the network is the plain linear one.
     const rx = opts.rx,
@@ -556,8 +561,8 @@
         const R = (rx && rx[i] > 0 ? rx[i] : 0) + (fillR.get(P.radiators[i].ni) || 0); // (an opening in a stuffed chamber)
         return R > 0 ? add(z, cx(R)) : z;
       });
-    P.radiators.forEach((r, i) => addY(r.ni, r.ni, inv(serZ[i])));
-    for (const l of P.lumped) {
+    if (!pre) P.radiators.forEach((r, i) => addY(r.ni, r.ni, inv(serZ[i])));
+    for (const l of pre ? [] : P.lumped) {
       // (a link from a stuffed chamber on to a port, an end correction say: through the fill first; one to ground,
       // the chamber's own leak, isn't)
       const fr = l.bi >= 0 ? (fillR.get(l.ai) || 0) + (fillR.get(l.bi) || 0) : 0,
@@ -610,7 +615,8 @@
       return { Ze, Zmt, c, eg1 };
     });
 
-    const p = solveLinear(A, b, NS);
+    if (opts.build) return { A, b, NS, ser };
+    const p = pre || solveLinear(A, b, NS);
 
     let Itot = ser ? p[N] : cx(0);
     const drv = P.drivers.map((o, k) => {

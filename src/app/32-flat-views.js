@@ -195,6 +195,8 @@ function warpScene(objs, offs) {
     };
   for (const ob of objs) {
     if (!/^(panel|arc|side|driver|tube|slat):/.test(ob.key)) continue;
+    // (bent point by point: its exact surfaces can't follow, so its triangles are drawn)
+    ob.mesh.parts = null;
     const side = ob.key.startsWith('side:'),
       id = side ? null : pidOf(ob.key),
       near = new Map(),
@@ -570,22 +572,8 @@ function drawFlat() {
     ctx.moveTo(xd, top);
     ctx.lineTo(xd, bot);
     ctx.stroke();
-    const label = (t, x, y, rot) => {
-      ctx.save();
-      ctx.translate(x, y);
-      if (rot) ctx.rotate(-Math.PI / 2);
-      ctx.font = `600 12px ${C.mono}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      const w = ctx.measureText(t).width;
-      ctx.fillStyle = C.bg;
-      ctx.fillRect(-w / 2 - 5, -9, w + 10, 18);
-      ctx.fillStyle = C.ink;
-      ctx.fillText(t, 0, 0.5);
-      ctx.restore();
-    };
-    label(fmtL(u1 - u0), (left + right) / 2, yd, false);
-    label(fmtL(v1 - v0), xd, (top + bot) / 2, true);
+    dimLabel(fmtL(u1 - u0), (left + right) / 2, yd, false);
+    dimLabel(fmtL(v1 - v0), xd, (top + bot) / 2, true);
     ctx.restore();
   }
 }
@@ -739,10 +727,11 @@ function flatHit(sx, sy) {
     const sl = slatAt(u, v);
     if (sl) return { slat: sl };
   }
-  // a driver: dragged along its board and across the width, as in the side view
+  // a driver: dragged along its board and across the width, as in the side view (a compression driver on its horn
+  // always here: the view's own boards leave it out, its horn being another shape from above than from the side)
   for (const d of design.drivers) {
     const spec = specOf(d.key);
-    if (!spec || isCD(spec) || !d.mount || !mine(d)) continue;
+    if (!spec || !d.mount || (!isCD(spec) && !mine(d))) continue;
     for (const s of flatDriverShapes(fv, d))
       if (
         s.c

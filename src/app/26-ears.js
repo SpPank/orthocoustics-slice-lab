@@ -53,15 +53,7 @@ const HEAD = (() => {
 })();
 /** the head at frequency f: an ear's level for a path arriving at cos theta to its outward direction, and its diffuse power */
 function headMag(f, cs) {
-  const x = Math.min(HEAD_NM - 1.001, (2 * Math.PI * f * HEAD_A) / HC.AIR.c / HEAD_DMU),
-    y = ((Math.max(-1, Math.min(1, cs)) + 1) / 2) * (HEAD_NC - 1);
-  const i = Math.floor(x),
-    j = Math.min(HEAD_NC - 2, Math.floor(y)),
-    a = x - i,
-    b = y - j,
-    M = HEAD.mag,
-    at = (p, q) => M[p * HEAD_NC + q];
-  return (1 - a) * ((1 - b) * at(i, j) + b * at(i, j + 1)) + a * ((1 - b) * at(i + 1, j) + b * at(i + 1, j + 1));
+  return sphMu((2 * Math.PI * f * HEAD_A) / HC.AIR.c, cs);
 }
 function headDif(f) {
   const x = Math.min(HEAD_NM - 1.001, (2 * Math.PI * f * HEAD_A) / HC.AIR.c / HEAD_DMU),

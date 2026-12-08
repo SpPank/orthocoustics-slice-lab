@@ -182,7 +182,7 @@ select:focus-visible {
   outline-offset: 1px;
 }
 .main {
-  --side-w: 440px;
+  --side-w: 804px;
   display: grid;
   grid-template-columns: 51px minmax(0, 1fr) 8px var(--side-w);
   min-height: 0;
@@ -560,8 +560,6 @@ select:focus-visible {
   background: var(--line);
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
-}
-.vps {
   position: relative;
 }
 #vpSplit {
@@ -886,7 +884,6 @@ select:focus-visible {
   flex-direction: column;
   min-height: 0;
   min-width: 0;
-  background: var(--panel);
   overflow: hidden;
 }
 .sidetop {
@@ -900,7 +897,6 @@ select:focus-visible {
 .sidescroll {
   flex: 1 1 auto;
   min-height: 0;
-  overflow-y: auto;
   overscroll-behavior: contain;
 }
 .wbar {
@@ -1043,18 +1039,9 @@ select:focus-visible {
 .tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  padding: 8px 12px 0;
 }
 .tabs button {
-  padding: 3px 8px;
   font-size: 12px;
-  border-radius: 999px;
-}
-.tabs button.on {
-  background: var(--ink);
-  color: var(--panel);
-  border-color: var(--ink);
 }
 .chartwrap {
   flex: none;
@@ -1068,7 +1055,6 @@ select:focus-visible {
 .chartrow {
   flex: none;
   display: flex;
-  gap: 8px;
   margin: 8px 12px 0;
   height: 290px;
 }
@@ -1197,7 +1183,6 @@ select:focus-visible {
 }
 .dspgrid {
   flex: 1;
-  display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 6px;
 }
@@ -1486,7 +1471,6 @@ table.ts input {
 }
 .picker .srch .drvclear {
   height: 24px;
-  padding: 0 8px;
   border: 0;
   background: none;
   color: var(--muted);
@@ -2194,6 +2178,7 @@ input.scrubbable:not(:focus) {
   top: -5px;
 }
 .msub:hover > .msubpop,
+.msub.open > .msubpop,
 .msub:focus-within > .msubpop {
   display: flex;
 }
@@ -2520,7 +2505,6 @@ input.scrubbable:not(:focus) {
   font-size: 12px;
 }
 .oltree {
-  max-height: 40vh;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-bottom: 4px;
@@ -2633,9 +2617,7 @@ input.scrubbable:not(:focus) {
 .propsed {
   flex: 1 1 auto;
   min-height: 0;
-  overflow-y: auto;
   overscroll-behavior: contain;
-  padding-bottom: 12px;
 }
 /* the layout: splits stacked (col) or side by side (row), down to the groups */
 .psplit {
@@ -2651,9 +2633,6 @@ input.scrubbable:not(:focus) {
 .psplit > * {
   flex: 1 1 0;
   min-width: 0;
-}
-.psplit.col > * {
-  flex: none;
 }
 .pgroup {
   position: relative;
@@ -2695,37 +2674,18 @@ input.scrubbable:not(:focus) {
   flex: none;
   display: flex;
   flex-wrap: wrap;
-  gap: 2px;
-  padding: 4px 10px 0;
   background: var(--bg);
   border-bottom: 1px solid var(--line);
 }
 .ptab {
   position: relative;
-  padding: 5px 14px 6px;
-  border: 1px solid transparent;
-  border-bottom: 0;
-  border-radius: 6px 6px 0 0;
-  background: transparent;
-  color: var(--muted);
-  font-size: 12px;
-  cursor: grab;
   touch-action: none;
 }
 .ptab:hover {
   color: var(--ink);
 }
-.ptab.on {
-  margin-bottom: -1px;
-  padding-bottom: 7px;
-  border-color: var(--line);
-  background: var(--panel);
-  color: var(--ink);
-  font-weight: 600;
-}
 .ptab.dragging {
   z-index: 2;
-  cursor: grabbing;
   opacity: 0.85;
 }
 .ppage {
@@ -2797,14 +2757,8 @@ input.scrubbable:not(:focus) {
   padding: 0;
   gap: 8px;
 }
-.pbody .grid2 {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
 .pbody .grid2 > label {
   display: grid;
-  grid-template-columns: 38% minmax(0, 1fr);
   align-items: center;
   gap: 10px;
   font-size: 12px;
@@ -2815,14 +2769,12 @@ input.scrubbable:not(:focus) {
   text-align: left;
 }
 .pbody .sl {
-  grid-template-columns: 38% minmax(0, 1fr) 5.2em 1.6em;
   gap: 10px;
 }
 .pbody .sl > label {
   text-align: right;
 }
 .pbody label.chk {
-  padding-left: calc(38% + 10px);
   gap: 8px;
   font-size: 12px;
   color: var(--ink);
@@ -2884,10 +2836,6 @@ input.scrubbable:not(:focus) {
   padding: 6px 10px 8px 0;
   min-width: 0;
 }
-/* a note that belongs to the setting above it: under its value, not under its name */
-.pbody .note.pval {
-  padding-left: calc(38% + 10px);
-}
 /* the Thickness slider's three stops, named under it */
 .sl .tks {
   display: flex;
@@ -2929,6 +2877,7 @@ input.scrubbable:not(:focus) {
   grid-template-columns: 96px minmax(0, 1fr) 5.2em 1.6em;
   max-width: 560px;
 }
+/* a check box, and a note that belongs to the setting above it: under the values, not under the names */
 .pbody label.chk,
 .pbody .note.pval {
   padding-left: 106px;
@@ -2958,48 +2907,25 @@ input.scrubbable:not(:focus) {
   display: flex;
   min-width: 0;
   margin-bottom: 6px;
-  border: 1px solid var(--line);
   border-radius: 6px;
-  background: var(--raised);
 }
 .stabs {
   flex: none;
-  width: 112px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 6px 0 6px 6px;
-  border-right: 1px solid var(--line);
   border-radius: 6px 0 0 6px;
-  background: var(--panel);
 }
 .stab {
   position: relative;
-  margin-right: -1px;
-  padding: 5px 8px;
-  border: 1px solid transparent;
-  border-right: 0;
-  border-radius: 6px 0 0 6px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 12px;
   text-align: left;
-  cursor: grab;
   touch-action: none;
 }
 .stab:hover {
   color: var(--ink);
 }
-.stab.on {
-  border-color: var(--line);
-  background: var(--raised);
-  color: var(--ink);
-  font-weight: 600;
-}
 .stab.dragging {
   z-index: 5;
   opacity: 0.85;
-  cursor: grabbing;
 }
 .sbody {
   flex: 1 1 auto;
@@ -3062,11 +2988,6 @@ input.scrubbable:not(:focus) {
   padding-bottom: 0;
 }
 .propsed > .psplit {
-  flex: 1 1 auto;
-  min-height: 0;
-}
-.psplit.col > * {
-  flex: 1 1 auto;
   min-height: 0;
 }
 .psplit.row {
@@ -3086,7 +3007,6 @@ input.scrubbable:not(:focus) {
 .pgroup > .ppage {
   flex: 1 1 auto;
   min-height: 0;
-  overflow-y: auto;
   overscroll-behavior: contain;
 }
 .psplit.col > .pgroup:has(> .ppage[data-tab="graph"]) {
@@ -3121,10 +3041,6 @@ input.scrubbable:not(:focus) {
 }
 .psplit > .psash:hover {
   background: var(--muted);
-}
-/* the empty strip beside a group's tabs: drag it to move the whole group */
-.pgroup > .ptabs {
-  cursor: grab;
 }
 .pgroup.dragging {
   position: relative;
@@ -3212,13 +3128,11 @@ input.scrubbable:not(:focus) {
   place-items: center;
   width: 14px;
   height: 14px;
-  margin: 0 -6px 0 6px;
   border-radius: 3px;
   font-size: 12px;
   font-weight: 400;
   line-height: 1;
   color: var(--muted);
-  cursor: pointer;
   vertical-align: 0;
 }
 .ptab .ptabx:hover {
@@ -3229,14 +3143,11 @@ input.scrubbable:not(:focus) {
 .ptabs {
   gap: 4px;
   padding: 6px 10px;
-  align-items: center;
 }
 .ptab,
 .ptab.on {
   margin: 0;
-  padding: 3px 10px;
   border: 1px solid var(--line);
-  border-radius: 999px;
   background: var(--raised);
   color: var(--ink);
   font-size: 12px;
@@ -3249,7 +3160,6 @@ input.scrubbable:not(:focus) {
   background: var(--panel);
   border-color: var(--muted);
   color: var(--ink);
-  font-weight: 600;
 }
 
 .ptab .ptabx {
@@ -3262,9 +3172,7 @@ input.scrubbable:not(:focus) {
 .stab,
 .stab.on {
   margin: 0;
-  padding: 3px 10px;
   border: 1px solid var(--line);
-  border-radius: 999px;
   background: var(--raised);
   color: var(--ink);
   font-size: 12px;
@@ -3274,10 +3182,7 @@ input.scrubbable:not(:focus) {
   border-color: var(--muted);
 }
 .stab.on {
-  background: var(--panel);
-  border-color: var(--muted);
   color: var(--ink);
-  font-weight: 600;
 }
 /* tab-shaped, like a browser's tabs: rounded on the outer corners, open toward their page */
 .ptab,
@@ -3296,9 +3201,6 @@ input.scrubbable:not(:focus) {
   border-right: 0;
   padding: 4px 10px;
 }
-.stabs {
-  padding-right: 0;
-}
 /* unselected tabs darker than the open one */
 .ptab:not(.on),
 .stab:not(.on),
@@ -3311,22 +3213,11 @@ input.scrubbable:not(:focus) {
 .tabs button:not(.on):hover {
   color: var(--ink);
 }
-/* the graph's SPL / Impedance … buttons as tabs too, the open one like the side panel's */
-.tabs {
-  align-items: flex-end;
-  gap: 2px;
-}
 .tabs button,
 .tabs button.on {
   border-radius: 8px 8px 0 0;
   border-bottom: 0;
   padding: 5px 12px 4px;
-}
-.tabs button.on {
-  background: var(--panel);
-  border-color: var(--muted);
-  color: var(--ink);
-  font-weight: 600;
 }
 /* tabs keep the normal pointer when hovered; the grab hand only while one is being dragged */
 .ptab,
@@ -3341,19 +3232,6 @@ input.scrubbable:not(:focus) {
 .pgroup.dragging,
 .pgroup.dragging .ptabs {
   cursor: grabbing;
-}
-/* stacked groups: each only as tall as what it holds (no empty space under a tab); when they don't all fit, they
-   share the height and scroll inside */
-.psplit.col > * {
-  flex: 0 1 auto;
-  max-height: max-content;
-}
-/* the bottom group of a stack always reaches the bottom of the panel (dragging the line above it down shortens the
-   group above, never this one) */
-.psplit.col > :last-child {
-  flex: 1 1 auto;
-  max-height: none;
-  height: auto !important;
 }
 /* a minimised group (double-click its tab): only its row of tabs */
 .pgroup.min > .ppage {
@@ -3371,13 +3249,11 @@ input.scrubbable:not(:focus) {
   z-index: 1;
 }
 .pgroup > .ptabs .ptab.on {
-  border-color: var(--muted);
   background: var(--panel);
   margin-bottom: -1px;
   padding-bottom: 5px;
 }
 .pgroup > .ppage {
-  margin: 0 6px 6px;
   border: 1px solid var(--muted);
   border-radius: 0 8px 8px 8px;
   background: var(--panel);
@@ -3396,13 +3272,13 @@ input.scrubbable:not(:focus) {
   background: transparent;
 }
 .stabs {
+  padding-right: 0;
   border-right: 0;
   background: transparent;
   position: relative;
   z-index: 1;
 }
 .stab.on {
-  border-color: var(--muted);
   background: var(--raised);
   margin-right: -1px;
 }
@@ -3410,11 +3286,6 @@ input.scrubbable:not(:focus) {
   border: 1px solid var(--muted);
   border-radius: 0 8px 8px 8px;
   background: var(--raised);
-}
-/* each row's first tab starts exactly at its page's left edge (and the first sub-tab at its settings' top) */
-.pgroup > .ptabs {
-  padding-left: 6px;
-  padding-right: 6px;
 }
 .stabs {
   padding-top: 0;
@@ -3435,10 +3306,6 @@ input.scrubbable:not(:focus) {
 .sbody {
   border-color: var(--grid2);
 }
-/* the Power column and the graph as one box: no gap or line between them */
-.chartrow {
-  gap: 0;
-}
 .chartrow .pwrcol:not([hidden]) {
   border-right: 0;
   border-radius: var(--r) 0 0 var(--r);
@@ -3447,19 +3314,25 @@ input.scrubbable:not(:focus) {
   border-left: 0;
   border-radius: 0 var(--r) var(--r) 0;
 }
-/* the graph's tabs joined to the Power + graph box below: one outline round the open tab and the box */
+/* the graph's SPL / Impedance … buttons as tabs too, the open one like the side panel's, joined to the Power + graph
+   box below: one outline round the open tab and the box */
 .tabs {
+  align-items: flex-end;
+  gap: 2px;
   position: relative;
   z-index: 1;
   padding: 8px 12px 0;
 }
 .tabs button.on {
+  color: var(--ink);
   border-color: var(--grid2);
   background: var(--raised);
   margin-bottom: -1px;
   padding-bottom: 5px;
 }
+/* the Power column and the graph as one box: no gap or line between them */
 .chartrow {
+  gap: 0;
   margin-top: 0;
 }
 .chartrow .pwrcol,
@@ -3483,6 +3356,8 @@ input.scrubbable:not(:focus) {
 }
 /* the same 6 px everywhere: above the first group, between one group's outline and the next group's tabs, at the sides */
 .pgroup > .ptabs {
+  padding-left: 6px;
+  padding-right: 6px;
   padding-top: 0;
 }
 .propsed {
@@ -3551,6 +3426,8 @@ details.fold[open] > summary::before {
   border-top: 1px solid var(--line);
 }
 .cfghead {
+  display: flex;
+  align-items: center;
   font-size: 12px;
   font-weight: 600;
   color: var(--ink);
@@ -3615,18 +3492,7 @@ details.fold > .tunebar > .tunettl:first-child {
 .pl-split.col > .sgroup.pinned {
   margin-top: auto;
 }
-/* with a group pinned at the bottom: the page itself stays put, the groups above scroll on their own (their own bar) */
-.ppage:has(> .sgroup.pinned) {
-  overflow: hidden;
-}
-.ppage:has(> .sgroup.pinned) > .pl-split.col {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
 .ppage > .sgroup.pinned {
-  position: static;
   flex: none;
   margin-top: 6px;
 }
@@ -3636,19 +3502,9 @@ details.fold > .tunebar > .tunettl:first-child {
   width: 0;
   height: 0;
 }
-::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
 ::-webkit-scrollbar-track,
 ::-webkit-scrollbar-corner {
   background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: var(--grid2);
-  border: 2px solid transparent;
-  border-radius: 6px;
-  background-clip: padding-box;
 }
 ::-webkit-scrollbar-thumb:hover {
   background-color: var(--muted);
@@ -3660,6 +3516,8 @@ details.fold > .tunebar > .tunettl:first-child {
   height: 14px;
 }
 ::-webkit-scrollbar-thumb {
+  background: var(--grid2);
+  background-clip: padding-box;
   border: 5px solid transparent;
   border-radius: 7px;
 }
@@ -3667,11 +3525,11 @@ details.fold > .tunebar > .tunettl:first-child {
   padding-right: 0;
   scrollbar-gutter: stable;
 }
+/* a page with a group pinned at the bottom (and further down: "a group pinned to the bottom of its tab") */
 .ppage:has(> .sgroup.pinned) > .pl-split.col {
+  min-height: 0;
+  overscroll-behavior: contain;
   scrollbar-gutter: stable;
-}
-.ppage > .sgroup.pinned {
-  margin-right: 14px;
 }
 .pgroup > .ppage:has(> .sgroup.pinned) {
   scrollbar-gutter: auto; /* (the part above the pinned group keeps the strip, not the page too) */
@@ -3854,9 +3712,6 @@ details.fold > .tunebar > .tunettl:first-child {
 .psplit.col > .pgroup:last-child:not(.min) {
   min-height: 72px;
 }
-.propsed > .psplit.col {
-  overflow-y: auto;
-}
 
 /* the selected driver's name, at the top of its Driver page */
 .drvtitle {
@@ -3952,4 +3807,101 @@ body[data-mode="system"] .cut3d {
 }
 .plrow .u {
   margin-left: -4px;
+}
+/* a group pinned to the bottom of its tab (Results): locked to the bottom of the side panel as it scrolls, the rows
+   being as tall as they hold (a row dragged shorter scrolls inside, the pinned group at the bottom of it) */
+.pgroup > .ppage {
+  overflow-y: visible;
+}
+.pgroup[style*="max-height"] > .ppage {
+  overflow-y: auto;
+}
+.ppage:has(> .sgroup.pinned) {
+  overflow: visible;
+}
+.ppage:has(> .sgroup.pinned) > .pl-split.col {
+  flex: none;
+  overflow: visible;
+}
+.ppage > .sgroup.pinned {
+  margin-right: 14px;
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  background: var(--panel);
+  box-shadow: 0 -8px 10px -8px rgba(0, 0, 0, 0.5);
+}
+/* the side panel's stack of rows: the row holding the Graph or Outliner locked to the top, the Results row to the
+   bottom, and the rows between them in a box of their own that scrolls (its scroll bar only beside them) */
+.psplit.col {
+  overflow: visible;
+}
+.propsed > .psplit.col {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+.propsed > .psplit.col > .pgroup.g-top,
+.propsed > .psplit.col > .pgroup.g-bottom {
+  flex: none;
+}
+.propsed > .psplit.col > .pgroup.g-bottom {
+  margin-top: auto; /* (at the panel's bottom even with nothing between) */
+}
+.propsed > .psplit.col > .pmid {
+  flex: 1 1 auto;
+  min-height: 60px;
+  max-height: none;
+  height: auto !important;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* (the first driver of Config, with nothing above it: no line on top) */
+.cfgdrv:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+/* System mode: the cabinet's Build, Acoustics and Config shown, not changed (that is Cabinet mode) */
+.pbody.locked input:disabled,
+.pbody.locked select:disabled {
+  opacity: 1;
+  color: var(--ink);
+  background: transparent;
+  border-color: transparent;
+  cursor: default;
+  appearance: none;
+}
+.pbody.locked input[type="range"]:disabled {
+  opacity: 0.5;
+  appearance: auto;
+}
+/* the welcome page's note on graphics acceleration */
+.gputip code {
+  user-select: all;
+}
+.gputip button {
+  padding: 0 6px;
+  font-size: 11px;
+}
+/* a copy's labels: double-click to match Copy 1 */
+.plmatch {
+  cursor: pointer;
+  border-bottom: 1px dotted var(--muted);
+  user-select: none;
+}
+
+/* where a cabinet is now (dragged, or moved by the physics), under its starting place's fields */
+.plsim {
+  color: #e5484d;
+  gap: 12px;
+  font-size: 12px;
+}
+
+/* the app's own yes / no and name questions (askBox) */
+.modal .box.askbox {
+  width: min(400px, 100%);
+}
+.askbox .askin {
+  width: 100%;
+  box-sizing: border-box;
 }

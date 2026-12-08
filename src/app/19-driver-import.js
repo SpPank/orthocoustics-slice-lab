@@ -542,6 +542,7 @@ function loadDesign(d) {
     // a whole project
     commit();
     proj.cabs = d.cabs.map((c) => Object.assign(baseDesign('Cabinet'), c));
+    for (const c of proj.cabs) foldAcross(c); // (a one-copy cabinet's place across the room: all in its Off centre)
     proj.hist = [];
     proj.stack = d.stack !== false;
     proj.meas = Array.isArray(d.meas) ? d.meas : [];

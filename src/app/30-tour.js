@@ -8,6 +8,42 @@
 // One of the app's parts: build.js joins src/app/*.js in order inside one function, so they share one scope.
 
 // ---------------------------------------------------------------- tour
+/** the welcome page's note on graphics acceleration: where this browser turns it on (a page can't open the browser's
+ *  own settings, so the address is there to copy into the address bar) */
+function gpuTip() {
+  const ua = navigator.userAgent || '',
+    b = /Edg\//.test(ua)
+      ? ['Edge', 'edge://settings/system', 'Use graphics acceleration when available']
+      : /OPR\//.test(ua)
+        ? ['Opera', 'opera://settings/system', 'Use hardware acceleration when available']
+        : /Vivaldi/.test(ua)
+          ? ['Vivaldi', 'vivaldi://settings/webpages/', 'Use Hardware Acceleration (at the bottom)']
+          : navigator.brave
+            ? ['Brave', 'brave://settings/system', 'Use graphics acceleration when available']
+            : /Firefox\//.test(ua)
+              ? [
+                  'Firefox',
+                  'about:preferences#general',
+                  'Use hardware acceleration when available (untick Use recommended performance settings under Performance)',
+                ]
+              : /Chrome\//.test(ua)
+                ? ['Chrome', 'chrome://settings/system', 'Use graphics acceleration when available']
+                : null;
+  return b
+    ? `<p class="gputip">For the best performance, make sure graphics acceleration is on: paste <code>${b[1]}</code> <button type="button" data-copy="${b[1]}" title="Copy the address, then paste it into ${b[0]}'s address bar">Copy</button> into ${b[0]}'s address bar and turn on <b>${b[2]}</b>.</p>`
+    : '<p class="gputip">For the best performance, make sure graphics (hardware) acceleration is on in your browser’s settings.</p>';
+}
+// (a Copy button in a pop-up: its address to the clipboard)
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-copy]');
+  if (!b) return;
+  const done = () => {
+    b.textContent = 'Copied';
+    setTimeout(() => (b.textContent = 'Copy'), 1500);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText)
+    navigator.clipboard.writeText(b.dataset.copy).then(done, () => {});
+});
 const toolNow = () => (cmd && CMDTOOL[cmd.name]) || tool;
 const toolBtn = (id) => document.querySelector(`#tools [data-tool=${id}]`);
 const sealed = () =>
@@ -35,7 +71,8 @@ const TOUR = [
             '<b>Tutorial</b>: a blank workspace where these pop-ups walk you through building a box. Your project is ' +
             'kept: <b>Back</b> to this page brings it back.</p>'
           : '<p>Press <b>Next</b> to open the <b>Tutorial</b>, a blank workspace where these pop-ups walk you through ' +
-            'building a box, or <b>Skip</b> to start on your own.</p>'),
+            'building a box, or <b>Skip</b> to start on your own.</p>') +
+      gpuTip(),
   },
   {
     at: () => $('pickerWrap'),
@@ -595,14 +632,7 @@ function tourNext() {
       proj.cabs[proj.active] = design;
       tourOld = {
         at: tourResume,
-        proj: JSON.stringify({
-          cabs: proj.cabs,
-          active: proj.active,
-          stack: proj.stack,
-          mic: proj.mic,
-          meas: proj.meas || [],
-          npcs: proj.npcs || [],
-        }),
+        proj: JSON.stringify({ cabs: proj.cabs, ...projParts() }),
         settings: settingsNow(),
         undo: undo.slice(),
         redo: redo.slice(),
@@ -628,18 +658,7 @@ const isTutorial = () => proj.cabs.length === 1 && design.name === 'Tutorial';
 function openTutorial() {
   if (hasWork() && !isTutorial()) {
     proj.cabs[proj.active] = design;
-    LS.set(
-      'shl.beforeTutorial',
-      JSON.stringify({
-        active: proj.active,
-        stack: proj.stack,
-        mic: proj.mic,
-        meas: proj.meas || [],
-        npcs: proj.npcs || [],
-        cabs: proj.cabs,
-        settings: settingsNow(),
-      }),
-    );
+    LS.set('shl.beforeTutorial', JSON.stringify({ ...projParts(), cabs: proj.cabs, settings: settingsNow() }));
   }
   // the Tutorial is a new visitor's page: every setting at its default and no driver picked (step 2 picks one)
   const d = Object.assign(baseDesign('Tutorial'), { snap: 'in1', driverKey: '' });

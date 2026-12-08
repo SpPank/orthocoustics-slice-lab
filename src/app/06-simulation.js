@@ -21,19 +21,13 @@ const sigNoW = () =>
     fRange: 0,
     paths: design.autoPaths ? 0 : design.paths,
   }); // everything that shapes the response, except the width
+/** a copy of the response's curves (the width's "before" curve, a pinned curve) */
+function rCurves() {
+  return { f: R.f, spl: R.spl.slice(), ze: R.ze.slice(), x: R.x.slice(), gd: R.gd.slice(), max: R.maxSpl.slice() };
+}
 function ghostSnap() {
   if (ghost || !R) return;
-  ghost = {
-    W: design.W,
-    sig: sigNoW(),
-    name: `Before: ${fmtL(design.W)} wide`,
-    f: R.f,
-    spl: R.spl.slice(),
-    ze: R.ze.slice(),
-    x: R.x.slice(),
-    gd: R.gd.slice(),
-    max: R.maxSpl.slice(),
-  };
+  ghost = { W: design.W, sig: sigNoW(), name: `Before: ${fmtL(design.W)} wide`, ...rCurves() };
 }
 const ghostOn = () => (ghost && R && ghost.W !== design.W ? ghost : null);
 /** pinned curves plus the width "before" curve, each with its colour */
@@ -197,6 +191,8 @@ function simulate() {
     )
       return;
   }
+  // the network at every frequency on the GPU (36-gpu-acoustics.js): its answer in, or simulate runs again when it is
+  if (gaPrep(Pp, design, FREQS) === 'pending') return;
   const nCop = copiesOf(design),
     vpts = curGeo && room ? micPts() : null;
   curP = Pp; // (its passive crossover's parts show in the DSP bar)
@@ -227,6 +223,12 @@ function simulate() {
       (out.Hpts || (out.Hpts = [])).push(mulF(ps, F));
     } // the volume's points, before and after the DSP
     out.splRaw.push(20 * Math.log10(HC.abs(s.pff) / 2e-5 + 1e-20));
+    if (s.ways) {
+      // (bi-amp: each way's own SPL, through the input's DSP too)
+      const w = (q) => 20 * Math.log10((HC.abs(q) * nCop * aF) / 2e-5 + 1e-20);
+      (out.splLf || (out.splLf = [])).push(w(s.ways.lf));
+      (out.splHf || (out.splHf = [])).push(w(s.ways.hf));
+    }
     out.spl.push(20 * Math.log10(HC.abs(p) / 2e-5 + 1e-20));
     out.ze.push(HC.abs(s.Zin));
     out.zePh.push((HC.arg(s.Zin) * 180) / Math.PI);
@@ -260,7 +262,9 @@ function simulate() {
   // (the cone driver's limits: the first driver with an Xmax, not a compression driver listed first)
   const dX = design.drivers.find((d) => (specOf(d.key) || {}).Xmax > 0) || design.drivers[0],
     spec = specOf(dX && dX.key) || {};
-  const n = design.drivers.reduce((a, d) => a + (d.n || 1), 0);
+  // (how many of that driver: not the cabinet's other drivers, a horn beside a woofer, say)
+  const n =
+    design.drivers.filter((d) => dX && d.key === dX.key).reduce((a, d) => a + (d.n || 1) * (d.iso ? 2 : 1), 0) || 1;
   const Pe = (spec.Pe || 0) * n,
     Xmax = spec.Xmax || 0,
     eg = net.eg || design.eg || 2.83; // the voltage this solve ran at
@@ -293,6 +297,14 @@ function simulate() {
   out.XlimK = spec.XlimK || 'Xlim';
   // nominal impedance of what the amp sees: the datasheet's, else the standard value that fits Re (Re ≈ 0.6–0.95 × nominal)
   out.Znom = nominalZ(design, drv0) || Rec;
+  // (bi-amp: each amp into its own way, woofer and horn: their impedances, for the labels)
+  try {
+    const BW = biamp(design) && !net.series ? pxoWays(net.drivers, design) : null;
+    out.bz = BW ? biampZ(Pp, design, BW) : null;
+    if (out.bz && out.bz.ref === 1 && out.bz.lf === 1) out.bz = null;
+  } catch (e) {
+    out.bz = null;
+  }
   R = out;
   const e1 = +Math.sqrt(Rec).toFixed(4); // reference drive: 1 W into Re
   if (!design.ref1W) {
@@ -321,11 +333,26 @@ const cabName = () => (proj.cabs.length > 1 ? design.name || 'Cabinet ' + (proj.
 // default; 'Re' is Hornresp's convention (more watts for the same volts, since Re is below nominal).
 let pwrRef = LS.get('shl.pwrRef') === 're' ? 're' : 'nom';
 const zPwr = () => (R && R.Re ? (pwrRef === 're' ? R.Re : R.Znom || R.Re) : 8);
-const zLabel = () => (R && R.Re ? (pwrRef === 're' ? `${R.Re.toFixed(2)} Ω (Re)` : `${R.Znom} Ω nominal`) : '');
+const zLabel = () =>
+  R && R.Re
+    ? R.bz
+      ? `${zWays()} Ω ${pwrRef === 're' ? '(Re)' : 'nominal'}`
+      : pwrRef === 're'
+        ? `${R.Re.toFixed(2)} Ω (Re)`
+        : `${R.Znom} Ω nominal`
+    : '';
+/** bi-amp: the woofer's and the horn's impedance, "8/16" */
+const zWays = () => {
+  const f = (v) => +v.toPrecision(pwrRef === 're' ? 3 : 2);
+  return `${f(R.bz.lf)}/${f(R.bz.hf)}`;
+};
+/** the drive's volts at W watts: one, or bi-amp each amp's ("2.8/4.0") */
+const vAt = (W, dp = 1) =>
+  R && R.bz ? `${Math.sqrt(W * R.bz.lf).toFixed(dp)}/${Math.sqrt(W * R.bz.hf).toFixed(dp)}` : egAt(W).toFixed(dp);
 const egAt = (W) => Math.sqrt(W * zPwr());
 /** voltage factor from the stored results (1 W into Re) to the slider's power */
 const kAmp = () => (R && R.Re ? Math.sqrt((pw() * zPwr()) / R.Re) : Math.sqrt(pw()));
-const driveLabel = (W) => (R && R.Re ? `${fmtW(W)} (${egAt(W).toFixed(2)} V)` : `${design.eg} V`);
+const driveLabel = (W) => (R && R.Re ? `${fmtW(W)} (${vAt(W, 2)} V)` : `${design.eg} V`);
 const pdB = () => (tab === 'spl' ? 20 * Math.log10(kAmp()) : 0);
 function shiftTarget(dB) {
   if (design.target && dB) design.target.pts = design.target.pts.map((q) => [q[0], +(q[1] + dB).toFixed(2)]);
@@ -583,7 +610,7 @@ function overBands(f, r) {
 function powerStatus() {
   if (!R) return '';
   const W = pw(),
-    bits = [`${egAt(W).toFixed(1)} V into ${zLabel()}`];
+    bits = [`${vAt(W)} V into ${zLabel()}`];
   const r = overRatio(kAmp());
   if (!r) bits.push(`<span style="color:${C.warn}">set the driver's Xmax to see over-excursion</span>`);
   else {
@@ -603,16 +630,24 @@ function powerStatus() {
     else if (R.Xlim && runs.length) bits.push(`<span>${R.XlimK} ${R.Xlim} mm not reached</span>`);
   }
   if (R.Pe && W > R.Pe * 1.0001) bits.push(`<span style="color:${C.warn}">above the ${fmtW(R.Pe)} rating</span>`);
+  // (a compression driver against its spec sheet: its watts against its AES rating, its high-pass against its lowest
+  // crossover)
+  for (const c of cdChecks()) {
+    if (c.hot) bits.push(`<b style="color:${C.bad}">${esc(c.name)} ${fmtW(c.w)}, over its ${fmtW(c.Pe)} AES</b>`);
+    if (c.low)
+      bits.push(
+        `<b style="color:${C.bad}">${esc(c.name)} ${c.hp ? `high-pass ${c.hp} Hz` : 'no high-pass'}, below its ${c.xo} Hz lowest crossover</b>`,
+      );
+  }
   return bits.join(' · ');
 }
 /** Air velocity tab: each port's peak speed against its own limit at the current power */
 function portStatus() {
-  if (!R || !R.ports || !R.ports.some(Boolean))
-    return `${egAt(pw()).toFixed(1)} V into ${zLabel()} · no ports or mouths to check`;
+  if (!R || !R.ports || !R.ports.some(Boolean)) return `${vAt(pw())} V into ${zLabel()} · no ports or mouths to check`;
   const kv = kAmp(),
     [f0, f1] = fRange(),
     hz = (v) => (v < 100 ? v.toFixed(0) : (+v.toPrecision(2)).toFixed(0));
-  const bits = [`${egAt(pw()).toFixed(1)} V into ${zLabel()}`];
+  const bits = [`${vAt(pw())} V into ${zLabel()}`];
   R.ports.forEach((p, k) => {
     if (!p) return;
     const ov = portRatio(k, kv),

@@ -198,7 +198,7 @@ function outlineRows() {
       });
       if (closed) return;
       // its copies, each where it is (a click opens the cabinet's System panel, where they are placed)
-      const P = placesOf(d);
+      const P = placesOf(d, true);
       if (P.length > 1)
         P.forEach((q, k) =>
           rows.push({
@@ -206,20 +206,16 @@ function outlineRows() {
             d: d0 + 1,
             ic: 'cabinet',
             name: 'Copy ' + (k + 1),
+            place: k,
             note: `${fmtL(+q.z || 0)} across${q.x || q.y ? `, ${fmtL(+q.y || 0)} up, ${fmtL(+q.x || 0)} back` : ''}${q.pan ? `, ${+q.pan}°` : ''}`,
             cab: i,
             cur,
           }),
         );
-      const keep = design;
       let groups = [];
       try {
-        design = d; // (its parts' names and lengths are its own)
-        groups = outlineGroups();
-      } catch (e) {
-      } finally {
-        design = keep;
-      }
+        groups = withDesign(d, outlineGroups); // (its parts' names and lengths are its own)
+      } catch (e) {}
       for (const [gk, title, ic, items] of groups) {
         const shown = items.filter(hit);
         if (!shown.length) continue;
@@ -304,7 +300,13 @@ function renderOutliner() {
           ? r.pan === activePan
           : r.npc != null
             ? r.npc === activeNpc
-            : false;
+            : r.place != null
+              ? appMode() !== 'cabinet'
+                ? sysIsPicked(r.cab, r.place)
+                : r.cab === proj.active && pickedPlace(design) === r.place
+              : r.cab != null && appMode() !== 'cabinet'
+                ? sysPicks.some((q) => q.cab === r.cab) // (picked with Ctrl + click, besides the panel's)
+                : false;
   el.querySelector('.oltree').innerHTML = olRows.length
     ? olRows
         .map((r, i) => {
@@ -400,9 +402,19 @@ function bindOutliner(tree) {
       openTab('props');
     } else if (r.cab != null) {
       leaveRoomPick();
-      if (!r.cur) return switchCab(r.cab);
+      // (System mode, Ctrl + click: that cabinet, or copy, picked as well, or let go)
+      if (appMode() !== 'cabinet' && (e.ctrlKey || e.metaKey))
+        return sysToggle(r.cab, r.place != null ? r.place : null);
+      if (sysPicks.length) sysPicks = [];
+      if (!r.cur) switchCab(r.cab);
+      // (a copy's row: that copy picked on its own, its place in the Cabinet tab's System panel; the cabinet's own
+      // row: the whole cabinet, every copy)
+      design.selPlace = r.place != null ? r.place : null;
       sel = [];
       openTab('cabinet');
+      if (r.place != null)
+        UI.subOpen = [...(Array.isArray(UI.subOpen) ? UI.subOpen : []).filter((k) => k !== 'system'), 'system'];
+      sync3d();
     } else if (r.tab) {
       openTab(r.tab);
       saveUI();
@@ -529,6 +541,7 @@ function propTabs() {
     ['cabinet', 'Cabinet', '', 1],
     ['props', 'Properties', '', 1],
     ['dsp', 'DSP', 'dsp', 1],
+    ['results', 'Results', '', 2],
   ];
 }
 /** what the Object tab shows, in words: the selection's kind (its panel's name) and name (in the header) */
@@ -554,6 +567,14 @@ function objWords() {
 function organizeProps() {
   const ed = $('propsEd');
   if (!ed) return;
+  if (!layoutReset) {
+    // (the app opens with the default arrangement, whatever it was dragged to last time)
+    layoutReset = true;
+    UI.ptabTree = DEFAULT_TABS();
+    UI.ptabCap = {};
+    UI.subTree = { ...(UI.subTree || {}), cabinet: DEFAULT_CAB_SUBS() };
+    UI.subPin = { ...(UI.subPin || {}), cabinet: 'results' }; // (Results pinned to the Cabinet tab's bottom: in view, the rest scrolling above it)
+  }
   renderOutliner();
   // the field being typed in keeps the keyboard (moving it about would take it away)
   const fo = document.activeElement,
@@ -608,6 +629,7 @@ function organizeProps() {
   P.push({ tab: 'graph', el: $('sideTop'), bare: true }); // (the graph, its tabs and the lines under it)
   if (take('outliner')) P.push({ tab: 'outliner', el: $('outliner'), bare: true });
   // the cabinet's own settings: the Cabinet tab; what is selected: the Properties tab
+  // Results: a sub-tab of the Cabinet tab
   if (take('stats')) P.push({ tab: 'cabinet', key: 'results', title: 'Results', el: $('stats'), at: 10, fam: 'cab' });
   if (take('cabInsp')) P.push({ tab: 'cabinet', el: $('cabInsp'), bare: true, at: 12, fam: 'cab' }); // (it has panels of its own)
   if (take('sysInsp')) P.push({ tab: 'system', key: 'stack', title: 'Place in the stack', el: $('sysInsp') });
@@ -670,9 +692,10 @@ function organizeProps() {
     const g = leaves(tree).find((q) => q.includes('props'));
     if (g) g.splice(g.indexOf('props'), 0, 'cabinet');
   }
+  if (name.has('results') && !placed('results')) tree.kids.push(['results']); // (Results starts in a row of its own, last)
   for (const t of tabs)
     if (!placed(t[0])) {
-      const g = leaves(tree).find((q) => q.length && !q.includes('outliner'));
+      const g = leaves(tree).find((q) => q.length && !q.includes('outliner') && !q.includes('results'));
       if (g) g.push(t[0]);
       else tree.kids.push([t[0]]);
     }
@@ -698,9 +721,13 @@ function organizeProps() {
   // each page keeps its scroll position through the rebuild
   for (const pg of ed.querySelectorAll('.ppage')) pageTop[pg.dataset.sub || pg.dataset.tab] = pg.scrollTop;
   const top = ed.scrollTop,
+    midTop = (ed.querySelector('.pmid') || {}).scrollTop || 0,
     html = (n, path, style) =>
       Array.isArray(n)
-        ? `<div class="pgroup${(UI.ptabMin || []).some((k) => n.includes(k)) ? ' min' : ''}" data-path="${path}"${
+        ? `<div class="pgroup${(UI.ptabMin || []).some((k) => n.includes(k)) ? ' min' : ''}${
+            // (the row with the Graph or Outliner locked to the top of the side panel, Results' to the bottom)
+            path.indexOf('.') < 0 && n.some((k) => k === 'graph' || k === 'outliner') ? ' g-top' : ''
+          }${path.indexOf('.') < 0 && n.includes('results') ? ' g-bottom' : ''}" data-path="${path}"${
             // (a stacked row is as tall as its open tab holds; its line dragged up caps that tab lower: UI.ptabCap)
             (UI.ptabCap || {})[openOf(n)] ? ` style="max-height: ${UI.ptabCap[openOf(n)]}px"` : style || ''
           }><div class="ptabs" role="tablist">${n
@@ -709,19 +736,49 @@ function organizeProps() {
                 `<button class="ptab${k === openOf(n) ? ' on' : ''}" type="button" role="tab" data-tab="${esc(k)}" title="Click to open. Drag: onto tabs to join them; onto any side of a page to sit on that side of it" aria-selected="${k === openOf(n)}">${esc(name.get(k))}${k === openOf(n) ? ctxHtml(k) : ''}${TAB_SWITCH[k] ? `<span class="ptabx" title="Close ${esc(name.get(k))} (View → Side panel brings it back)" aria-label="Close ${esc(name.get(k))}">×</span>` : ''}</button>`,
             )
             .join('')}</div><div class="ppage" data-tab="${esc(openOf(n))}" data-sub="${esc(openOf(n))}"></div></div>`
-        : `<div class="psplit ${n.dir}" data-path="${path}"${style || ''}>${n.kids
-            .map(
-              (c, i) =>
-                (i ? `<div class="psash" data-path="${path}" data-i="${i - 1}" title="Drag to resize"></div>` : '') +
-                html(
-                  c,
-                  path === '' ? String(i) : path + '.' + i,
-                  n.dir === 'row' && n.sizes && n.sizes.length === n.kids.length && n.sizes[i] != null
-                    ? ` style="flex: ${n.sizes[i]} 1 0px"`
-                    : '', // (stacked rows: as tall as they hold)
-                ),
-            )
-            .join('')}</div>`;
+        : `<div class="psplit ${n.dir}" data-path="${path}"${style || ''}>${midWrap(
+            n,
+            path,
+            n.kids.map((c, i) => [
+              i ? `<div class="psash" data-path="${path}" data-i="${i - 1}" title="Drag to resize"></div>` : '',
+              html(
+                c,
+                path === '' ? String(i) : path + '.' + i,
+                n.dir === 'row' && n.sizes && n.sizes.length === n.kids.length && n.sizes[i] != null
+                  ? ` style="flex: ${n.sizes[i]} 1 0px"`
+                  : '', // (stacked rows: as tall as they hold)
+              ),
+            ]),
+          )}</div>`,
+    // the side panel's stack: the rows between the top one (Graph, Outliner) and the bottom one (Results) in a box of
+    // their own that scrolls, so its scroll bar runs only beside them (the lines on its two ends stay outside it)
+    midWrap = (n, path, parts) => {
+      const flat = () => parts.map(([s, h]) => s + h).join('');
+      if (path !== '' || n.dir !== 'col') return flat();
+      const isTop = (c) => Array.isArray(c) && c.some((k) => k === 'graph' || k === 'outliner'),
+        a = isTop(n.kids[0]) ? 1 : 0,
+        b =
+          Array.isArray(n.kids[n.kids.length - 1]) && n.kids[n.kids.length - 1].includes('results')
+            ? n.kids.length - 1
+            : n.kids.length;
+      if (b - a < 1 || (a === 0 && b === n.kids.length)) return flat();
+      const mid = parts
+        .slice(a, b)
+        .map(([s, h], j) => (j ? s + h : h))
+        .join('');
+      return (
+        parts
+          .slice(0, a)
+          .map(([s, h]) => s + h)
+          .join('') +
+        parts[a][0] +
+        `<div class="psplit col pmid">${mid}</div>` +
+        parts
+          .slice(b)
+          .map(([s, h]) => s + h)
+          .join('')
+      );
+    };
   ed.innerHTML = html(tree, '');
   ed.querySelectorAll('.ppage').forEach((page) => {
     for (const p of P.filter((q) => q.tab === page.dataset.tab).sort((a, b) => (a.at ?? 5) - (b.at ?? 5))) {
@@ -741,6 +798,7 @@ function organizeProps() {
   });
   treeNow = tree;
   ed.scrollTop = top;
+  if (ed.querySelector('.pmid')) ed.querySelector('.pmid').scrollTop = midTop;
   for (const pg of ed.querySelectorAll('.ppage')) pg.scrollTop = pageTop[pg.dataset.sub || pg.dataset.tab] || 0;
   if (fo && fo !== document.activeElement && fo.isConnected) {
     fo.focus({ preventScroll: true });
@@ -748,7 +806,14 @@ function organizeProps() {
   }
   bindProps();
 }
-var lastTabClick = {}, // (the last tab clicked, and when: two quick clicks fold its group)
+/** the group just above a line in a stack (the scrolling box's last one, for the line under that box), else null */
+function groupAbove(sh) {
+  let g = sh.previousElementSibling;
+  if (g && g.classList.contains('pmid')) g = g.lastElementChild;
+  return g && g.classList.contains('pgroup') ? g : null;
+}
+var layoutReset = false,
+  lastTabClick = {}, // (the last tab clicked, and when: two quick clicks fold its group)
   graphFronted = false, // (the Graph brought to the front once, as the app opens)
   treeNow = null,
   pageTop = {}; // each page's scroll position
@@ -802,7 +867,7 @@ function arrangePanels(page) {
       }
       const o = n.find((k) => opens.includes(k)) || n[0];
       // the group pinned to the bottom of its tab: it stays in view, the rest scrolls above it
-      box.className = 'sgroup' + (n.includes((UI.subPin || {})[page.dataset.sub || page.dataset.tab]) ? ' pinned' : '');
+      box.className = 'sgroup' + (n.includes(subPinOf(page.dataset.sub || page.dataset.tab)) ? ' pinned' : '');
       box.dataset.path = path;
       box.innerHTML = `<div class="stabs" role="tablist">${n
         .map(
@@ -824,6 +889,11 @@ function arrangePanels(page) {
   if (pin) page.appendChild(pin);
   page._ptree = T;
 }
+/** the sub-tab pinned to the bottom of tab k: the user's (null or none: none) */
+function subPinOf(k) {
+  const p = UI.subPin || {};
+  return k in p ? p[k] : undefined;
+}
 /** the groups of a sub-tab tree, and the group a key is in */
 function pGroups(n) {
   return Array.isArray(n) ? [n] : n.kids.flatMap(pGroups);
@@ -843,13 +913,16 @@ function pTidy(n) {
     .flatMap((c) => (!Array.isArray(c) && c.dir === n.dir ? c.kids : [c]));
   return !kids.length ? null : kids.length === 1 ? kids[0] : { dir: n.dir, kids };
 }
-/** the side panel's layout to start with: Graph and Outliner together on top, then DSP, then Properties, sharing the
- *  height about 34 / 18 / 48 */
+/** the side panel's layout each time the app opens: Graph and Outliner on top, then DSP, System and Mic, then
+ *  Properties, then Cabinet (its sub-tabs stacked: System, Build, Acoustics, Config, and Results pinned to its bottom) */
 function DEFAULT_TABS() {
   return {
     dir: 'col',
-    kids: [['graph', 'outliner'], ['dsp'], ['cabinet', 'props']],
+    kids: [['graph', 'outliner'], ['dsp', 'system', 'mic'], ['props'], ['cabinet']],
   };
+}
+function DEFAULT_CAB_SUBS() {
+  return { dir: 'col', kids: [['system'], ['build'], ['acoustics'], ['config'], ['results']] };
 }
 /** each tab's switch in UI (View → Side panel), which its x turns off */
 var TAB_SWITCH = {
@@ -907,7 +980,7 @@ function bindProps() {
   // row at the very bottom
   const target = (ev, b, skip) => {
     // the outside edge (8 px) of a stack or a row of groups: on that side of the whole of it (innermost first)
-    for (const sp of [...ed.querySelectorAll('.psplit')].reverse()) {
+    for (const sp of [...ed.querySelectorAll('.psplit:not(.pmid)')].reverse()) {
       if (skip && sp.contains(skip) && [...sp.children].filter((c) => !c.classList.contains('psash')).length < 2)
         continue;
       const r = sp.getBoundingClientRect();
@@ -969,7 +1042,7 @@ function bindProps() {
       size = (c) => (row ? c.getBoundingClientRect().width : c.getBoundingClientRect().height),
       px = parts.map(size),
       // (a stacked row: no taller than its open tab holds)
-      grp = !row && parts[i].classList.contains('pgroup') ? parts[i] : null,
+      grp = !row ? groupAbove(sh) : null,
       tabK = grp && (grp.querySelector(':scope > .ptabs .ptab.on') || {}).dataset,
       mh = grp ? grp.style.maxHeight : '';
     if (!row && !grp) return; // (a stack of rows above the line: each sizes itself)
@@ -1019,7 +1092,7 @@ function bindProps() {
   ed.addEventListener('dblclick', (e) => {
     const sh = e.target.closest('.psash');
     if (!sh || sh.parentElement.classList.contains('row')) return;
-    const g = [...sh.parentElement.children].filter((c) => !c.classList.contains('psash'))[+sh.dataset.i],
+    const g = groupAbove(sh),
       on = g && g.querySelector(':scope > .ptabs .ptab.on');
     if (!on || !(UI.ptabCap || {})[on.dataset.tab]) return;
     UI.ptabCap = { ...UI.ptabCap };
@@ -1141,8 +1214,10 @@ function bindProps() {
       t = null;
     const where = (ev) => {
       // the bottom 24 px of the page's visible area: pinned to the bottom (also on a page that scrolls)
-      const pr = page.getBoundingClientRect();
-      if (ev.clientX >= pr.left && ev.clientX <= pr.right && ev.clientY > pr.bottom - 24 && ev.clientY < pr.bottom + 40)
+      // (the page's bottom as seen: the side panel's, when the page runs on below it)
+      const pr = page.getBoundingClientRect(),
+        vb = Math.min(pr.bottom, $('propsEd').getBoundingClientRect().bottom);
+      if (ev.clientX >= pr.left && ev.clientX <= pr.right && ev.clientY > vb - 24 && ev.clientY < vb + 40)
         return { how: 'end' };
       for (const g of page.querySelectorAll('.sgroup')) {
         const r = g.getBoundingClientRect(),
@@ -1167,8 +1242,9 @@ function bindProps() {
           ].sort((a, c) => a[1] - c[1])[0];
         return { ...at, how: near[1] < 0.25 ? near[0] : 'in', i: 1e9 };
       }
-      const r = page.getBoundingClientRect();
-      return ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY > r.bottom - 30 && ev.clientY < r.bottom + 40
+      const r = page.getBoundingClientRect(),
+        rb = Math.min(r.bottom, $('propsEd').getBoundingClientRect().bottom);
+      return ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY > rb - 30 && ev.clientY < rb + 40
         ? { how: 'end' }
         : null;
     };
@@ -1222,7 +1298,7 @@ function bindProps() {
           const pk = page.dataset.sub || page.dataset.tab,
             pins = { ...(UI.subPin || {}) };
           if (t.how === 'end') pins[pk] = key;
-          else if (pins[pk] === key) delete pins[pk];
+          else if (subPinOf(pk) === key) pins[pk] = null; // (unpinned: not the default pin either)
           UI.subPin = pins;
           UI.subOpen = [...shown.filter((k) => k !== key), key];
         }

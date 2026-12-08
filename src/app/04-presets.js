@@ -244,10 +244,6 @@ function makePreset(kind) {
   if (design && design.custom && design.custom[key])
     d.custom[key] = JSON.parse(JSON.stringify(design.custom[key])); // a design-local driver travels with it
   else if (key !== DEFAULT_DRIVER && !specOf(key)) d.driverKey = DEFAULT_DRIVER;
-  const t = d.t,
-    h = t / 2;
-  const drv = (x, y, nx, ny) =>
-    d.drivers.push({ id: ++d.seq, x, y, nx, ny, key: d.driverKey, n: 1, wiring: 'parallel' });
   if (kind === 'blank' || kind === 'tutorial') {
     // nothing
   } else if (kind === 'h1850' || kind === 'h186') {

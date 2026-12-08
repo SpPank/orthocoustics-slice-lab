@@ -121,14 +121,12 @@ function draw() {
       ctx.stroke();
     }
     // its drivers, from its own design (sizes, custom drivers, board thickness)
-    const keep = design;
-    design = o.d;
     try {
-      for (const d of o.d.drivers || []) drawDriver(d, true);
+      withDesign(o.d, () => {
+        for (const d of o.d.drivers || []) drawDriver(d, true);
+      });
     } catch (e) {
       console.warn('other cabinet drivers', e);
-    } finally {
-      design = keep;
     }
     ctx.restore();
     if (isFinite(lx) && appMode() === 'cabinet') {
@@ -806,6 +804,22 @@ function drawGrid() {
 /** where the overall dimensions were last drawn (canvas px), or null */
 let overallAt = null;
 /** Overall outside height (left of the cabinet) and width (above it), in the working unit. */
+/** an overall size's number on its dimension line at screen (x, y), on a patch of the background (rot: turned to read
+ *  up the page); the side view's and the flat views' */
+function dimLabel(t, x, y, rot) {
+  ctx.save();
+  ctx.translate(x, y);
+  if (rot) ctx.rotate(-Math.PI / 2);
+  ctx.font = `600 12px ${C.mono}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const w = ctx.measureText(t).width;
+  ctx.fillStyle = C.bg;
+  ctx.fillRect(-w / 2 - 5, -9, w + 10, 18);
+  ctx.fillStyle = C.ink;
+  ctx.fillText(t, 0, 0.5);
+  ctx.restore();
+}
 function drawOverallDims() {
   overallAt = null;
   if (!design.panels.length || design.hideDims || UI.hideDims) return; // (View → Overall dimensions)
@@ -861,20 +875,6 @@ function drawOverallDims() {
     ctx.closePath();
     ctx.fill();
   };
-  const label = (t, x, y, rot) => {
-    ctx.save();
-    ctx.translate(x, y);
-    if (rot) ctx.rotate(-Math.PI / 2);
-    ctx.font = `600 12px ${C.mono}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const w = ctx.measureText(t).width;
-    ctx.fillStyle = C.bg;
-    ctx.fillRect(-w / 2 - 5, -9, w + 10, 18);
-    ctx.fillStyle = C.ink;
-    ctx.fillText(t, 0, 0.5);
-    ctx.restore();
-  };
   // height, to the left
   const off = dimsIn ? design.t * view.k : 0, // (inside: still measured from the outside of the box)
     xd = left - off - 25; // always 25 px off the cabinet, whatever the zoom
@@ -890,7 +890,7 @@ function drawOverallDims() {
   ctx.stroke();
   arrow(xd, top, 0, -1);
   arrow(xd, bot, 0, 1);
-  label(txt(H), xd, (top + bot) / 2, true);
+  dimLabel(txt(H), xd, (top + bot) / 2, true);
   // width, above
   const yd = top - off - 25;
   ctx.strokeStyle = C.muted;
@@ -907,7 +907,7 @@ function drawOverallDims() {
   ctx.stroke();
   arrow(left, yd, -1, 0);
   arrow(right, yd, 1, 0);
-  label(txt(Wd), (left + right) / 2, yd, false);
+  dimLabel(txt(Wd), (left + right) / 2, yd, false);
   ctx.restore();
   overallAt = { left, right, top, bot, xd, yd }; // (the tour puts a pop-up over it)
 }
@@ -966,93 +966,7 @@ function drawPolyline(pts, col, dashed) {
   ctx.stroke();
   ctx.setLineDash([]);
 }
-/** the chosen port edges at each open end of a path (a mouth, or a port into a chamber). Rounded: both board corners
- *  cut to a 3/4" roundover. Flared: a curved lip on each wall carrying it out past the opening, radius about the slot
- *  height (1 to 6"), the way a flared port end is built (too big to cut into one board). Square-cut ends stay plain. */
-function drawEdges(P, pi) {
-  const p = P.src,
-    ek = 'square' /* edges are drawn by the boards' own bevels now */,
-    S = P.m && P.m.samples;
-  if (ek === 'square' || !P.ends || !S || !S.length) return;
-  const col = pathColor(pi),
-    mat = design.material === 'mdf' ? { f: C.mdf, e: C['mdf-edge'] } : { f: C.birch, e: C['birch-edge'] };
-  P.ends.forEach((e, k) => {
-    if (e.kind !== 'open' && e.kind !== 'chamber') return;
-    const sm = k ? S[S.length - 1] : S[0],
-      tl = Math.hypot(sm.tx || 0, sm.ty || 0) || 1;
-    const ox = ((k ? 1 : -1) * (sm.tx || 0)) / tl,
-      oy = ((k ? 1 : -1) * (sm.ty || 0)) / tl; // out of the airway, through the opening
-    const h = (sm.dL || 0) + (sm.dR || 0);
-    if (!(h > 0)) return;
-    for (const [sg, dist] of [
-      [1, sm.dL || 0],
-      [-1, sm.dR || 0],
-    ]) {
-      const wx = sm.x + sg * sm.nx * dist,
-        wy = sm.y + sg * sm.ny * dist,
-        ux = sg * sm.nx,
-        uy = sg * sm.ny; // the wall at the opening; away from the airway
-      const arc = [];
-      if (ek === 'round') {
-        // cut into the corner: from r back along the wall, round to r along the board's end
-        const r = 19.05,
-          cx = wx - ox * r + ux * r,
-          cy = wy - oy * r + uy * r;
-        for (let i = 0; i <= 18; i++) {
-          const a = ((i / 18) * Math.PI) / 2;
-          arc.push(
-            w2s(cx + (-ux * Math.cos(a) + ox * Math.sin(a)) * r, cy + (-uy * Math.cos(a) + oy * Math.sin(a)) * r),
-          );
-        }
-        const [Wx, Wy] = w2s(wx, wy);
-        ctx.beginPath();
-        ctx.moveTo(Wx, Wy);
-        arc.forEach(([x, y]) => ctx.lineTo(x, y));
-        ctx.closePath();
-        ctx.fillStyle = C.bg;
-        ctx.fill(); // the wood taken off
-      } else {
-        // a lip: the wall carries on through the opening and curves away from the airway
-        const r = Math.max(25.4, Math.min(152.4, h)),
-          cx = wx + ux * r,
-          cy = wy + uy * r,
-          t = Math.min(design.t || 18, r * 0.5);
-        for (let i = 0; i <= 24; i++) {
-          const a = ((i / 24) * Math.PI) / 2;
-          arc.push(
-            w2s(cx + (-ux * Math.cos(a) + ox * Math.sin(a)) * r, cy + (-uy * Math.cos(a) + oy * Math.sin(a)) * r),
-          );
-        }
-        const back = [];
-        for (let i = 24; i >= 0; i--) {
-          const a = ((i / 24) * Math.PI) / 2,
-            rr = r - t;
-          back.push(
-            w2s(
-              cx + (-ux * Math.cos(a) + ox * Math.sin(a)) * rr - ux * 0,
-              cy + (-uy * Math.cos(a) + oy * Math.sin(a)) * rr,
-            ),
-          );
-        }
-        ctx.beginPath();
-        [...arc, ...back].forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-        ctx.closePath();
-        ctx.fillStyle = mat.f;
-        ctx.fill();
-        ctx.strokeStyle = mat.e;
-        ctx.lineWidth = 1;
-        ctx.stroke(); // the lip's wood, a board thick
-      }
-      ctx.beginPath();
-      arc.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-      ctx.strokeStyle = col;
-      ctx.lineWidth = 2.2;
-      ctx.stroke(); // the surface the air follows
-    }
-  });
-}
 function drawPath(P, pi) {
-  drawEdges(P, pi);
   const p = P.src,
     col = pathColor(pi),
     S = P.m.samples,
@@ -1171,6 +1085,19 @@ function neoProfile(dm) {
     [D, rm * 0.82],
   ];
 }
+/** where along a horn's flare (mm from the throat, 0 to L) its inside is drawn: nk even steps, and with a measured bore
+ *  each of its own points too (so its kinks and steps stay sharp, even points a fraction of a mm apart), the even steps
+ *  next to one dropped. The side view and the 3-D view both draw at these */
+function flareXs(hn, nk) {
+  const L = hn.L;
+  let xs = Array.from({ length: nk + 1 }, (_, k) => (L * k) / nk);
+  if (hn.bore && hn.bore.length > 1) {
+    const bx = hn.bore.map((q) => q[0]).filter((x) => x > 0 && x < L);
+    xs = xs.filter((x) => x === 0 || x === L || bx.every((b) => Math.abs(b - x) > 0.3));
+    for (const x of bx) if (xs.every((b) => Math.abs(b - x) > 0.005)) xs.push(x);
+  }
+  return xs.sort((p, q) => p - q);
+}
 /** a compression driver on its horn, in the side view: [u across the board, v out of its front face] outlines.
  *  The flange sits on the board's front face (front mount), the body goes back through the cutout to the collar the
  *  driver screws into; without a horn, the driver's nose goes through the board. In the side view the horn shows its
@@ -1233,10 +1160,9 @@ function cdLocal(d, dm) {
     // inside: the flare from the throat to the mouth (its profile: exponential, or a waveguide), in the side view's plane
     const vF = vm - hn.L;
     inner = [];
-    const nk = hn.bore ? 32 : 12; // (a measured bore: finer, so its bends show)
-    for (let i = 0; i <= nk; i++) {
-      const x = (hn.L * i) / nk,
-        p = HG.hornProfile(hn, x);
+    for (const x of flareXs(hn, hn.bore ? 32 : 12)) {
+      // (a measured bore: finer, and at its own points, so its bends show)
+      const p = HG.hornProfile(hn, x);
       inner.push([d.hrot ? p.w : p.h, vF + x]);
     }
     inner[inner.length - 1][0] = mh;
@@ -1911,7 +1837,7 @@ function drawDriver(d, ghost, labelOnly) {
       return;
     }
     if (!ghost) {
-      ctx.strokeStyle = stroke || (hitBoard ? C.bad : rgba(C.ink, 0.6));
+      ctx.strokeStyle = stroke || (red ? C.bad : rgba(C.ink, 0.6));
       ctx.lineWidth = stroke ? lw : 1;
       ctx.stroke();
       return;
@@ -1935,18 +1861,19 @@ function drawDriver(d, ghost, labelOnly) {
       : d._h != null && flatHitIds
         ? flatHitIds.has(d.id)
         : driverHits(d);
-  const col = hitBoard ? C.bad : s ? C.accent : C.driver;
+  // (red too: a compression driver past its spec sheet's limits, its power or its lowest crossover; the Power line says which)
+  const red = hitBoard || (!ghost && cdOver(d.twinOf != null ? d.twinOf : d.id));
+  const col = red ? C.bad : s ? C.accent : C.driver;
   const loc = driverLocal(d),
     front = loc.front,
-    R = loc.R,
     rc = loc.rc;
   if (labelOnly) return nameLabel();
   if (loc.prof) {
     // a compression driver on its horn: the body's outline, the flare walls inside it, the diaphragm
-    poly(loc.outline, hitBoard ? rgba(C.bad, 0.35) : rgba(C.ink, 0.22), hitBoard ? C.bad : rgba(C.ink, 0.75), 1.2);
+    poly(loc.outline, red ? rgba(C.bad, 0.35) : rgba(C.ink, 0.22), red ? C.bad : rgba(C.ink, 0.75), 1.2);
     if (loc.inner) {
       const L2 = loc.inner.map(([u, v]) => [-u, v]);
-      poly(loc.inner.concat(L2.slice().reverse()), rgba(col, hitBoard ? 0.3 : 0.16), null);
+      poly(loc.inner.concat(L2.slice().reverse()), rgba(col, red ? 0.3 : 0.16), null);
       for (const L of [loc.inner, L2]) {
         ctx.beginPath();
         L.forEach(([u, v], i) => {
@@ -1972,15 +1899,15 @@ function drawDriver(d, ghost, labelOnly) {
     ); // the dome
   } else if (loc.outline) {
     // exact side silhouette traced from the technical drawing
-    poly(loc.outline, hitBoard ? rgba(C.bad, 0.35) : rgba(C.ink, 0.22), hitBoard ? C.bad : rgba(C.ink, 0.75), 1.2);
-    poly(loc.cc.outline, rgba(col, hitBoard ? 0.4 : 0.26), col, 1.4); // cone and dust cap
+    poly(loc.outline, red ? rgba(C.bad, 0.35) : rgba(C.ink, 0.22), red ? C.bad : rgba(C.ink, 0.75), 1.2);
+    poly(loc.cc.outline, rgba(col, red ? 0.4 : 0.26), col, 1.4); // cone and dust cap
     if (loc.cc.plug) poly(loc.cc.plugOutline, rgba(C.ink, 0.6), null); // phase plug
   } else {
-    poly(loc.flange, hitBoard ? rgba(C.bad, 0.85) : rgba(C.ink, 0.75), null); // flange
-    poly(loc.cc.outline, rgba(col, hitBoard ? 0.45 : 0.28), col, 1.6); // cone and dust cap
+    poly(loc.flange, red ? rgba(C.bad, 0.85) : rgba(C.ink, 0.75), null); // flange
+    poly(loc.cc.outline, rgba(col, red ? 0.45 : 0.28), col, 1.6); // cone and dust cap
     if (loc.cc.plug) poly(loc.cc.plugOutline, rgba(C.ink, 0.6), null); // phase plug
-    poly(loc.basket, null, hitBoard ? C.bad : rgba(C.ink, 0.55), 1); // basket
-    poly(loc.magnet, hitBoard ? rgba(C.bad, 0.85) : rgba(C.ink, 0.8), null); // magnet
+    poly(loc.basket, null, red ? C.bad : rgba(C.ink, 0.55), 1); // basket
+    poly(loc.magnet, red ? rgba(C.bad, 0.85) : rgba(C.ink, 0.8), null); // magnet
   }
   // facing arrow, from the board face the cone fires out of (Cabinet mode: an editing aid)
   if (appMode() === 'cabinet') {

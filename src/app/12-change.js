@@ -232,6 +232,10 @@ function tidyPath(pts0, walls, port) {
   if (n > 1) out.push(P[n - 1]);
   return out.map((q) => ({ x: Math.round(q.x * 10) / 10, y: Math.round(q.y * 10) / 10 }));
 }
+/** the project besides its cabinets, as it is saved (shl.project, a downloaded project, the tour's keep) */
+function projParts() {
+  return { active: proj.active, stack: proj.stack, mic: proj.mic, meas: proj.meas || [], npcs: proj.npcs || [] };
+}
 function saveProject() {
   proj.cabs[proj.active] = design;
   LS.set('shl.design', JSON.stringify(design));
@@ -239,37 +243,77 @@ function saveProject() {
     'shl.project',
     JSON.stringify({
       cabs: proj.cabs.map((d, i) => (i === proj.active ? null : d)),
-      active: proj.active,
-      stack: proj.stack,
-      mic: proj.mic,
-      meas: proj.meas || [],
-      npcs: proj.npcs || [],
+      ...projParts(),
       names: proj.cabs.map((d) => d.name),
     }),
   );
 }
-/** Cabinet mode: the cabinet's lowest point at 0, its middle front to back at 0 (and across, in 3-D: scene3d). Its boards moved up or down to it, and its copies' Up the other
- *  way, so it stands where it did in System mode. */
+/** saved 0.4 s after the last of a run of changes */
+function saveSoon() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveProject, 400);
+}
+/** Cabinet mode: the cabinet's lowest point at 0, its middle front to back at 0 (and across, in 3-D: scene3d): its
+ *  boards moved to it. Its place in the system (Up, Back) is left as it was: Up is from its lowest point, whatever
+ *  its shape, so 0 still stands it on the cabinet below (or the floor). */
 function floorCab(d) {
   const b = boxOf(d);
-  if (!b) return;
+  if (!b) return false;
   // (and its middle, front to back, at 0)
   const y0 = b.y0,
     x0 = Math.round(((b.x0 + b.x1) / 2) * 100) / 100;
-  if (Math.abs(y0) < 0.05 && Math.abs(x0) < 0.05) return;
+  if (Math.abs(y0) < 0.05 && Math.abs(x0) < 0.05) return false;
   shiftDesign(d, -x0, -y0);
-  for (const q of ownPlaces(d)) {
-    q.y = Math.round(((+q.y || 0) + y0) * 100) / 100;
-    q.x = Math.round(((+q.x || 0) + x0) * 100) / 100;
+  // (where it stands in the system, its Up and Back, stays as last set: a cabinet reshaped still stands on the one
+  // below it, its new lowest point there)
+  return true;
+}
+/** a shaped brace whose outline was left behind when its cabinet was moved (before the move took outlines along): its
+ *  outline, and the holes in it, put back in its box (x0-x1, y0-y1), which did move */
+function slatsBack(d) {
+  for (const sl of (d && d.slats) || []) {
+    if (!Array.isArray(sl.poly) || sl.poly.length < 3 || sl.x0 == null || sl.y0 == null) continue;
+    const xs = sl.poly.map((q) => q[0]),
+      ys = sl.poly.map((q) => q[1]),
+      dx = Math.min(sl.x0, sl.x1) - Math.min(...xs),
+      dy = Math.min(sl.y0, sl.y1) - Math.min(...ys),
+      w = Math.max(...xs) - Math.min(...xs),
+      h = Math.max(...ys) - Math.min(...ys);
+    // (only a plain shift: the same size as its box, somewhere else)
+    if (
+      (Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05) ||
+      Math.abs(w - Math.abs(sl.x1 - sl.x0)) > 0.5 ||
+      Math.abs(h - Math.abs(sl.y1 - sl.y0)) > 0.5
+    )
+      continue;
+    const r = (v) => Math.round(v * 100) / 100;
+    sl.poly = sl.poly.map(([x, y]) => [r(x + dx), r(y + dy)]);
+    for (const hl of d.holes || [])
+      if (hl.sid === sl.id && Array.isArray(hl.pts)) hl.pts = hl.pts.map(([x, y]) => [r(x + dx), r(y + dy)]);
   }
-  if (d.pendingPlace) {
-    d.pendingPlace.y = (+d.pendingPlace.y || 0) + y0;
-    d.pendingPlace.x = (+d.pendingPlace.x || 0) + x0;
+}
+/** a cabinet with one copy: where it stands across the room all in its Off centre (the copy's own Across folded in),
+ *  so the panel's Off centre is where it is */
+function foldAcross(d) {
+  if (!d || !Array.isArray(d.places) || d.places.length !== 1) return;
+  const q = d.places[0],
+    z = +q.z || 0;
+  if (!z) return;
+  const sim = simOf(d, q);
+  d.off = Math.round(((+d.off || 0) + z) * 100) / 100;
+  q.z = 0;
+  if (sim) {
+    sim.z = Math.round(((+sim.z || 0) - z) * 100) / 100;
+    sim.of = placeSig(d, q);
   }
 }
 function changed() {
   if (VIEW) return void (VIEW.want.changed = true); // (a flat view's boards: after they are written back)
   sliding = false;
+  foldAcross(design);
+  for (const c of proj.cabs) if (c && c !== design) foldAcross(c);
+  slatsBack(design);
+  for (const c of proj.cabs) if (c && c !== design) slatsBack(c);
   syncArcsIn(design);
   syncDrivers();
   if (appMode() === 'cabinet') floorCab(design);
@@ -280,21 +324,18 @@ function changed() {
     carryFills(); // (a fill goes with its cabinet when that is moved)
   } catch (e) {}
   regenAutoPaths();
+  const rs = sideRefreshes;
   analyse();
   draw();
-  refreshSide();
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    LS.set('shl.design', JSON.stringify(design));
-    saveProject();
-  }, 400);
+  if (sideRefreshes === rs) refreshSide(); // (the solve redraws it when it finishes: not twice)
+  physSoon(); // (System mode: anything now left unheld falls: 37-physics.js)
+  saveSoon();
   renderCabTabs();
 }
 // closing or reloading the page inside the save's 0.4 s wait still saves the last change
 window.addEventListener('pagehide', () => {
   if (!design) return;
   clearTimeout(saveTimer);
-  LS.set('shl.design', JSON.stringify(design));
   saveProject();
 });
 function liveChanged() {

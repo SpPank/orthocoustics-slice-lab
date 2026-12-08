@@ -460,28 +460,526 @@ function flatOutlines() {
     // (a sloped board is in the view only where it crosses the slice: the 3-D board keeps its own shape)
     // (the Top view's outside, when a corner of it is bevelled: the boards it doesn't show, the top and bottom, are cut
     // to it too, so a rounded corner runs through them)
+    // (each point back in the model, its round's NURBS arc with it: the 3-D views draw that exact)
+    const toModel = (q) =>
+      HG.nurbs.mapPts(HG.withRabbets(q.id, HG.panelOutline(q, vd.t)), ([x, y]) => {
+        const m = viewStraight(fv, q.id, viewInv(fv, x, y));
+        return [m.z, m.a];
+      });
     if (ax === 'x' && vd.panels.some((q) => q.bev && Object.values(q.bev).some((b) => b && b.mm > 0))) {
-      const pts = vd.panels
-        .filter((r) => !r._sloped)
-        .flatMap((q) =>
-          HG.withRabbets(q.id, HG.panelOutline(q, vd.t)).map((p) => {
-            const m = viewStraight(fv, q.id, viewInv(fv, p.x, p.y));
-            return [m.z, m.a];
-          }),
-        );
+      const pts = vd.panels.filter((r) => !r._sloped).flatMap(toModel);
       if (pts.length > 2) out.plan = window.Horn3D.hull(pts);
     }
-    for (const q of vd.panels.filter((r) => !r._sloped))
-      out[ax].set(
-        q.id,
-        HG.withRabbets(q.id, HG.panelOutline(q, vd.t)).map((p) => {
-          const m = viewStraight(fv, q.id, viewInv(fv, p.x, p.y));
-          return [m.z, m.a];
-        }),
-      );
+    for (const q of vd.panels.filter((r) => !r._sloped)) out[ax].set(q.id, toModel(q));
+    // (a board sloped across the Front view, a bottom running down to the back: the view cuts it at a slant, thicker.
+    // Its outline as it is built level at its first end's height: across the width as far as the view runs it, its
+    // own thickness, the view's rounds on its corners true circles; the 3-D board is turned to its slope after, so
+    // its rounds run its whole length, round in its own section like the side panels')
+    if (ax === 'y')
+      for (const q of vd.panels.filter((r) => r._sloped)) {
+        const p = design.panels.find((r) => r.id === q.id);
+        if (!p) continue;
+        const m = (x, y) => {
+            const r = viewStraight(fv, q.id, viewInv(fv, x, y));
+            return [r.z, r.a];
+          },
+          L = Math.hypot(q.x2 - q.x1, q.y2 - q.y1) || 1,
+          e1 = m(q.x1, q.y1),
+          e2 = m(q.x2, q.y2),
+          up = m(q.x1 - (q.y2 - q.y1) / L, q.y1 + (q.x2 - q.x1) / L)[1] - e1[1], // (where its + face is)
+          // (the level board's own + face: up when it runs toward +z)
+          same = Math.sign(up) === Math.sign(e2[0] - e1[0]),
+          bev = q.bev
+            ? Object.fromEntries(
+                Object.entries(q.bev).map(([k, b]) => [same ? k : k[0] + (k[1] === '+' ? '-' : '+'), b]),
+              )
+            : null,
+          lvl = { x1: e1[0], y1: p.y1, x2: e2[0], y2: p.y1, t: p.t || design.t, ...(bev ? { bev } : {}) };
+        (out.yl = out.yl || new Map()).set(
+          q.id,
+          HG.nurbs.mapPts(HG.panelOutline(lvl, lvl.t), (v) => v),
+        );
+      }
   }
   HG.computeJoints(design); // (the corner cuts are kept per design: the model's again)
   return out;
+}
+/** the cabinet's outside corners where a side panel's rounded edges meet a corner rounded in the side view: there the
+ *  boards are each rounded on their own and meet in steps. The true shape is what a round-over bit of the side's round
+ *  (p) cuts running round the side view's outline: at depth q into the side's round the outline is shrunk by
+ *  δ = p − √(p² − q²), its straight edges moved in by δ and its corner arc (radius r, centre C) made r − δ about the
+ *  same centre. With r = p that is the ball (a sphere); a larger corner a smooth torus patch; a smaller one the arc
+ *  closes and the two rounds meet in a mitre. Near each such corner everything of the boards outside that shape is
+ *  cut away (triangles cut on the zone's planes, split finer where they cross the shape, what reaches out put on it),
+ *  and the corner's patch is added, exact at every point. hl: the side view's outline with its rounds; plan: the Top
+ *  view's (or none) */
+/** roundCorners3, kept: it takes ~0.3 s and gives the same as long as the cabinet's own shape, its outline and what
+ *  is drawn of it do; moving or copying the cabinet (System mode) changes none of that */
+var roundKept = null,
+  rcObjCache = null; // (each board's rounded result, by its mesh: roundCorners3)
+function roundCornersKept(objs, hl, W, t, plan) {
+  const strip = { ...design };
+  for (const f of [
+    'places',
+    'pendingPlace',
+    'off',
+    'copies',
+    'copyGap',
+    'pans',
+    'turn',
+    'tilt',
+    'hidden',
+    'name',
+    'cam',
+  ])
+    delete strip[f];
+  const key = JSON.stringify([
+      strip,
+      hl,
+      W,
+      t,
+      plan,
+      appMode(),
+      SLICE_OFF,
+      ONE_COPY,
+      copyOffsets3(design),
+      objs.map((o) => [o.key, o.color, o.edge, o.alpha, o.sel, o.mesh.t.length]),
+    ]),
+    n = objs.length;
+  // (copies of the meshes, kept and given out: what comes after, the shaping of turned boards, changes them in place)
+  const cl = (m) =>
+    Object.assign(Object.create(Object.getPrototypeOf(m)), m, { t: m.t.slice(), l: m.l && m.l.slice() });
+  if (roundKept && roundKept.key === key) {
+    roundKept.meshes.forEach((m, i) => (objs[i].mesh = cl(m)));
+    objs.push(...roundKept.added.map((o) => ({ ...o, mesh: cl(o.mesh) })));
+    return;
+  }
+  roundCorners3(objs, hl, W, t, plan);
+  // (only when it kept the objects it was given, in order, and added after them)
+  if (objs.length >= n)
+    roundKept = {
+      key,
+      meshes: objs.slice(0, n).map((o) => cl(o.mesh)),
+      added: objs.slice(n).map((o) => ({ ...o, mesh: cl(o.mesh) })),
+    };
+}
+/** the round-over's shape near each corner (roundCorners3's corners K) for the exact surfaces (nurbs3d.js): every
+ *  board's surfaces there cut to it on the GPU (mesh.zones), and its skin added to the side panel as NURBS patches,
+ *  exact: the arc swept in (a torus patch, the ball when the corner's round r is the side's p), and the two rounds
+ *  along its edges up to the zone's ends (where r < p, up to the mitre where they meet once the arc has closed) */
+function roundSkin(objs, corners) {
+  const NB = window.Horn3D.Nurbs;
+  if (!NB) return;
+  const zones = corners.map((K) => ({
+    C: K.C,
+    r: K.r,
+    p: K.p,
+    n1: K.n1,
+    n2: K.n2,
+    u1: K.u1,
+    u2: K.u2,
+    nz: K.nz,
+    Xe: K.Xe,
+    L: K.L,
+  }));
+  for (const o of objs) if (/^(panel|side):/.test(o.key) && o.mesh.parts) o.mesh.zones = zones;
+  // (the round's arc in (ρ, depth into the side's round) from angle a0 to a1: centre (r - p, 0), radius p)
+  const parc = (K, a0, a1) => {
+    const h = (a1 - a0) / 2,
+      cr = K.r - K.p,
+      m = K.p / Math.cos(h);
+    return [
+      [cr + K.p * Math.cos(a0), K.p * Math.sin(a0), 1],
+      [cr + m * Math.cos(a0 + h), m * Math.sin(a0 + h), Math.cos(h)],
+      [cr + K.p * Math.cos(a1), K.p * Math.sin(a1), 1],
+    ];
+  };
+  // (a point of the model from (ρ, depth) along unit direction d in the side view, moved by o there)
+  const pt = (K, q, d, o) => [K.Xe + K.nz * q[1], K.C[0] + q[0] * d[0] + o[0], K.C[1] + q[0] * d[1] + o[1]];
+  for (const K of corners) {
+    const o = objs.find((q) => q.key === 'side:' + K.side);
+    if (!o || !o.mesh.parts) continue;
+    const list = [],
+      th = Math.acos(Math.max(-1, Math.min(1, K.n1[0] * K.n2[0] + K.n1[1] * K.n2[1]))),
+      ct = Math.cos(th / 2),
+      mid = [(K.n1[0] + K.n2[0]) / (1 + Math.cos(th)), (K.n1[1] + K.n2[1]) / (1 + Math.cos(th))],
+      // (where the arc closes: ρ = 0)
+      am = K.r >= K.p ? Math.PI / 2 : Math.acos(Math.max(-1, Math.min(1, (K.p - K.r) / K.p))),
+      Z = [0, 0];
+    // the corner: ρ times the side view's directions from n1 to n2 (a NURBS arc too), swept in
+    if (am > 1e-6) {
+      const A = parc(K, 0, am),
+        D = [
+          [K.n1, 1],
+          [mid, ct],
+          [K.n2, 1],
+        ],
+        C = [];
+      for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) C.push([...pt(K, A[j], D[i][0], Z), A[j][2] * D[i][1]]);
+      list.push({ C, g: 2 });
+    }
+    // the rounds along the two edges, from the zone's end to the arc (or the mitre)
+    const strip = (A, d, o0, endDir) => {
+      const C = [];
+      for (const row of [0, 1, 2])
+        for (let i = 0; i < 3; i++) {
+          const a = pt(K, A[i], d, o0),
+            b = pt(K, A[i], endDir, Z);
+          C.push(
+            row === 0 ? [...a, A[i][2]] : row === 2 ? [...b, A[i][2]] : [...a.map((v, k) => (v + b[k]) / 2), A[i][2]],
+          );
+        }
+      list.push({ C, g: 1 });
+    };
+    const back1 = [-K.L * K.u1[0], -K.L * K.u1[1]],
+      back2 = [K.L * K.u2[0], K.L * K.u2[1]];
+    if (am > 1e-6) {
+      const A = parc(K, 0, am);
+      strip(A, K.n1, back1, K.n1);
+      strip(A, K.n2, back2, K.n2);
+    }
+    if (am < Math.PI / 2 - 1e-6) {
+      // (past where the arc closed: each round on to the line where the two meet)
+      const A = parc(K, am, Math.PI / 2);
+      strip(A, K.n1, back1, mid);
+      strip(A, K.n2, back2, mid);
+    }
+    const sk = NB.skin(list);
+    o.mesh.parts = [...o.mesh.parts, sk];
+  }
+}
+function roundCorners3(objs, hl, W, t, plan) {
+  if (!plan || hl.length < 3) return;
+  // the square outline: the boards with their ends as cut, no rounds
+  const sq = window.Horn3D.hull(
+    design.panels.filter((p) => !p.arc).flatMap((p) => HG.panelQuad(p, p.t || t).map((v) => [v.x, v.y])),
+  );
+  if (sq.length < 3) return;
+  // (the distance from point V along unit direction b to the rounded outline's edge, or Infinity)
+  const ray = (V, b) => {
+    let best = Infinity;
+    hl.forEach((A, i) => {
+      const B = hl[(i + 1) % hl.length],
+        ex = B[0] - A[0],
+        ey = B[1] - A[1],
+        den = b[0] * ey - b[1] * ex;
+      if (Math.abs(den) < 1e-12) return;
+      const s = ((A[0] - V[0]) * ey - (A[1] - V[1]) * ex) / den,
+        u = ((A[0] - V[0]) * b[1] - (A[1] - V[1]) * b[0]) / den;
+      if (s >= -1e-9 && u >= -1e-9 && u <= 1 + 1e-9) best = Math.min(best, s);
+    });
+    return best;
+  };
+  // (the outline's winding, for each edge's outward side)
+  const area = sq.reduce((a, P, i) => {
+      const Q = sq[(i + 1) % sq.length];
+      return a + P[0] * Q[1] - Q[0] * P[1];
+    }, 0),
+    ccw = area > 0,
+    xs = sq.map((P) => P[0]),
+    xMid = (Math.min(...xs) + Math.max(...xs)) / 2,
+    corners = [],
+    // (the Top view outline across the middle: its full depth, the side's rounds measured in from it)
+    mid = sliceAt(plan, W / 2) || [Math.min(...xs), Math.max(...xs)];
+  sq.forEach((V, i) => {
+    const Pv = sq[(i + sq.length - 1) % sq.length],
+      Nx = sq[(i + 1) % sq.length],
+      d1 = [V[0] - Pv[0], V[1] - Pv[1]],
+      d2 = [Nx[0] - V[0], Nx[1] - V[1]],
+      l1 = Math.hypot(...d1),
+      l2 = Math.hypot(...d2);
+    if (l1 < 1e-6 || l2 < 1e-6) return;
+    const u1 = [d1[0] / l1, d1[1] / l1],
+      u2 = [d2[0] / l2, d2[1] / l2],
+      // (outward normals of the two edges meeting at V)
+      n1 = ccw ? [u1[1], -u1[0]] : [-u1[1], u1[0]],
+      n2 = ccw ? [u2[1], -u2[0]] : [-u2[1], u2[0]],
+      bl = Math.hypot(n1[0] + n2[0], n1[1] + n2[1]);
+    if (bl < 1e-6) return;
+    const b = [-(n1[0] + n2[0]) / bl, -(n1[1] + n2[1]) / bl], // (into the box, halfway between the faces)
+      sinH = Math.max(0.05, -(b[0] * n1[0] + b[1] * n1[1])), // (sin of half the corner's inside angle)
+      d = ray(V, b);
+    if (!isFinite(d) || d < 0.5) return; // (a sharp corner in the side view)
+    const r = d / (1 / sinH - 1);
+    if (!(r > 0.5) || r > 1000) return;
+    const C = [V[0] + (b[0] * r) / sinH, V[1] + (b[1] * r) / sinH];
+    // each side panel: its edge rounded there too (its Top view outline in from the square by the round, p)
+    for (const [z0, nz] of [
+      [-t, -1],
+      [W + t, 1],
+    ]) {
+      const sl = sliceAt(plan, z0 - nz * 1e-4);
+      if (!sl) continue;
+      const p = Math.min(V[0] > xMid ? mid[1] - sl[1] : sl[0] - mid[0], 2 * t);
+      if (!(p > 0.5)) continue;
+      corners.push({ C, r, p, n1, n2, u1, u2, nz, Xe: z0 - nz * p, L: r / sinH + p + 2, side: nz < 0 ? 'a' : 'b' });
+    }
+  });
+  if (!corners.length) return;
+  roundSkin(objs, corners);
+  const eps = 1e-7,
+    dot2 = (a, b) => a[0] * b[0] + a[1] * b[1],
+    // (depth into the side's round, and how far in the outline is there)
+    depth = (v, K) => (v[0] - K.Xe) * K.nz,
+    shrink = (q, K) => (q <= 0 ? 0 : q >= K.p ? K.p : K.p - Math.sqrt(K.p * K.p - q * q)),
+    // (how far point v is inside the outline shrunk for its depth: below 0 outside the shape)
+    margin = (v, K) => {
+      // (written out: run for every point the corners test)
+      const w0 = v[1] - K.C[0],
+        w1 = v[2] - K.C[1],
+        s = shrink(depth(v, K), K);
+      let m = Math.min(K.r - (w0 * K.n1[0] + w1 * K.n1[1]), K.r - (w0 * K.n2[0] + w1 * K.n2[1]));
+      if (w0 * K.u1[0] + w1 * K.u1[1] >= 0 && -(w0 * K.u2[0] + w1 * K.u2[1]) >= 0)
+        m = Math.min(m, K.r - Math.sqrt(w0 * w0 + w1 * w1));
+      return m - s;
+    },
+    // (where edge a-b crosses a plane: worked out the same whichever way round the edge is taken, so the
+    // triangles on both sides of it get the very same point)
+    cut = (a, b, sa, sb) => {
+      let k = 0;
+      while (k < 3 && a[k] === b[k]) k++;
+      if (k < 3 && a[k] > b[k]) [a, b, sa, sb] = [b, a, sb, sa];
+      const f = sa / (sa - sb);
+      return a.map((x, j) => x + (b[j] - x) * f);
+    },
+    // (polygon poly split by plane s(v) = 0: [the part where s ≥ 0, the rest], either null when empty)
+    split = (poly, s0) => {
+      const s = poly.map(s0);
+      if (s.every((x) => Math.abs(x) <= eps)) return [null, poly]; // (lying in the plane: a board's inside face)
+      if (s.every((x) => x >= -eps)) return [poly, null];
+      if (s.every((x) => x <= eps)) return [null, poly];
+      const P = [],
+        Q = [];
+      poly.forEach((v, i) => {
+        const j = (i + 1) % poly.length;
+        if (s[i] >= -eps) P.push(v);
+        if (s[i] <= eps) Q.push(v);
+        if ((s[i] > eps && s[j] < -eps) || (s[i] < -eps && s[j] > eps)) {
+          const x = cut(v, poly[j], s[i], s[j]);
+          P.push(x);
+          Q.push(x);
+        }
+      });
+      return [P.length >= 3 ? P : null, Q.length >= 3 ? Q : null];
+    },
+    // (a triangle crossing into the skin: its longest edge halved until it is short, the parts reaching the skin
+    // dropped, the rest kept; inside the boards, hidden by the skin)
+    refine = (a, b, c, K, acc) => {
+      const ma = margin(a, K),
+        mb = margin(b, K),
+        mc = margin(c, K);
+      if (ma >= 0.3 && mb >= 0.3 && mc >= 0.3) return acc.push([a, b, c]);
+      const d = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]),
+        e0 = d(a, b),
+        e1 = d(b, c),
+        e2 = d(c, a),
+        k = e0 >= e1 && e0 >= e2 ? 0 : e1 >= e2 ? 1 : 2,
+        ek = k === 0 ? e0 : k === 1 ? e1 : e2,
+        lim = 0.3 - 2 * ek;
+      if (ek <= K.h || (ma < lim && mb < lim && mc < lim)) return;
+      if (k === 1) return refine(b, c, a, K, acc);
+      if (k === 2) return refine(c, a, b, K, acc);
+      const m = new Array(a.length);
+      for (let j = 0; j < a.length; j++) m[j] = (a[j] + b[j]) / 2;
+      refine(a, m, c, K, acc);
+      refine(m, b, c, K, acc);
+    },
+    // the outline at depth q into the side's round, across the zone: [w (from C), normal (2-D)] from the zone's end
+    // along edge 1, round the corner (its arc shrunk, or where the two edges meet once it has closed), to its end
+    // along edge 2. nf: the arc's steps
+    profile = (q, K, nf) => {
+      const s = shrink(q, K),
+        R = K.r - s,
+        P = [];
+      let T1, T2;
+      if (R >= 0) ((T1 = [K.n1[0] * R, K.n1[1] * R]), (T2 = [K.n2[0] * R, K.n2[1] * R]));
+      else {
+        // (the two edges moved in by s meet: w·n1 = w·n2 = R)
+        const det = K.n1[0] * K.n2[1] - K.n1[1] * K.n2[0];
+        T1 = T2 = [(R * K.n2[1] - R * K.n1[1]) / det, (K.n1[0] * R - K.n2[0] * R) / det];
+      }
+      const a1 = -K.L - dot2(T1, K.u1),
+        a2 = -K.L + dot2(T2, K.u2);
+      P.push([[T1[0] + a1 * K.u1[0], T1[1] + a1 * K.u1[1]], K.n1]);
+      P.push([T1, K.n1]);
+      for (let j = 1; j < nf; j++) {
+        const f = (K.sg * K.th * j) / nf,
+          dy = K.n1[0] * Math.cos(f) - K.n1[1] * Math.sin(f),
+          dz = K.n1[0] * Math.sin(f) + K.n1[1] * Math.cos(f);
+        P.push([R >= 0 ? [dy * R, dz * R] : T1, [dy, dz]]);
+      }
+      P.push([T2, K.n2]);
+      P.push([[T2[0] - a2 * K.u2[0], T2[1] - a2 * K.u2[1]], K.n2]);
+      return P;
+    };
+  for (const K of corners) {
+    K.h = Math.min(K.r, K.p) / 8;
+    K.th = Math.acos(Math.max(-1, Math.min(1, dot2(K.n1, K.n2))));
+    K.sg = K.n1[0] * K.n2[1] - K.n1[1] * K.n2[0] < 0 ? -1 : 1;
+    K.nf = Math.max(2, Math.ceil((K.th / (Math.PI / 2)) * 16));
+    // (the zone's three planes: the side's round begins; back along each edge as far as the zone reaches)
+    K.planes = [
+      (v) => depth(v, K),
+      (v) => (v[1] - K.C[0]) * K.u1[0] + (v[2] - K.C[1]) * K.u1[1] + K.L,
+      (v) => -((v[1] - K.C[0]) * K.u2[0] + (v[2] - K.C[1]) * K.u2[1]) + K.L,
+    ];
+    // (the side face's part in the zone: inside the outline shrunk by the whole round, as half-planes)
+    const top = profile(K.p, K, K.nf);
+    K.cap = [];
+    top.slice(0, -1).forEach(([a], i) => {
+      const b = top[i + 1][0],
+        l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (l < 1e-9) return;
+      const n = [(b[1] - a[1]) / l, (a[0] - b[0]) / l],
+        // (pointing in: the side the outline's other points are on, it being convex)
+        sgn = top.reduce((s, [w]) => s + n[0] * (w[0] - a[0]) + n[1] * (w[1] - a[1]), 0) >= 0 ? 1 : -1;
+      K.cap.push((v) => sgn * (n[0] * (v[1] - K.C[0] - a[0]) + n[1] * (v[2] - K.C[1] - a[1])));
+    });
+  }
+  const changed = new Set();
+  // (each board's result kept, by the corners and the board's own mesh: a driver moved on the baffle changes only the
+  // baffle, so only it is worked again)
+  const cKey = JSON.stringify([
+      hl,
+      W,
+      t,
+      plan,
+      corners.map((K) => [K.C, K.r, K.p, K.n1, K.n2, K.nz, K.Xe, K.L, K.side]),
+    ]),
+    hashT = (a) => {
+      let h = 2166136261 >>> 0;
+      for (let i = 0; i < a.length; i++) h = Math.imul(h ^ ((a[i] * 1000) | 0), 16777619) >>> 0;
+      return h.toString(36) + ':' + a.length;
+    },
+    done = new Set();
+  rcObjCache = rcObjCache || new Map();
+  for (const o of objs) {
+    if (!/^(panel|side):/.test(o.key)) continue;
+    o._rk = cKey + '|' + o.key + '|' + hashT(o.mesh.t);
+    const hit = rcObjCache.get(o._rk);
+    if (hit) {
+      o.mesh.t = hit.t.slice();
+      if (hit.l) o.mesh.l = hit.l.slice();
+      done.add(o);
+    }
+  }
+  for (const o of objs) {
+    if (!/^(panel|side):/.test(o.key) || done.has(o)) continue;
+    const src = o.mesh.t,
+      acc = [];
+    let any = false;
+    for (let i = 0; i + 17 < src.length; i += 18) {
+      const tri = [0, 6, 12].map((j) => Array.from(src.slice(i + j, i + j + 6)));
+      let pcs = [{ p: tri, K: null }];
+      for (const K of corners) {
+        const next = [];
+        for (const pc of pcs) {
+          if (pc.K) {
+            next.push(pc);
+            continue;
+          }
+          let cand = [pc.p];
+          for (const s0 of K.planes) {
+            const c2 = [];
+            for (const poly of cand) {
+              const [P, Q] = split(poly, s0);
+              if (Q) next.push({ p: Q, K: null });
+              if (P) c2.push(P);
+            }
+            cand = c2;
+          }
+          for (const poly of cand) next.push({ p: poly, K });
+        }
+        pcs = next;
+      }
+      for (let { p, K } of pcs) {
+        if (K) any = true;
+        if (K && p.every((v) => Math.abs(depth(v, K) - K.p) < 1e-3)) {
+          // (on the side face: cut to the outline shrunk by the round)
+          for (const s0 of K.cap) p = p && split(p, s0)[0];
+          if (!p) continue;
+          K = null;
+        }
+        for (let k = 1; k + 1 < p.length; k++) {
+          const f3 = [p[0], p[k], p[k + 1]];
+          if (!K) {
+            acc.push(...f3);
+            continue;
+          }
+          const fine = [];
+          refine(...f3, K, fine);
+          for (const g of fine) acc.push(...g.map((v) => v.slice()));
+        }
+      }
+    }
+    if (!any) continue;
+    const out = new Array(acc.length * 6);
+    let n = 0;
+    for (const v of acc) for (let j = 0; j < 6; j++) out[n++] = v[j];
+    o.mesh.t = out;
+    changed.add(o);
+  }
+  // each corner's skin, on its side panel: the outline swept in from where the side's round begins to the side face,
+  // shrinking as the round goes in; each point and its normal exact
+  for (const K of corners) {
+    const o = objs.find((q) => q.key === 'side:' + K.side);
+    if (!o || done.has(o)) continue;
+    const N = 16,
+      rows = [];
+    for (let i = 0; i <= N; i++) {
+      const ps = ((Math.PI / 2) * i) / N,
+        q = K.p * Math.sin(ps),
+        c = K.p * Math.cos(ps),
+        X = K.Xe + K.nz * q;
+      rows.push(
+        profile(q, K, K.nf).map(([w, n]) => [
+          X,
+          K.C[0] + w[0],
+          K.C[1] + w[1],
+          (K.nz * q) / K.p,
+          (n[0] * c) / K.p,
+          (n[1] * c) / K.p,
+        ]),
+      );
+    }
+    const T = o.mesh.t,
+      tri = (a, b, c) => {
+        const n = [
+            (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]),
+            (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]),
+            (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]),
+          ],
+          l = Math.hypot(...n);
+        if (l < 1e-9) return;
+        // (facing out, the way the shape's normal points)
+        const V =
+          n[0] * (a[3] + b[3] + c[3]) + n[1] * (a[4] + b[4] + c[4]) + n[2] * (a[5] + b[5] + c[5]) > 0
+            ? [a, b, c]
+            : [a, c, b];
+        for (const v of V) T.push(...v);
+      };
+    for (let i = 0; i < N; i++)
+      for (let j = 0; j + 1 < rows[i].length; j++) {
+        tri(rows[i][j], rows[i][j + 1], rows[i + 1][j + 1]);
+        tri(rows[i][j], rows[i + 1][j + 1], rows[i + 1][j]);
+      }
+    changed.add(o);
+  }
+  // (their edges again, as they now are: the steps' are gone with them)
+  for (const o of changed) o.mesh.l = window.Horn3D.featureEdges(o.mesh.t);
+  // (kept for next time: the result, or, untouched by any corner, that it was left as it is)
+  for (const o of objs)
+    if (o._rk && !done.has(o)) {
+      rcObjCache.set(o._rk, { t: o.mesh.t.slice(), l: changed.has(o) ? o.mesh.l.slice() : null });
+      if (rcObjCache.size > 96) rcObjCache.delete(rcObjCache.keys().next().value);
+    }
+}
+/** a view's cut c ({F, lean}) across z at height y: sliceAt, each bound moved by the cut's lean (a Top view's cut
+ *  following a leaning face: scene3dOnce's leanCab) */
+function leanSlice(c, z, y) {
+  const r = sliceAt(c.F, z),
+    L = c.lean;
+  return r && L ? [r[0] + L[0] * (y - L[1]), r[1] + L[2] * (y - L[3])] : r;
 }
 /** where width position z crosses outline F ([[z, a], ...], convex): [lo, hi] along a, or null */
 function sliceAt(F, z) {
@@ -516,6 +1014,41 @@ function convex(q) {
  *  what the Top and Front views show of it there (cons: [{F, k}], k 0 the view along x, 1 along y), so their
  *  round-overs and joints show; z0..z1 where no view says. Stretches no view cuts are plain boards (with their holes). */
 function solid3d(base, cons, z0, z1, hs, zlim) {
+  const m = solid3dTris(base, cons, z0, z1, hs, zlim);
+  // and the same solid exact, for the GPU (nurbs3d.js): the outline and the views' cuts as their lines and NURBS arcs
+  // (a board with holes stays as triangles)
+  if ((hs && hs.length) || !m.t.length || !window.Horn3D.Nurbs) return m;
+  let a = z0,
+    b = z1;
+  if (cons.length) {
+    a = Math.max(...cons.map((c) => Math.min(...c.F.map((v) => v[0]))));
+    b = Math.min(...cons.map((c) => Math.max(...c.F.map((v) => v[0]))));
+  }
+  if (zlim) {
+    a = Math.max(a, zlim[0]);
+    b = Math.min(b, zlim[1]);
+  }
+  if (!(b - a >= 0.01)) return m;
+  try {
+    const NU = HG.nurbs,
+      spec = {
+        base: NU.segs(base),
+        z0: a,
+        z1: b,
+        cons: cons.map((c) => ({ k: c.k, segs: NU.segs(c.F), relax: c.relax, lean: c.k === 0 ? c.lean : null })),
+        innerY: base.innerY,
+      };
+    m.parts = [Object.assign(window.Horn3D.Nurbs.part(spec), { spec })];
+  } catch (e) {
+    console.warn('NURBS part', e);
+  }
+  return m;
+}
+/** a cut outline ([[z, a], ...]) moved across the width by o, its arcs with it */
+function shiftF(F, o) {
+  return o ? HG.nurbs.mapPts(F, ([z, a]) => [z + o, a]) : F;
+}
+function solid3dTris(base, cons, z0, z1, hs, zlim) {
   const H3 = window.Horn3D;
   if (cons.length) {
     z0 = Math.max(...cons.map((c) => Math.min(...c.F.map((v) => v[0]))));
@@ -561,36 +1094,56 @@ function solid3d(base, cons, z0, z1, hs, zlim) {
     hi = [0, 1].map((k) => Math.max(...base.map((v) => v[k])));
   /** the board's section at z as the views cut it there: {full, ring} */
   const sect = (z, zr) => {
-    const box = [
-        [-Infinity, Infinity],
-        [-Infinity, Infinity],
-      ],
-      fit = [null, null]; // (the cabinet's outside, a rounded corner of it: the board's profile scaled into it, not cut)
+    // (each cut's bounds at height y: a Top view's cut along x leans with the faces it follows, c.lean)
+    const cuts = [[], []],
+      fits = [null, null]; // (the cabinet's outside, a rounded corner of it: the board's profile scaled into it, not cut)
+    let tan = 0; // (and a sloped board's points moved along its slope as they go, so its faces stay where they are)
     for (const c of cons) {
       let r = sliceAt(c.F, z) || [0, 0];
+      const L = c.k === 0 ? c.lean : null;
       if (c.fit) {
-        fit[c.k] = [Math.max(lo[c.k], r[0]), Math.min(hi[c.k], r[1])];
+        fits[c.k] = { r, L };
+        if (c.k === 0 && c.tan) tan = c.tan;
         continue;
       }
       // (relax: [lo, hi], that end of the view's cut not taken here: no board sits in it at this height)
       if (c.relax) r = [c.relax[0] ? -Infinity : r[0], c.relax[1] ? Infinity : r[1]];
-      box[c.k] = [Math.max(box[c.k][0], r[0]), Math.min(box[c.k][1], r[1])];
+      cuts[c.k].push({ r, L });
     }
+    const mv = (r, L, y) => (L ? [r[0] + L[0] * (y - L[1]), r[1] + L[2] * (y - L[3])] : r),
+      box = (k, y) => {
+        let b = [-Infinity, Infinity];
+        for (const { r, L } of cuts[k]) {
+          const m = mv(r, L, y);
+          b = [Math.max(b[0], m[0]), Math.min(b[1], m[1])];
+        }
+        return b;
+      },
+      fit = (k, y) => {
+        const F = fits[k];
+        if (!F) return null;
+        const m = mv(F.r, F.L, y);
+        return [Math.max(lo[k], m[0]), Math.min(hi[k], m[1])];
+      },
+      covers = (k, y) => {
+        const b = box(k, y),
+          f = fit(k, y);
+        return b[0] <= lo[k] + 0.01 && b[1] >= hi[k] - 0.01 && (!f || (f[0] <= lo[k] + 0.01 && f[1] >= hi[k] - 0.01));
+      };
     return {
-      full: [0, 1].every(
-        (k) =>
-          box[k][0] <= lo[k] + 0.01 &&
-          box[k][1] >= hi[k] - 0.01 &&
-          (!fit[k] || (fit[k][0] <= lo[k] + 0.01 && fit[k][1] >= hi[k] - 0.01)),
-      ),
-      ring: base.map((v) => [
-        zr,
-        ...[0, 1].map((k) => {
-          let q = v[k];
-          if (fit[k] && hi[k] - lo[k] > 1e-6) q = fit[k][0] + ((q - lo[k]) * (fit[k][1] - fit[k][0])) / (hi[k] - lo[k]);
-          return Math.min(Math.max(q, box[k][0]), Math.max(box[k][0], box[k][1]));
-        }),
-      ]),
+      // (a lean makes x's bounds change with height: whole at both the bottom and the top of the board)
+      full: covers(0, lo[1]) && covers(0, hi[1]) && covers(1, 0),
+      ring: base.map((v) => {
+        const B = [box(0, v[1]), box(1, 0)],
+          Fk = [fit(0, v[1]), fit(1, 0)],
+          f = [0, 1].map((k) =>
+            Fk[k] && hi[k] - lo[k] > 1e-6
+              ? Fk[k][0] + ((v[k] - lo[k]) * (Fk[k][1] - Fk[k][0])) / (hi[k] - lo[k])
+              : v[k],
+          ),
+          w = [f[0], Fk[1] ? f[1] : v[1] + (f[0] - v[0]) * tan];
+        return [zr, ...[0, 1].map((k) => Math.min(Math.max(w[k], B[k][0]), Math.max(B[k][0], B[k][1])))];
+      }),
     };
   };
   // (each step taken just before it (L) and just after it (R): a joint's step is a square shoulder, not a ramp
@@ -680,8 +1233,63 @@ function scene3dOnce() {
       ['y', 1],
     ]
       .filter(([ax]) => flat[ax].has(id))
-      .map(([ax, k]) => ({ F: flat[ax].get(id), k }))
-      .concat(flat.plan && id > 0 && !flat.x.has(id) ? [{ F: flat.plan, k: 0, fit: true }] : []);
+      .map(([ax, k]) => {
+        const F = flat[ax].get(id);
+        return { F, k, ...(k === 0 ? { lean: id < 0 ? leanCab(F) : leanOwn(id, F) } : {}) };
+      })
+      // (a sloped board's Front-view outline as it is built level: flatOutlines' yl)
+      .concat(flat.yl && flat.yl.has(id) && !flat.y.has(id) ? [{ F: flat.yl.get(id), k: 1, level: true }] : [])
+      .concat(
+        flat.plan && id > 0 && !flat.x.has(id)
+          ? [{ F: flat.plan, k: 0, fit: true, tan: slopeOf(id), lean: leanCab(flat.plan) }]
+          : [],
+      );
+  // The Top view is laid out at one height (the cabinet's middle): a cut it gives runs straight up and down from there.
+  // A face that leans (a back board sloping back toward its foot) would leave it: the cut leans with it instead.
+  // lean = [s_lo, y_lo, s_hi, y_hi]: the cut's low bound along x moved by s_lo (y - y_lo) at height y, its high one
+  // by s_hi (y - y_hi) (HornGeom's slope dx/dy of the face, and the height where the face is at the view's bound)
+  const hull0 = H3.hull(
+      design.panels.filter((p) => !p.arc).flatMap((p) => HG.panelOutline(p, design.t).map((v) => [v.x, v.y])),
+    ),
+    // (the cabinet's front (sg -1) or back (+1) face: its outline's longest upright edge facing that way)
+    faceOf = (sg) => {
+      let best = null;
+      hull0.forEach((A, i) => {
+        const B = hull0[(i + 1) % hull0.length],
+          dx = B[0] - A[0],
+          dy = B[1] - A[1],
+          L = Math.hypot(dx, dy);
+        if (L < 1 || Math.abs(dy) < 2 * Math.abs(dx) || sg * dy <= 0) return; // (outward x of a CCW hull's edge: dy)
+        if (!best || L > best.L) best = { A, s: dx / dy, L };
+      });
+      return best;
+    },
+    fFront = faceOf(-1),
+    fBack = faceOf(1),
+    leanAt = (f, P) => (!f || Math.abs(f.s) < 1e-9 ? [0, 0] : [f.s, f.A[1] + (P - f.A[0]) / f.s]),
+    // (a cut across the whole cabinet, the plan or a side panel's: its front bound on the front face, its back on the back)
+    leanCab = (F) => {
+      const as = F.map((v) => v[1]);
+      return [...leanAt(fFront, Math.min(...as)), ...leanAt(fBack, Math.max(...as))];
+    },
+    // (a board's own: both bounds lean with it, an upright board leaning)
+    leanOwn = (id, F) => {
+      const p = design.panels.find((q) => q.id === id);
+      if (!p || p.arc || Math.abs(p.y2 - p.y1) < 2 * Math.abs(p.x2 - p.x1)) return null;
+      const s = (p.x2 - p.x1) / (p.y2 - p.y1);
+      if (Math.abs(s) < 1e-9) return null;
+      const as = F.map((v) => v[1]),
+        ys = p.y1 + ((Math.min(...as) + Math.max(...as)) / 2 - p.x1) / s;
+      return [s, ys, s, ys];
+    };
+  // (a board's slope in the side view, rise over depth: the plan's fit moves its points along it, so a sloped board
+  // keeps its faces where the plan's rounded corners draw its ends in)
+  const slopeOf = (id) => {
+    const p = design.panels.find((q) => q.id === id);
+    if (!p || p.arc || Math.abs(p.x2 - p.x1) < 1e-6) return 0;
+    const s = (p.y2 - p.y1) / (p.x2 - p.x1);
+    return Math.abs(s) < 5 ? s : 0;
+  };
   // d.n drivers sit side by side across the width when they fit, otherwise one is drawn in the middle
   const across = (d) => {
     const n = Math.max(1, Math.round(d.n || 1)),
@@ -758,12 +1366,13 @@ function scene3dOnce() {
   for (const p of design.panels) {
     const hs = holes.get(p.id),
       // bevelled corners in 3-D (a board with driver holes keeps its four corners: the holes are cut from those)
-      q = HG.withRabbets(p.id, hs && hs.length ? HG.panelQuad(p, t) : HG.panelOutline(p, t)).map((v) => [v.x, v.y]);
+      // (as [x, y], each round's point keeping its NURBS arc: HornGeom.nurbs.mapPts)
+      q = HG.nurbs.mapPts(HG.withRabbets(p.id, hs && hs.length ? HG.panelQuad(p, t) : HG.panelOutline(p, t)), (v) => v);
     const cons = consOf(p.id),
       // a bevelled board's bevels run between the side panels' inside faces only (a port's mouth): where it runs on
       // under or into a side panel it stays square
       bev = !(hs && hs.length) && p.bev && Object.values(p.bev).some((b) => b && b.mm > 0),
-      sq = bev && HG.withRabbets(p.id, HG.panelOutline({ ...p, bev: null }, t)).map((v) => [v.x, v.y]);
+      sq = bev && HG.nurbs.mapPts(HG.withRabbets(p.id, HG.panelOutline({ ...p, bev: null }, t)), (v) => v);
     // (the side panels cover a free end's bevel square, a port's mouth: the bevel is between them; a bevel on the box's
     // outside corner, an end joined to another board, rounds them too)
     const joined = (e) => Object.keys(design.joints || {}).some((k) => k.split('|').includes(p.id + ':' + e)),
@@ -774,7 +1383,7 @@ function scene3dOnce() {
     const sl = !p.arc && !(hs && hs.length) && cons.some((c) => c.k === 1) && Math.abs(p.y2 - p.y1) > 0.5,
       th = sl ? Math.atan2(p.y2 - p.y1, p.x2 - p.x1) : 0,
       turnTo = (P, a) =>
-        P.map(([x, y]) => [
+        HG.nurbs.mapPts(P, ([x, y]) => [
           p.x1 + (x - p.x1) * Math.cos(a) - (y - p.y1) * Math.sin(a),
           p.y1 + (x - p.x1) * Math.sin(a) + (y - p.y1) * Math.cos(a),
         ]),
@@ -782,13 +1391,43 @@ function scene3dOnce() {
       sqL = sl && sq ? turnTo(sq, -th) : sq,
       // (and then, as it stands, the plan's rounded corners: its depth at each point across fitted into the plan's
       // there, as a level board's is)
-      planF = sl && cons.find((c) => c.fit),
+      // (the Top view's cut, a turned board's: fitted after turning; a fit to the plan if no Top view shows it)
+      planF = sl && (cons.find((c) => c.fit) || cons.find((c) => c.k === 0)),
       bx0 = Math.min(...q.map((v) => v[0])),
       bx1 = Math.max(...q.map((v) => v[0])),
       turnMesh = (m, o = 0) => {
         if (!sl) return m;
         const c = Math.cos(th),
           sn = Math.sin(th);
+        // (its exact surfaces: built level as its triangles were, turned by the part's own matrix, and cut to the
+        // plan in the model where they stand)
+        if (m.parts) {
+          const L2M = new Float64Array([
+              1,
+              0,
+              0,
+              0,
+              0,
+              c,
+              sn,
+              0,
+              0,
+              -sn,
+              c,
+              0,
+              0,
+              p.x1 - p.x1 * c + p.y1 * sn,
+              p.y1 - p.x1 * sn - p.y1 * c,
+              1,
+            ]),
+            mtr = cons
+              .filter((cc) => cc.k === 0)
+              .slice(0, 2)
+              .map((cc) => ({ k: 0, segs: HG.nurbs.segs(shiftF(cc.F, o)), lean: cc.lean }));
+          m.parts = m.parts.map((pp) =>
+            pp.spec ? Object.assign(window.Horn3D.Nurbs.part({ ...pp.spec, L2M, mtr }), { spec: pp.spec }) : pp,
+          );
+        }
         for (const [arr, st, nrm] of [
           [m.t, 6, true],
           [m.l, 3, false],
@@ -805,11 +1444,14 @@ function scene3dOnce() {
               arr[i + 5] = nx * sn + ny * c;
             }
             if (planF && bx1 - bx0 > 1e-6) {
-              const r = sliceAt(planF.F, arr[i] - o);
+              const r = leanSlice(planF, arr[i] - o, arr[i + 2]);
               if (r) {
                 const lo = Math.max(bx0, r[0]),
-                  hi = Math.min(bx1, r[1]);
-                arr[i + 1] = lo + ((arr[i + 1] - bx0) * (hi - lo)) / (bx1 - bx0);
+                  hi = Math.min(bx1, r[1]),
+                  nx = lo + ((arr[i + 1] - bx0) * (hi - lo)) / (bx1 - bx0);
+                // (moved along its slope, not straight back: it stays on its faces, its ends in the plan's)
+                arr[i + 2] += (nx - arr[i + 1]) * (Math.abs(c) > 0.2 ? sn / c : 0);
+                arr[i + 1] = nx;
               }
             }
           }
@@ -817,7 +1459,8 @@ function scene3dOnce() {
       };
     for (const o of copyOffsets3(design)) {
       // (built level, its length is not the plan's depth: the plan's rounded corners are left to the side panels)
-      const C = cons.filter((c) => !(sl && c.fit)).map((c) => ({ ...c, F: c.F.map(([z, a]) => [z + o, a]) })),
+      // (a turned board: only the Front view's cut while it is level; the Top view's cuts after, where it stands)
+      const C = cons.filter((c) => !sl || c.k === 1).map((c) => ({ ...c, F: shiftF(c.F, o) })),
         // (a board in a dado in a side panel runs into its groove, half the side panel's thickness)
         dd = (side) => ((flat.dados || []).some((q) => q.id === p.id && q.side === side) && !C.length ? t / 2 : 0),
         z0 = zRange(p)[0] + o - dd(-1), // (a board stopped short of a side panel: p.zr)
@@ -849,7 +1492,7 @@ function scene3dOnce() {
         key: 'panel:' + p.id,
         mesh: solid3d(
           b.pts.map((v) => [v.x, v.y]),
-          cons.map((c) => ({ ...c, F: c.F.map(([z, a]) => [z + o, a]) })),
+          cons.map((c) => ({ ...c, F: shiftF(c.F, o) })),
           zRange(p)[0] + o,
           zRange(p)[1] + o,
         ),
@@ -870,7 +1513,8 @@ function scene3dOnce() {
         xs = hl.map((p) => p[0]),
         ys = hl.map((p) => p[1]),
         [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-      return hl.map(([x, y]) => [
+      // (its rounds' arcs kept where nothing moves; a moved point is found off its arc and drawn straight)
+      return HG.nurbs.mapPts(hl, ([x, y]) => [
         x <= x0 + 0.5 ? x - (ex[0] || 0) : x >= x1 - 0.5 ? x + (ex[1] || 0) : x,
         y <= y0 + 0.5 ? y - (ey[0] || 0) : y >= y1 - 0.5 ? y + (ey[1] || 0) : y,
       ]);
@@ -935,8 +1579,10 @@ function scene3dOnce() {
         const m = new H3.Mesh(),
           inner = bands.slice(1).map((b) => b.y0);
         for (const b of bands) {
+          const cb = clipY(base, b.y0, b.y1);
+          cb.innerY = inner; // (where two bands meet: no face, for the exact surfaces either)
           const part = solid3d(
-            clipY(base, b.y0, b.y1),
+            cb,
             cons.map((c) => (c.k === 0 ? { ...c, relax: b.rl } : c)),
             x0,
             x1,
@@ -948,6 +1594,7 @@ function scene3dOnce() {
             if (inner.some((y) => y3.every((v) => Math.abs(v - y) < 1e-6))) continue; // (where two bands meet)
             for (let k = 0; k < 18; k++) m.t.push(part.t[i + k]);
           }
+          if (part.parts) (m.parts = m.parts || []).push(...part.parts);
         }
         m.l = H3.featureEdges(m.t);
         return m;
@@ -1015,6 +1662,47 @@ function scene3dOnce() {
       bot = level.reduce((a, p) => (!a || midY(p) < midY(a) ? p : a), null),
       top = level.reduce((a, p) => (!a || midY(p) > midY(a) ? p : a), null),
       slopedEnds = [!!bot && Math.abs(bot.y2 - bot.y1) > 0.5, !!top && Math.abs(top.y2 - top.y1) > 0.5];
+    // a sloped bottom or top that runs through under (over) the side panel in the Front view: the side panel stops on
+    // its inside face, along its slope (else it would run down past it, its square edge over the board's round)
+    const ends = (id, P) => {
+      const J = ((design.views || {}).y || {}).joints || {},
+        through = (b) => {
+          const k = Object.keys(J).find((key) => {
+            const e = key.split('|');
+            return e.some((s) => s.startsWith(id + ':')) && e.some((s) => s.startsWith(b.id + ':'));
+          });
+          return !k || J[k] === 'auto' || J[k] === 'through:' + b.id;
+        };
+      let out = P;
+      for (const [b, up, on] of [
+        [bot, 1, slopedEnds[0]],
+        [top, -1, slopedEnds[1]],
+      ]) {
+        if (!on || !b || !through(b)) continue;
+        // (its face toward the inside: of its quad's two long faces, the one up (a bottom) or down (a top))
+        const q = HG.panelQuad(b, b.t || t),
+          f = [
+            [q[0], q[1]],
+            [q[3], q[2]],
+          ].sort((A, B) => up * ((B[0].y + B[1].y) / 2 - (A[0].y + A[1].y) / 2))[0],
+          a = [f[0].x, f[0].y],
+          d = [f[1].x - f[0].x, f[1].y - f[0].y],
+          sd = (v) => up * Math.sign(d[0] || 1) * (d[0] * (v[1] - a[1]) - d[1] * (v[0] - a[0])),
+          res = [];
+        out.forEach((v, i) => {
+          const u = out[(i + out.length - 1) % out.length],
+            iv = sd(v) >= -1e-9,
+            iu = sd(u) >= -1e-9;
+          if (iv !== iu) {
+            const s = sd(u) / (sd(u) - sd(v));
+            res.push([u[0] + (v[0] - u[0]) * s, u[1] + (v[1] - u[1]) * s]);
+          }
+          if (iv) res.push(v);
+        });
+        if (res.length >= 3) out = res;
+      }
+      return out;
+    };
     if (hl.length >= 3)
       for (const o of copyOffsets3(design))
         for (const [k, x0, x1, id] of [
@@ -1025,10 +1713,10 @@ function scene3dOnce() {
             key: k,
             mesh: dadoSide(
               id,
-              grown(id),
+              ends(id, grown(id)),
               consOf(id).map((c) => ({
                 ...c,
-                F: c.F.map(([z, a]) => [z + o, a]),
+                F: shiftF(c.F, o),
                 // (a sloped bottom or top board: the Front view has it at one height, so the side panel takes its
                 // bottom or top from the side view's outline instead, following the slope)
                 ...(c.k === 1 && (slopedEnds[0] || slopedEnds[1]) ? { relax: slopedEnds } : {}),
@@ -1042,6 +1730,7 @@ function scene3dOnce() {
             nopick: true,
             sel: isSel('panel', id), // (selected in a flat view, where it is a board: -1 or -2)
           });
+    roundCornersKept(objs, hl, W, t, flat.plan);
   }
   /** a compression driver on its horn in 3-D: the flange, the body lofted from the cutout to the collar, the flare inside
    *  lofted from the round throat to the mouth, the collar and the driver behind (sections: superellipses, round to square;
@@ -1092,21 +1781,6 @@ function scene3dOnce() {
             v,
           );
         });
-    // a rounded rectangle (half-sizes a, u, corner radius r) as the same N points, each where the ring's point at that
-    // angle points (so the two loft into each other)
-    const rrAt = (a, u, r, q, v) => {
-      const ang = Math.atan2(q[3], q[2]),
-        c = Math.abs(Math.cos(ang)),
-        s = Math.abs(Math.sin(ang)),
-        t0 = Math.min(c > 1e-9 ? a / c : Infinity, s > 1e-9 ? u / s : Infinity),
-        rr = Math.min(r || 0, a, u);
-      let t = t0;
-      if (rr > 0 && t0 * c > a - rr && t0 * s > u - rr) {
-        const b = c * (a - rr) + s * (u - rr);
-        t = b + Math.sqrt(Math.max(0, b * b - ((a - rr) ** 2 + (u - rr) ** 2 - rr * rr)));
-      }
-      return P(t * Math.cos(ang), t * Math.sin(ang), v);
-    };
     const ringXY = (a, u, p) =>
       Array.from({ length: N }, (_, i) => {
         const th = (i / N) * 2 * Math.PI,
@@ -1131,7 +1805,14 @@ function scene3dOnce() {
       }
       const A = [0, ps / 3, (2 * ps) / 3, ps, pe, pe + (h2 - pe) / 4, pe + (h2 - pe) / 2, pe + (3 * (h2 - pe)) / 4],
         R = A.slice(1).reverse(),
-        angs = [...A, h2, ...R.map((x) => Math.PI - x), ...A.map((x) => Math.PI + x), 3 * h2, ...R.map((x) => 2 * Math.PI - x)];
+        angs = [
+          ...A,
+          h2,
+          ...R.map((x) => Math.PI - x),
+          ...A.map((x) => Math.PI + x),
+          3 * h2,
+          ...R.map((x) => 2 * Math.PI - x),
+        ];
       return angs.map((f) => {
         const cs = Math.abs(Math.cos(f)),
           sn = Math.abs(Math.sin(f)),
@@ -1158,15 +1839,53 @@ function scene3dOnce() {
     const bL = hn.bore && hn.bore[hn.bore.length - 1],
       mouthP = bL ? boreP(bL, 1) : 10,
       mXY = bev ? secXY(ma, mu, mouthP, bL[4]) : ringXY(ma, mu, mouthP);
-    // flange: a frame from the board face to the mouth plane, its outline a rectangle (hn.flangeR: rounded corners),
-    // its opening the mouth's own shape (no line where it meets the flare: one piece with it)
+    // flange: a frame from the board face to the mouth plane, its outline a rectangle whose rounded corners
+    // (hn.flangeR) are NURBS arcs (rational quadratics weighted as exact quarter circles, 12 steps each), its opening
+    // the mouth's own shape (no line where it meets the flare: one piece with it); the face between the two stitched
+    // by angle round the axis, as the two have their own points
     const vfb = loc.vf != null ? loc.vf : t / 2,
-      ff = mXY.map((q) => rrAt(fa, fu, hn.flangeR, q, loc.vm)),
-      fb = mXY.map((q) => rrAt(fa, fu, hn.flangeR, q, vfb)),
+      rF = Math.max(0, Math.min(hn.flangeR || 0, 0.999 * fa, 0.999 * fu)),
+      oXY = [[fa, 0]];
+    for (const [sa, su] of [
+      [1, 1],
+      [-1, 1],
+      [-1, -1],
+      [1, -1],
+    ]) {
+      const ccw = sa * su > 0, // (from the side edge to the top/bottom edge, or back)
+        e1 = { x: sa * fa, y: su * (fu - rF) },
+        e2 = { x: sa * (fa - rF), y: su * fu };
+      if (rF > 0)
+        for (const q of HG.nurbs.arc(ccw ? e1 : e2, { x: sa * fa, y: su * fu }, ccw ? e2 : e1, Math.SQRT1_2, 12))
+          oXY.push([q.x, q.y]);
+      else oXY.push([sa * fa, su * fu]);
+    }
+    const nO = oXY.length,
+      ang = (x, y) => (Math.atan2(y, x) + 2 * Math.PI) % (2 * Math.PI),
+      oA = oXY.map(([x, y]) => ang(x, y)),
+      mA = mXY.map((q) => ang(q[2], q[3])),
+      ff = oXY.map(([x, y]) => P(x, y, loc.vm)),
+      fb = oXY.map(([x, y]) => P(x, y, vfb)),
       mi = mXY.map((q) => P(q[2], q[3], loc.vm));
-    for (let i = 0; i < N; i++) {
-      const j = (i + 1) % N;
-      horn.quad(ff[i], ff[j], mi[j], mi[i]);
+    const cr = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (r[0] - p[0]) * (q[1] - p[1]),
+      o2 = (i) => oXY[i % nO],
+      m2 = (j) => [mXY[j % N][2], mXY[j % N][3]];
+    for (let i = 0, j = 0; i < nO || j < N;) {
+      const aO = i < nO ? (i + 1 < nO ? oA[i + 1] : 2 * Math.PI) : Infinity,
+        aM = j < N ? (j + 1 < N ? mA[j + 1] : 2 * Math.PI) : Infinity;
+      let byO = aO <= aM;
+      if (i < nO && j < N) {
+        // (the step whose triangle turns the right way, where going by angle alone would fold one over)
+        const okO = cr(o2(i), o2(i + 1), m2(j)) > 1e-9,
+          okM = cr(o2(i), m2(j + 1), m2(j)) > 1e-9;
+        if (byO && !okO && okM) byO = false;
+        else if (!byO && !okM && okO) byO = true;
+      }
+      if (byO) (horn.tri(ff[i % nO], ff[(i + 1) % nO], mi[j % N]), i++);
+      else (horn.tri(ff[i % nO], mi[(j + 1) % N], mi[j % N]), j++);
+    }
+    for (let i = 0; i < nO; i++) {
+      const j = (i + 1) % nO;
       horn.quad(fb[i], fb[j], ff[j], ff[i]);
       horn.line(ff[i], ff[j]);
       horn.line(fb[i], fb[j]);
@@ -1236,11 +1955,10 @@ function scene3dOnce() {
       ); // collar
     // the flare inside: area exponential, round at the throat, the mouth's shape at the mouth
     const vF = loc.vm - hn.L,
-      inner = [],
-      nk = hn.bore ? 32 : 12; // (a measured bore: finer, so its bends show)
-    for (let k = 0; k <= nk; k++) {
-      const a = k / nk,
-        p = HG.hornProfile(hn, hn.L * a),
+      inner = [];
+    // (a measured bore: finer, and at its own points, so its bends and steps show: the side view's flareXs)
+    for (const a of flareXs(hn, hn.bore ? 32 : 12).map((x) => x / hn.L)) {
+      const p = HG.hornProfile(hn, hn.L * a),
         [aa, u] = sw([p.w, p.h]);
       // (a measured bore: its own roundness (and bevel) at that point; else round at the throat to nearly square at the mouth)
       inner.push(
@@ -1261,8 +1979,9 @@ function scene3dOnce() {
       c = [d.x, d.y],
       n = [d.nx, d.ny];
     if (loc.prof) {
-      for (const cx of xs) cdMesh(d, loc, cx, body, cone, wood3);
-      return { body, cone, plug, wood: wood3 };
+      const horn = new H3.Mesh(); // (the horn: one material with its flare inside)
+      for (const cx of xs) cdMesh(d, loc, cx, body, cone, wood3, horn);
+      return { body, cone, plug, wood: wood3, horn };
     }
     const cz0 = loc.cone[0][1],
       r0 = loc.cc.prof[0][0], // (the surround's outer edge: a flat lip from the cutout's edge out to it)
@@ -1333,7 +2052,10 @@ function scene3dOnce() {
     // the project's other cabinets, centred on the same middle plane, with their drivers: built once and kept
     // (otherMeshes) as long as nothing of its own changes; where it stands across the room and its copies are added
     // after, by moving them (place, below)
-    const ck = JSON.stringify([o.d.panels, o.d.drivers, o.d.tubes, o.d.W, o.d.t, o.d.material, W, wood, edge]),
+    // (its own material's colours, not the selected cabinet's)
+    const owood = col01(o.d.material === 'mdf' ? C.mdf : C.birch),
+      oedge = col01(o.d.material === 'mdf' ? C['mdf-edge'] : C['birch-edge']),
+      ck = JSON.stringify([o.d.panels, o.d.drivers, o.d.tubes, o.d.W, o.d.t, o.d.material, W, owood, oedge]),
       kept = otherMeshes.get(o.i);
     if (kept && kept.key === ck) {
       objs.push(...kept.objs.map((x) => ({ ...x })));
@@ -1378,8 +2100,8 @@ function scene3dOnce() {
         objs.push({
           key: 'other:' + o.i,
           mesh: H3.board(q, off + oc, off + w2 + oc, hs && hs.filter((h) => h.cx > off + oc && h.cx < off + oc + w2)),
-          color: wood,
-          edge,
+          color: owood,
+          edge: oedge,
           alpha: 1,
           nopick: true,
         });
@@ -1395,8 +2117,8 @@ function scene3dOnce() {
             objs.push({
               key: 'other:' + o.i,
               mesh: H3.prism(hl, x0 + oc, x1 + oc),
-              color: wood,
-              edge,
+              color: owood,
+              edge: oedge,
               alpha: 1,
               nopick: true,
               side: true, // (a side panel: ghosted in the System-mode side view)
@@ -1404,8 +2126,10 @@ function scene3dOnce() {
     }
     for (const g of meshes) {
       if (g.wood && g.wood.t.length)
-        objs.push({ key: 'other:' + o.i, mesh: g.wood, color: wood, edge, alpha: 1, nopick: true });
+        objs.push({ key: 'other:' + o.i, mesh: g.wood, color: owood, edge: oedge, alpha: 1, nopick: true });
       objs.push({ key: 'other:' + o.i, mesh: g.body, color: drvBody, edge: drvEdge, alpha: 1, nopick: true });
+      if (g.horn && g.horn.t.length)
+        objs.push({ key: 'other:' + o.i, mesh: g.horn, color: drvCone, edge: drvEdge, alpha: 1, nopick: true });
       objs.push({ key: 'other:' + o.i, mesh: g.cone, color: drvCone, edge: drvEdge, alpha: 1, nopick: true });
       if (g.plug.t.length)
         objs.push({ key: 'other:' + o.i, mesh: g.plug, color: drvBody, edge: drvEdge, alpha: 1, nopick: true });
@@ -1418,6 +2142,7 @@ function scene3dOnce() {
       cone,
       plug,
       wood: rebate,
+      horn,
     } = drvMesh(
       d,
       copyOffsets3(design).flatMap((o) => across(d).map((x) => x + o)),
@@ -1425,6 +2150,8 @@ function scene3dOnce() {
     const s = isSel('driver', d.id);
     if (rebate && rebate.t.length) objs.push({ key: 'driver:' + d.id, mesh: rebate, color: wood, edge, sel: s });
     objs.push({ key: 'driver:' + d.id, mesh: body, color: drvBody, edge: drvEdge, sel: s });
+    // (the horn: the shade of its flare inside, of which it is one piece)
+    if (horn && horn.t.length) objs.push({ key: 'driver:' + d.id, mesh: horn, color: drvCone, edge: drvEdge, sel: s });
     objs.push({ key: 'driver:' + d.id, mesh: cone, color: drvCone, edge: drvEdge, sel: s, part: 'cone' });
     // (a phase plug after the cone: in a slice it sits over the cone's cut)
     if (plug.t.length)
@@ -1464,32 +2191,28 @@ function scene3dOnce() {
   } catch (e) {
     console.warn('3-D shape', e);
   }
-  // rotation (tilt, then turn) of each cabinet's meshes, every copy about its own centre
+  // rotation (roll, tilt, then turn) of each cabinet's meshes, every copy about its own centre
   {
     const sd3 = (room && room.side) || 1;
-    const rot3 = (mesh, Rs, centres) => {
-      // Rs[k]: copy k's rotation (null: leave it)
+    // a mesh turned by rotation R about the cabinet's centre Xc across the width (rotPt written out, its matrix m:
+    // run for every point of every copy, so no object made per point)
+    const rot3 = (mesh, R, Xc) => {
+      const m = R.m || (R.m = rotM(R));
       const f = (arr, stride, withN) => {
         for (let i = 0; i < arr.length; i += stride) {
-          const X = arr[i],
-            k = centres.reduce((b, c, j) => (Math.abs(X - c) < Math.abs(X - centres[b]) ? j : b), 0),
-            Xc = centres[k],
-            R = Rs[k];
-          if (!R) continue;
-          const p = rotPt(R, arr[i + 1], arr[i + 2], (X - Xc) / sd3);
-          arr[i] = Xc + sd3 * p.z;
-          arr[i + 1] = p.x;
-          arr[i + 2] = p.y;
+          let dx = arr[i + 1] - R.px,
+            dy = arr[i + 2] - R.py,
+            z = (arr[i] - Xc) / sd3;
+          arr[i] = Xc + sd3 * (m[6] * dx + m[7] * dy + m[8] * z);
+          arr[i + 1] = R.px + m[0] * dx + m[1] * dy + m[2] * z;
+          arr[i + 2] = R.py + m[3] * dx + m[4] * dy + m[5] * z;
           if (withN) {
-            const n = rotPt(
-              { px: 0, py: 0, ct: R.ct, st: R.st, cp: R.cp, sp: R.sp },
-              arr[i + 4],
-              arr[i + 5],
-              arr[i + 3] / sd3,
-            );
-            arr[i + 3] = sd3 * n.z;
-            arr[i + 4] = n.x;
-            arr[i + 5] = n.y;
+            dx = arr[i + 4];
+            dy = arr[i + 5];
+            z = arr[i + 3] / sd3;
+            arr[i + 3] = sd3 * (m[6] * dx + m[7] * dy + m[8] * z);
+            arr[i + 4] = m[0] * dx + m[1] * dy + m[2] * z;
+            arr[i + 5] = m[3] * dx + m[4] * dy + m[5] * z;
           }
         }
       };
@@ -1505,20 +2228,19 @@ function scene3dOnce() {
         // (a copy waiting for OK: the row as it will be, the new one a wireframe on the right)
         // (Cabinet mode: upright and straight on, its tilt and pan are where it stands in the system)
         list = sys ? placesShown(d) : [{ x: 0, y: 0, z: 0, pan: 0 }],
+        rotOf = (q) =>
+          cabRot(
+            { ...d, places: [{ ...q, tilt: sys ? q.tilt : 0, roll: sys ? q.roll : 0 }], tilt: sys ? d.tilt : 0 },
+            0,
+          ),
         base = objs.filter((ob) => re.test(ob.key)),
         out = [];
       if (!base.length) return;
       // (one copy, where the cabinet is, not turned: its meshes as built, nothing copied)
-      if (
-        !dz0 &&
-        list.length === 1 &&
-        !list[0].pending &&
-        !(+list[0].x || +list[0].y || +list[0].z) &&
-        !cabRot({ ...d, places: [{ ...list[0] }], tilt: sys ? d.tilt : 0 }, 0)
-      )
+      if (!dz0 && list.length === 1 && !list[0].pending && !(+list[0].x || +list[0].y || +list[0].z) && !rotOf(list[0]))
         return;
       list.forEach((q, k) => {
-        const R = cabRot({ ...d, places: [{ ...q }], tilt: sys ? d.tilt : 0 }, 0),
+        const R = rotOf(q),
           dz = dz0 + sd3 * (+q.z || 0),
           dx = +q.x || 0,
           dy = +q.y || 0;
@@ -1526,7 +2248,20 @@ function scene3dOnce() {
           const m = new H3.Mesh();
           m.t = ob.mesh.t.slice();
           m.l = ob.mesh.l.slice();
-          if (R) rot3(m, [R], [cx]);
+          // (its exact surfaces moved with it: the same turn and move, as one matrix)
+          m.parts = ob.mesh.parts;
+          m.zones = ob.mesh.zones;
+          if (m.parts && H3.Nurbs && (R || dz || dx || dy))
+            H3.Nurbs.xform(
+              m,
+              (p) => {
+                if (!R) return [p[0] + dz, p[1] + dx, p[2] + dy];
+                const r = rotPt(R, p[1], p[2], (p[0] - cx) / sd3);
+                return [cx + sd3 * r.z + dz, r.x + dx, r.y + dy];
+              },
+              [cx, 0, 0],
+            );
+          if (R) rot3(m, R, cx);
           if (dz || dx || dy)
             for (const [arr, st] of [
               [m.t, 6],
@@ -1738,8 +2473,7 @@ function scene3dOnce() {
       }
     }
     // the mic: a small orange block on a thin stand down to the floor (and the volume it averages over)
-    const mz = zx(micZAbs()),
-      micCol = col01(MICC);
+    const micCol = col01(MICC);
     if (volOn()) {
       const v = mc.vol,
         into = -(rm.side || 1),
@@ -1842,6 +2576,9 @@ function scene3dOnce() {
         m.l = o.mesh.l.slice();
         for (let i = 0; i < m.t.length; i += 6) m.t[i] += G;
         for (let i = 0; i < m.l.length; i += 3) m.l[i] += G;
+        m.parts = o.mesh.parts;
+        m.zones = o.mesh.zones;
+        if (m.parts && H3.Nurbs) H3.Nurbs.xform(m, (p) => [p[0] + G, p[1], p[2]]);
         o.mesh = m;
       }
   }
@@ -1849,9 +2586,13 @@ function scene3dOnce() {
   if (appMode() !== 'cabinet')
     for (const o of objs) {
       if (/^(panel|arc|side|driver|tube|slat):/.test(o.key)) {
-        o.hl = true;
+        // (a copy picked on its own: only it)
+        o.hl = sysIsPicked(proj.active, o.place || 0);
         o.sel = false;
-      } else if (o.key.startsWith('other:')) o.nopick = false;
+      } else if (o.key.startsWith('other:')) {
+        o.nopick = false;
+        o.hl = sysIsPicked(+o.key.slice(6), o.place || 0); // (picked with Ctrl + click)
+      }
     }
   return objs;
 }
@@ -1874,22 +2615,13 @@ function sync3dNow() {
     appMode(), // (Cabinet mode: the cabinet alone; System: its copies too)
     proj.npcs || 0,
     micOn() ? [proj.mic, room] : 0,
-    proj.cabs.map((d, i) =>
-      i === proj.active
-        ? 0
-        : [d.panels, d.W, d.t, d.drivers, d.places, d.copies, d.copyGap, d.off, d.tilt, d.turn, d.pans, d.hidden],
-    ),
+    proj.cabs.map((d, i) => (i === proj.active ? 0 : [d.panels, d.W, d.t, d.drivers, placeKey(d), d.hidden])),
     design.hidden,
     design.panels,
     design.drivers,
-    design.places,
-    design.pendingPlace,
-    design.copies,
-    design.copyGap,
-    design.off,
-    design.tilt,
-    design.turn,
-    design.pans,
+    placeKey(design),
+    design.selPlace,
+    typeof sysPicks !== 'undefined' ? sysPicks : null,
     design.views,
     design.joints,
     design.sideExt,
@@ -1963,7 +2695,24 @@ function fitActive() {
 function pick3d(key, q) {
   // System mode: a click on a cabinet picks that cabinet (nothing in it is edited here)
   if (appMode() !== 'cabinet') {
-    if (key && key.startsWith('other:')) switchCab(+key.slice(6));
+    if (!key) return;
+    const ci = key.startsWith('other:') ? +key.slice(6) : proj.active;
+    // (Ctrl + click: that cabinet, or copy, picked as well, or let go)
+    if (q.sub) return sysToggle(ci, q.place || 0);
+    if (sysPicks.length) {
+      sysPicks = [];
+      sysPicksChanged();
+    }
+    if (ci !== proj.active) switchCab(ci);
+    // (a cabinet with copies: the copy clicked is picked on its own)
+    const pl = copiesOf(design) > 1 ? q.place || 0 : null;
+    if (pl !== pickedPlace(design)) {
+      design.selPlace = pl;
+      refreshSide();
+      renderOutliner();
+      sync3d();
+      draw();
+    }
     return;
   }
   const picking = RH() && !!(cmd && cmd.step && cmd.step.select);
@@ -2050,7 +2799,7 @@ function attach3d(v) {
     const q = d;
     d = null;
     if (q.moved) return;
-    if (q.button === 0) pick3d(g.pick(q.x0, q.y0), q);
+    if (q.button === 0) pick3d(g.pick(q.x0, q.y0), { ...q, place: g.pickedCopy() });
     else if (q.button === 2 && RH()) rhRightClick();
   });
   c.addEventListener('pointercancel', () => {

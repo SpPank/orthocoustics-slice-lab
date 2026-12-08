@@ -262,6 +262,46 @@ function modal(html, wire) {
   if (wire) wire(m, close);
   return m;
 }
+/** a question in the app's own dialog, not the browser's (a browser can answer confirm() and prompt() itself, or not
+ *  show them at all, as an embedded one does): resolves with true / the text typed on OK, false / null on Cancel, Esc
+ *  or a click outside. text: the question; input: the starting text, for a name (none: a yes / no question) */
+function askBox(text, ok, input) {
+  return new Promise((res) => {
+    const m = document.createElement('div'),
+      named = input != null;
+    m.className = 'modal';
+    m.innerHTML = `<div class="box askbox" role="dialog" aria-modal="true"><div>${esc(text)}</div>${named ? `<input type="text" class="askin" value="${esc(input)}">` : ''}<div class="row" style="justify-content:flex-end"><button data-no>Cancel</button><button class="primary" data-ok>${esc(ok)}</button></div></div>`;
+    document.body.appendChild(m);
+    const inp = m.querySelector('.askin'),
+      end = (v) => {
+        m.remove();
+        document.removeEventListener('keydown', key, true);
+        res(v);
+      },
+      yes = () => end(named ? inp.value : true),
+      no = () => end(named ? null : false),
+      key = (e) => {
+        if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation(), no());
+        else if (e.key === 'Enter') (e.preventDefault(), e.stopPropagation(), yes());
+      };
+    document.addEventListener('keydown', key, true);
+    m.addEventListener('mousedown', (e) => {
+      if (e.target === m) no();
+    });
+    m.querySelector('[data-no]').onclick = no;
+    m.querySelector('[data-ok]').onclick = yes;
+    (inp || m.querySelector('[data-ok]')).focus();
+    if (inp) inp.select();
+  });
+}
+/** yes / no, in the app's own dialog (askBox) */
+function askOk(text, ok = 'Remove') {
+  return askBox(text, ok);
+}
+/** a name, in the app's own dialog (askBox): the text typed, or null */
+function askText(label, value = '') {
+  return askBox(label, 'OK', value);
+}
 // Inside the claude.ai viewer files go through the downloads capability; opened locally, a normal download link.
 let dlNs = null;
 if (window.claude && window.claude.use)
@@ -326,11 +366,7 @@ function downloadProject() {
       JSON.stringify(
         {
           app: 'slice-horn-lab-project',
-          active: proj.active,
-          stack: proj.stack,
-          mic: proj.mic,
-          meas: proj.meas || [],
-          npcs: proj.npcs || [],
+          ...projParts(),
           cabs: proj.cabs,
         },
         null,

@@ -6,10 +6,9 @@
  *    boundaries: [{id, x1,y1,x2,y2}]               virtual air dividers (no thickness)
  *    paths:      [{id, pts:[{x,y}], loss, ecStart, ecEnd}]   air paths (centre-lines)
  *    drivers:    [{id, x,y, nx,ny, key, n, wiring, disp}]   driver on a baffle, facing (nx,ny)
- *    chamberOpts:{ [regionKey]: {QL, Qa} }
  *    space, eg, losses ...
  *  }
- *  analyse(design, lib) -> { net, regions, pathInfo, driverInfo, warnings, ... }
+ *  analyse(design, lib) -> { net, regions, paths, driverInfo, warnings, ... }
  */
 (function (root) {
   'use strict';
@@ -196,18 +195,22 @@
     const { c, ex, ey, a, b, fwd } = F,
       b0 = F.bev;
     const s = b0.shape == null ? 1 : Math.max(0, Math.min(1, b0.shape)),
-      N = s >= 1 ? 1 : 8,
-      pts = [];
-    for (let k = 0; k <= N; k++) {
-      const f = k / N,
-        phi = (f * Math.PI) / 2,
-        // round: a quarter ellipse round the point opposite the corner; straight: the line from A to B
-        er = { u: b - b * Math.cos(phi), v: a - a * Math.sin(phi) },
-        st = { u: b * f, v: a * (1 - f) },
-        u = er.u + (st.u - er.u) * s,
-        v = er.v + (st.v - er.v) * s;
-      pts.push({ x: c.x + ex[0] * u + ey[0] * v, y: c.y + ex[1] * u + ey[1] * v });
-    }
+      A = { x: c.x + ey[0] * a, y: c.y + ey[1] * a }, // (on the end, a from the corner)
+      B = { x: c.x + ex[0] * b, y: c.y + ex[1] * b }; // (on the long face, b from it)
+    // round (s 0): a NURBS arc with the corner its middle point, weighted sin(half the corner's angle): tangent to the
+    // end and the face, and where it reaches as far along each (ang 45) a true circle, whatever the angle between them
+    // (a board cut to a slant at a joint too); toward straight (s 1) the middle point goes to the chord's middle and its
+    // weight to 1, the line from A to B (as bevelCurve's)
+    const w0 = Math.sqrt(Math.max(0, (1 - (ex[0] * ey[0] + ex[1] * ey[1])) / 2)),
+      pts =
+        s >= 1
+          ? [A, B]
+          : nurbs.arc(
+              A,
+              { x: c.x + ((A.x + B.x) / 2 - c.x) * s, y: c.y + ((A.y + B.y) / 2 - c.y) * s },
+              B,
+              w0 + (1 - w0) * s,
+            );
     return fwd ? pts : pts.reverse();
   }
   /** A mitre's outer corner bevelled: a chamfer (or round) from this board's face to the other's, each a from the
@@ -1420,20 +1423,251 @@
   }
   /** a bevel across corner c: from a along face e1 to a along face e2, a quadratic whose control point is at the
    *  corner for a round (tangent to both faces, s 0) and halfway between the ends for a straight cut (s 1); n + 1 points */
-  function bevelCurve(c, e1, e2, a, s, n = 16) {
+  function bevelCurve(c, e1, e2, a, s, n = 24) {
+    // a NURBS arc (rational quadratic): at shape 0 the corner point weighted sin(corner angle / 2), an exact circle
+    // tangent to both faces; toward 1 the weight goes to 1 and the middle point to the chord, a straight chamfer
     const P1 = { x: c.x + e1[0] * a, y: c.y + e1[1] * a },
       P2 = { x: c.x + e2[0] * a, y: c.y + e2[1] * a },
       Q = { x: c.x + ((P1.x + P2.x) / 2 - c.x) * s, y: c.y + ((P1.y + P2.y) / 2 - c.y) * s },
-      out = [];
-    for (let k = 0; k <= n; k++) {
-      const t = k / n;
-      out.push({
-        x: (1 - t) * (1 - t) * P1.x + 2 * (1 - t) * t * Q.x + t * t * P2.x,
-        y: (1 - t) * (1 - t) * P1.y + 2 * (1 - t) * t * Q.y + t * t * P2.y,
-      });
-    }
-    return out;
+      cosPhi = Math.max(-1, Math.min(1, e1[0] * e2[0] + e1[1] * e2[1])),
+      w0 = Math.sqrt((1 - cosPhi) / 2), // (sin of half the corner's angle)
+      w = w0 + (1 - w0) * s;
+    return nurbs.arc(P1, Q, P2, w, n);
   }
+  // ---------------- NURBS: rational curves and surfaces (exact arcs, corner patches), evaluated and tessellated ------
+  const nurbs = {
+    /** a rational quadratic Bézier (one NURBS span) from P0 to P2, P1 weighted w: n + 1 points, each tagged with the
+     *  arc itself (p.nu = {A: {P: [[x, y] x 3], w}, t}), so the 3-D views can draw the curve exact (nurbs.segs) */
+    arc(P0, P1, P2, w, n = 24) {
+      const out = [],
+        A = {
+          P: [
+            [P0.x, P0.y],
+            [P1.x, P1.y],
+            [P2.x, P2.y],
+          ],
+          w,
+        };
+      for (let k = 0; k <= n; k++) {
+        const t = k / n,
+          b0 = (1 - t) * (1 - t),
+          b1 = 2 * (1 - t) * t * w,
+          b2 = t * t,
+          d = b0 + b1 + b2;
+        out.push({
+          x: (b0 * P0.x + b1 * P1.x + b2 * P2.x) / d,
+          y: (b0 * P0.y + b1 * P1.y + b2 * P2.y) / d,
+          nu: { A, t },
+        });
+      }
+      return out;
+    },
+    /** arc A's point at t: [x, y] */
+    at(A, t) {
+      const b0 = (1 - t) * (1 - t),
+        b1 = 2 * (1 - t) * t * A.w,
+        b2 = t * t,
+        d = b0 + b1 + b2;
+      return [0, 1].map((k) => (b0 * A.P[0][k] + b1 * A.P[1][k] + b2 * A.P[2][k]) / d);
+    },
+    /** the part of arc A from t0 to t1 (either way round) as an arc of its own: exact (its blossom), end weights 1 */
+    sub(A, t0, t1) {
+      const H = [
+          [A.P[0][0], A.P[0][1], 1],
+          [A.P[1][0] * A.w, A.P[1][1] * A.w, A.w],
+          [A.P[2][0], A.P[2][1], 1],
+        ],
+        bl = (a, b) => {
+          const c0 = (1 - a) * (1 - b),
+            c1 = (1 - a) * b + a * (1 - b),
+            c2 = a * b;
+          return [0, 1, 2].map((k) => c0 * H[0][k] + c1 * H[1][k] + c2 * H[2][k]);
+        },
+        Q = [bl(t0, t0), bl(t0, t1), bl(t1, t1)];
+      return {
+        P: Q.map((q) => [q[0] / q[2], q[1] / q[2]]),
+        w: Q[1][2] / Math.sqrt(Math.max(1e-300, Q[0][2] * Q[2][2])),
+      };
+    },
+    /** points ([[x, y]] or [{x, y}]) mapped by f ([x, y] -> [x, y]) into [[x, y]], each one's arc tag mapped with it
+     *  (exact for an affine f; for any other, segs finds the points off their arcs and takes them as straight) */
+    mapPts(pts, f) {
+      const seen = new Map();
+      return pts.map((p) => {
+        const q = f(Array.isArray(p) ? p : [p.x, p.y]);
+        if (p.nu) {
+          let A = seen.get(p.nu.A);
+          if (!A) seen.set(p.nu.A, (A = { P: p.nu.A.P.map((c) => f(c)), w: p.nu.A.w }));
+          q.nu = { A, t: p.nu.t };
+        }
+        return q;
+      });
+    },
+    /** a closed outline (points as mapPts takes them) as its pieces: {k: 0, P: [a, b]} straight, {k: 1, P: [P0, P1,
+     *  P2], w} a NURBS arc; each run of points on one arc (each checked to lie where its tag says) one piece, from the
+     *  run's first point to its last */
+    segs(pts) {
+      const P = pts.map((p) => (Array.isArray(p) ? p : Object.assign([p.x, p.y], p.nu ? { nu: p.nu } : {}))),
+        n = P.length,
+        on = (p) => {
+          if (!p.nu) return false;
+          const q = nurbs.at(p.nu.A, p.nu.t);
+          return Math.hypot(q[0] - p[0], q[1] - p[1]) < 1e-4 * (1 + Math.hypot(p[0], p[1]) / 1000);
+        },
+        same = (a, b) => a.nu && b.nu && a.nu.A === b.nu.A && on(a) && on(b),
+        out = [];
+      if (n < 2) return out;
+      // (start where a run starts, so none is split across the outline's end)
+      let s = 0;
+      for (let i = 0; i < n; i++)
+        if (!same(P[(i + n - 1) % n], P[i])) {
+          s = i;
+          break;
+        }
+      let run = null;
+      const flush = () => {
+        if (run && Math.abs(run.t1 - run.t0) > 1e-9) out.push({ k: 1, ...nurbs.sub(run.A, run.t0, run.t1) });
+        run = null;
+      };
+      for (let k = 0; k < n; k++) {
+        const a = P[(s + k) % n],
+          b = P[(s + k + 1) % n];
+        if (same(a, b)) {
+          if (!run) run = { A: a.nu.A, t0: a.nu.t, t1: b.nu.t };
+          else run.t1 = b.nu.t;
+          continue;
+        }
+        flush();
+        if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 1e-9) out.push({ k: 0, P: [a.slice(0, 2), b.slice(0, 2)] });
+      }
+      flush();
+      return out;
+    },
+    /** the basis functions of degree p at u (knots U): [N_i..N_i+p], i (Piegl & Tiller A2.2) */
+    basis(U, p, u) {
+      let i = p;
+      const n = U.length - p - 2;
+      if (u >= U[n + 1]) i = n;
+      else while (i < n && !(u >= U[i] && u < U[i + 1])) i++;
+      const N = [1],
+        L = [],
+        R = [];
+      for (let j = 1; j <= p; j++) {
+        L[j] = u - U[i + 1 - j];
+        R[j] = U[i + j] - u;
+        let saved = 0;
+        for (let r = 0; r < j; r++) {
+          const tmp = N[r] / (R[r + 1] + L[j - r] || 1e-300);
+          N[r] = saved + R[r + 1] * tmp;
+          saved = L[j - r] * tmp;
+        }
+        N[j] = saved;
+      }
+      return { N, i };
+    },
+    /** a NURBS curve's point at u: ctrl [[x, y, z]], weights, degree p, knots U */
+    curve(ctrl, W, p, U, u) {
+      const { N, i } = nurbs.basis(U, p, u),
+        out = [0, 0, 0];
+      let d = 0;
+      for (let j = 0; j <= p; j++) {
+        const k = i - p + j,
+          b = N[j] * W[k];
+        for (let c = 0; c < 3; c++) out[c] += b * (ctrl[k][c] || 0);
+        d += b;
+      }
+      return out.map((v) => v / d);
+    },
+    /** a NURBS surface's point at (u, v): ctrl[i][j] = [x, y, z], W[i][j], degrees p, q, knots U, V */
+    surface(S, u, v) {
+      const a = nurbs.basis(S.U, S.p, u),
+        b = nurbs.basis(S.V, S.q, v),
+        out = [0, 0, 0];
+      let d = 0;
+      for (let j = 0; j <= S.p; j++)
+        for (let k = 0; k <= S.q; k++) {
+          const ii = a.i - S.p + j,
+            jj = b.i - S.q + k,
+            w = a.N[j] * b.N[k] * S.W[ii][jj];
+          for (let c = 0; c < 3; c++) out[c] += w * S.ctrl[ii][jj][c];
+          d += w;
+        }
+      return out.map((x) => x / d);
+    },
+    /** the surface as triangles: nu x nv steps, each vertex with the surface's own normal (smooth) ->
+     *  [[p, n], [p, n], [p, n]] per triangle */
+    tessellate(S, nu = 16, nv = 16, flip = false) {
+      const u0 = S.U[S.p],
+        u1 = S.U[S.U.length - S.p - 1],
+        v0 = S.V[S.q],
+        v1 = S.V[S.V.length - S.q - 1],
+        P = (u, v) => nurbs.surface(S, u, v),
+        h = 1e-5,
+        nor = (u, v) => {
+          // (from the partial derivatives; at a pole one of them vanishes: a step in the other way's direction)
+          const du = (u1 - u0) * h,
+            dv = (v1 - v0) * h,
+            uu = Math.min(u1 - du, Math.max(u0 + du, u)),
+            vv = Math.min(v1 - dv, Math.max(v0 + dv, v)),
+            a = P(uu + du, vv),
+            b = P(uu - du, vv),
+            c = P(uu, vv + dv),
+            d = P(uu, vv - dv),
+            tu = [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+            tv = [c[0] - d[0], c[1] - d[1], c[2] - d[2]];
+          let n = [tu[1] * tv[2] - tu[2] * tv[1], tu[2] * tv[0] - tu[0] * tv[2], tu[0] * tv[1] - tu[1] * tv[0]];
+          const l = Math.hypot(...n) || 1;
+          n = n.map((x) => (flip ? -x : x) / l);
+          return n;
+        },
+        grid = [];
+      for (let i = 0; i <= nu; i++) {
+        const row = [];
+        for (let j = 0; j <= nv; j++) {
+          const u = u0 + ((u1 - u0) * i) / nu,
+            v = v0 + ((v1 - v0) * j) / nv;
+          row.push([P(u, v), nor(u, v)]);
+        }
+        grid.push(row);
+      }
+      const tris = [];
+      for (let i = 0; i < nu; i++)
+        for (let j = 0; j < nv; j++) {
+          const a = grid[i][j],
+            b = grid[i + 1][j],
+            c = grid[i + 1][j + 1],
+            d = grid[i][j + 1];
+          if (flip) tris.push([a, c, b], [a, d, c]);
+          else tris.push([a, b, c], [a, c, d]);
+        }
+      return tris;
+    },
+    /** the patch rounding a box corner where three rounded edges meet: an eighth of a sphere, radius r, centred at
+     *  c, between the unit directions ex, ey, ez (each the way out of one face) — a rational biquadratic NURBS
+     *  surface (exact: every point r from c) */
+    sphereCorner(c, ex, ey, ez, r) {
+      const w = Math.SQRT1_2,
+        add = (...vs) => [0, 1, 2].map((i) => c[i] + r * vs.reduce((s, v) => s + v[i], 0));
+      // (rows from the ex-ey quarter circle at the equator to the pole at ez: each row a quarter circle)
+      const ctrl = [
+        [add(ex), add(ex, ey), add(ey)],
+        [add(ex, ez), add(ex, ey, ez), add(ey, ez)],
+        [add(ez), add(ez), add(ez)],
+      ];
+      return {
+        p: 2,
+        q: 2,
+        U: [0, 0, 0, 1, 1, 1],
+        V: [0, 0, 0, 1, 1, 1],
+        ctrl,
+        W: [
+          [1, w, 1],
+          [w, w * w, w],
+          [1, w, 1],
+        ],
+      };
+    },
+  };
   /** outline P ([{x, y}], simple) less a bevel's corner (rabbetCut's): the points between the corner and the curve
    *  taken out, the curve's stretch across P put in where they were */
   function bevelCut(P, cut) {
@@ -1521,7 +1755,7 @@
   /** board id's outline q ([{x, y}], from panelOutline) with the strips past its rabbets joined on: one L-shaped
    *  outline, the step in it (the last computeJoints's PIECES), and any bevelled rabbet corner cut from it */
   function withRabbets(id, q) {
-    let P = q.map((v) => ({ x: v.x, y: v.y }));
+    let P = q.map((v) => ({ ...v })); // (as they are, arc tags too)
     for (const pc of PIECES) {
       if (pc.id !== id) continue;
       const [p0, p1, p2, p3] = pc.pts,
@@ -1766,9 +2000,8 @@
       if (ht.length) design = { ...design, tubes: [...(design.tubes || []), ...ht] };
     }
     const warnings = [];
-    // (W: the width at a point; areas and volumes take it where they are, exact for flat angled side panels)
-    const W = design.W,
-      Wa = (x, y) => widthAt(design, x, y),
+    // (Wa: the width at a point; areas and volumes take it where they are, exact for flat angled side panels)
+    const Wa = (x, y) => widthAt(design, x, y),
       tDef = design.t;
     const joints = computeJoints(design);
     const quads = design.panels.map((p) => panelOutline(p, tDef));
@@ -2004,6 +2237,17 @@
     }
 
     // ---------- drivers ----------
+    // (what a probe from a driver or a port found: open air, a chamber, a point along a path, or a board)
+    const side = (pr) => {
+      if (pr.label === -1) return { kind: 'blocked' };
+      if (pr.label === OUT) return { kind: 'air' };
+      const reg = regions[pr.label];
+      if (!reg) return { kind: 'blocked' };
+      if (reg.kind === 'chamber') return { kind: 'chamber', label: pr.label, x: pr.x, y: pr.y };
+      const P = paths.find((q) => q.label === pr.label);
+      const pj = projectToChannel(P, pr.x, pr.y);
+      return { kind: 'path', path: P.src.id, s: pj.s, x: pj.x, y: pj.y };
+    };
     const driverInfo = (design.drivers || []).map((d) => {
       const spec = lib(d.key);
       const nl = len(d.nx, d.ny) || 1,
@@ -2012,16 +2256,6 @@
       const t = tDef;
       const f = probe(g, d.x, d.y, nx, ny, t / 2 + g.c, t / 2 + 200);
       const r = probe(g, d.x, d.y, -nx, -ny, t / 2 + g.c, t / 2 + 200);
-      const side = (pr) => {
-        if (pr.label === -1) return { kind: 'blocked' };
-        if (pr.label === OUT) return { kind: 'air' };
-        const reg = regions[pr.label];
-        if (!reg) return { kind: 'blocked' };
-        if (reg.kind === 'chamber') return { kind: 'chamber', label: pr.label, x: pr.x, y: pr.y };
-        const P = paths.find((q) => q.label === pr.label);
-        const pj = projectToChannel(P, pr.x, pr.y);
-        return { kind: 'path', path: P.src.id, s: pj.s, x: pj.x, y: pj.y };
-      };
       const info = {
         d,
         spec,
@@ -2048,16 +2282,6 @@
         Tb = (mp && mp.t) || tDef, // the board it goes through: its shortest length
         L = Math.max(tb.L || 0, Tb),
         back = L - Tb / 2; // centre-line of the board to the inner end
-      const side = (pr) => {
-        if (pr.label === -1) return { kind: 'blocked' };
-        if (pr.label === OUT) return { kind: 'air' };
-        const reg = regions[pr.label];
-        if (!reg) return { kind: 'blocked' };
-        if (reg.kind === 'chamber') return { kind: 'chamber', label: pr.label, x: pr.x, y: pr.y };
-        const P = paths.find((q) => q.label === pr.label);
-        const pj = projectToChannel(P, pr.x, pr.y);
-        return { kind: 'path', path: P.src.id, s: pj.s, x: pj.x, y: pj.y };
-      };
       const info = {
         tb,
         nx,
@@ -2080,8 +2304,6 @@
 
     // ---------- path ends ----------
     for (const P of paths) {
-      const pts = P.src.pts,
-        S = P.m.samples;
       const ends = [];
       for (const which of ['start', 'end']) {
         const ei = P.endInfo[which === 'start' ? 0 : 1];
@@ -2551,7 +2773,6 @@
     // chambers (only those referenced)
     const allRef = new Set();
     for (const [id] of nodes) allRef.add(find(id));
-    const opts = design.chamberOpts || {};
     regions.forEach((r, l) => {
       if (!r || r.kind !== 'chamber') return;
       const id = `C${l}`;
@@ -2798,6 +3019,7 @@
   }
 
   root.HornGeom = {
+    nurbs,
     hornProfile,
     hornPieces,
     fiberProps,

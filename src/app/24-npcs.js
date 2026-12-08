@@ -28,7 +28,7 @@ const NPC_EDGES = [
   ['rKnee', 'rAnk'],
   ['rAnk', 'rToe'],
 ];
-var DANCE_OFF = true; // Dancing sim and its people are taken out for now (the code stays)
+var DANCE_OFF = false; // (true: the NPC pickup and its people taken out, the code kept)
 const NPC_MAX = 2; // NPC Mics in a project, for now
 const NPC_COLS = ['#b48cf0', '#3fbf9f', '#f0a04b', '#e0607e']; // each NPC's own colour: its figure, ear arrows, tab and ear curves
 const npcCol = (n) => NPC_COLS[Math.max(0, (proj.npcs || []).indexOf(n)) % NPC_COLS.length];
@@ -101,7 +101,7 @@ let activeNpc = null,
   npcRaf = 0,
   npcLastF = -1;
 const npcSel = () => (activeNpc != null && proj.npcs && proj.npcs[activeNpc]) || null;
-const npcShown = () => micOn() && micMode() === 'dance'; // the NPCs are drawn (and heard) only with Pickup → Dancing sim
+const npcShown = () => micOn() && micMode() === 'dance'; // the NPCs are drawn (and heard) only with Pickup → NPC
 /** the clip, with its joint lookup and its average spot (so the dancer stays centred on where it's placed) */
 function npcClip(n) {
   const c = NPC_CLIPS[n.clip];
@@ -224,8 +224,7 @@ function seatOf(n, seat) {
 }
 /** a sitter's spot on the couch: out from the back wall, off centre, facing, and how far its hips are raised */
 function seatSpot(n, seat) {
-  const c = npcClip(n),
-    sd = room.side || 1,
+  const sd = room.side || 1,
     N = couchSeats(seat);
   const off = ((seatOf(n, seat) - (N - 1) / 2) * seat.len) / N,
     hx = seat.hip[0] + seat.al[0] * off,
@@ -786,9 +785,13 @@ function panelBox(q, R) {
     full: q.full,
   });
 }
-function delCab(i) {
+async function delCab(i) {
   if (proj.cabs.length < 2) return;
-  if (!confirm(`Remove “${proj.cabs[i].name}” from this project? Download the project first if you want to keep it.`))
+  if (
+    !(await askOk(
+      `Remove “${proj.cabs[i].name}” from this project? Download the project first if you want to keep it.`,
+    ))
+  )
     return;
   proj.cabs[proj.active] = design;
   if (i === proj.active) {
@@ -867,7 +870,12 @@ function shiftDesign(d, dx, dy) {
   for (const sl of d.slats || []) {
     if (sl.x0 != null) ((sl.x0 = r(sl.x0 + dx)), (sl.x1 = r(sl.x1 + dx)));
     if (sl.y0 != null) ((sl.y0 = r(sl.y0 + dy)), (sl.y1 = r(sl.y1 + dy)));
+    // (a shaped one's outline, and the holes in it, with it: both in the side view's own x and y)
+    if (Array.isArray(sl.poly)) sl.poly = sl.poly.map(([x, y]) => [r(x + dx), r(y + dy)]);
   }
+  for (const h of d.holes || [])
+    if (h.sid != null && Array.isArray(h.pts)) h.pts = h.pts.map(([x, y]) => [r(x + dx), r(y + dy)]);
+  for (const q of d.autoMute || []) ((q.x = r(q.x + dx)), (q.y = r(q.y + dy))); // (openings closed by hand)
   if (d.taper && d.taper.x != null) d.taper = { ...d.taper, x: r(d.taper.x + dx), y: r(d.taper.y + dy) };
   for (const f of d.fills || []) {
     f.x = r(f.x + dx);

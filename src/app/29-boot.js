@@ -14,6 +14,13 @@ $('preset').onchange = (e) => {
     return;
   } // (30-tour.js)
   if (!e.target.value) return;
+  // the shipped starting project, every cabinet of it (data/default_design.json): opened as a project, in System mode
+  if (e.target.value === 'default' && DEF && DEF.project) {
+    e.target.value = '';
+    loadDesign(JSON.parse(JSON.stringify(DEF.project)));
+    setMode(proj.cabs.length > 1 ? 'system' : 'cabinet');
+    return;
+  }
   commit();
   freshProject(makePreset(e.target.value)); // (the room, its panels, NPC mics and other cabinets go too)
   UI.mode = 'cabinet'; // one cabinet: Cabinet mode (set before the solve, so the room stays out of it)
@@ -46,31 +53,25 @@ try {
 } catch (e) {
   design = null;
 }
+// (a first visit, or nothing kept: the shipped starting project, every cabinet of it, when there is one)
+var defProjectOpened = false;
+if (!design && DEF && DEF.project && Array.isArray(DEF.project.cabs) && DEF.project.cabs.length) {
+  const P = JSON.parse(JSON.stringify(DEF.project));
+  proj.cabs = P.cabs.map((c) => Object.assign(baseDesign('Cabinet'), c));
+  proj.active = Math.max(0, Math.min(proj.cabs.length - 1, P.active || 0));
+  proj.stack = P.stack !== false;
+  if (P.mic && typeof P.mic === 'object') proj.mic = Object.assign(micDefaults(), P.mic);
+  design = proj.cabs[proj.active];
+  defProjectOpened = true;
+}
 if (!design) design = makePreset(FIRST_VISIT || !DEF ? 'blank' : 'default');
-if (FIRST_VISIT) design.driverKey = ''; // a new visitor picks their own driver (the tour's step 2)
+if (FIRST_VISIT && !defProjectOpened) design.driverKey = ''; // a new visitor picks their own driver (the tour's step 2)
 if (FIRST_VISIT) design.snap = 'in1'; // and starts on a 1" grid
 if (FIRST_VISIT) proj.mic.on = false; // with no mic drawn yet
 try {
   // the other cabinets of the project (the one on screen is shl.design)
   const pj = JSON.parse(LS.get('shl.project') || 'null');
-  if (pj && pj.mic && typeof pj.mic === 'object')
-    proj.mic = Object.assign(
-      {
-        auto: true,
-        on: true,
-        floor: true,
-        wall: true,
-        gap: 0,
-        ceil: true,
-        ceilH: 3657.6,
-        sides: true,
-        roomW: 4876.8,
-        z: 0,
-        mat: { floor: 'hardwood', ceil: 'sheetrock', wall: 'sheetrock', sides: 'sheetrock' },
-        panels: [],
-      },
-      pj.mic,
-    );
+  if (pj && pj.mic && typeof pj.mic === 'object') proj.mic = Object.assign(micDefaults(), pj.mic);
   if (pj && Array.isArray(pj.meas)) proj.meas = pj.meas;
   if (pj && Array.isArray(pj.npcs)) proj.npcs = pj.npcs;
   // the project was saved but not the cabinet on screen (a first visit where only the mic or room changed): that cabinet
@@ -96,6 +97,7 @@ try {
   /* one cabinet */
 }
 if (!proj.cabs.length) proj.cabs = [design];
+for (const c of proj.cabs) foldAcross(c); // (a one-copy cabinet's place across the room: all in its Off centre)
 if (!SNAPS[design.snap]) design.snap = design.units === 'in' ? 'in01' : 'mm';
 if (design.showLabels == null) design.showLabels = true;
 if (design.autoPaths == null) design.autoPaths = true;

@@ -4,7 +4,7 @@
 // ---------------------------------------------------------------- side panel width (drag the splitter)
 const mainEl = document.querySelector('.main'),
   splitter = $('splitter');
-const SIDE_DEFAULT = 830; // the side panel's width each time the app opens (narrower windows clamp it)
+const SIDE_DEFAULT = 804; // the side panel's width each time the app opens (narrower windows clamp it)
 function setSideWidth(px, save) {
   const total = mainEl.getBoundingClientRect().width;
   const w = Math.round(clamp(px, 300, Math.max(320, total - 51 - 8 - 420))); // the drawing + 3-D view keep at least 420 px
@@ -14,7 +14,7 @@ function setSideWidth(px, save) {
   return w;
 }
 if (splitter) {
-  // it opens at 816 px, whatever it was dragged to last time (dragging it still works meanwhile)
+  // it opens at SIDE_DEFAULT px, whatever it was dragged to last time (dragging it still works meanwhile)
   setSideWidth(SIDE_DEFAULT, false);
   let sd = null;
   splitter.addEventListener('pointerdown', (e) => {

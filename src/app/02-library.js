@@ -36,16 +36,12 @@ const IN = 25.4;
 function widthRange(d) {
   d = d || design;
   const keys = (d.drivers || []).map((q) => q.key).concat(d.driverKey ? [d.driverKey] : []);
-  const hs = (d.drivers || []).map((q) => {
-    const keep = design;
-    try {
-      design = d;
+  const hs = (d.drivers || []).map((q) =>
+    withDesign(d, () => {
       const h = hornFor(q);
       return h ? (q.hrot ? h.flangeH : h.flangeW) : 0;
-    } finally {
-      design = keep;
-    }
-  }); // a horn's flange across the width
+    }),
+  ); // a horn's flange across the width
   const dia = Math.max(0, ...keys.map((k) => driverDims(k).outer).filter(isFinite), ...hs) || 460;
   // the limits come from what is mounted (drivers, their horns, round ports side by side), not the driver picked in
   // the search box: with nothing mounted, any width from 1" to 48"

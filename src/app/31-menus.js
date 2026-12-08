@@ -61,16 +61,17 @@ function newDesign() {
   setMode('cabinet');
 }
 function renderFileMenu() {
-  const many = proj.cabs.length > 1;
+  const many = proj.cabs.length > 1,
+    kb = (k) => `<span class="mkey">${esc(k)}</span>`;
   $('fileMenu').innerHTML =
-    `<button role="menuitem" data-f="new">New</button>` +
-    '<div class="msub"><button role="menuitem" aria-haspopup="true">New from Preset <span class="mkey">▸</span></button>' +
+    `<button role="menuitem" data-f="new">New ${kb(MOD + 'N')}</button>` +
+    `<div class="msub"><button role="menuitem" aria-haspopup="true" title="${esc(MOD + 'Shift+N')}">New from Preset <span class="mkey">▸</span></button>` +
     `<div class="menupop msubpop" role="menu">${presetItems()}</div></div>` +
     '<hr>' +
-    `<button role="menuitem" data-f="open">Open…</button>` +
+    `<button role="menuitem" data-f="open">Open… ${kb(MOD + 'O')}</button>` +
     `<button role="menuitem" data-f="paste">Paste design…</button>` +
     '<hr>' +
-    `<button role="menuitem" data-f="save">${many ? `Save project (${proj.cabs.length} cabinets)` : 'Save (.json)'}</button>` +
+    `<button role="menuitem" data-f="save">${many ? `Save project (${proj.cabs.length} cabinets)` : 'Save (.json)'} ${kb(MOD + 'S')}</button>` +
     (many ? `<button role="menuitem" data-f="saveOne">Save this cabinet</button>` : '') +
     `<button role="menuitem" data-f="copy">Copy JSON</button>` +
     '<hr>' +
@@ -140,10 +141,9 @@ for (const [btn, pop] of MENUS)
 $('viewMenu').onclick = (e) => {
   const b = e.target.closest('button');
   if (!b) return;
-  const { v, view: name, snap, layout, panel, dims, mode } = b.dataset;
+  const { v, view: name, snap, layout, panel, dims } = b.dataset;
   if (v === 'fit') fitActive();
   else if (name) showView(name, activeVp);
-  else if (mode) setMode(mode);
   else if (dims) {
     UI.hideDims = !UI.hideDims;
     saveUI();
@@ -235,6 +235,7 @@ function renderPrefs() {
     `<label class="row"><input type="checkbox" id="showLbl" ${design.labelsAlways ? 'checked' : ''}> Always show the boards' names</label>` +
     `<label class="row"><input type="checkbox" id="dsAutoPath" ${design.autoPaths ? 'checked' : ''}> Find air paths automatically from the boards (mouths and vents)</label>` +
     `<label class="row"><input type="checkbox" id="dsAuto" ${design.autoCenter ? 'checked' : ''}> Centre hand-drawn paths in their channel</label>` +
+    `<label class="row" title="Round every board end of this cabinet to the mm grid and every board angle to the degree step, keeping joints joined">Quantize <input type="number" id="dsQmm" step="any" value="${design.qMm || 1}" style="width:5em"> mm <input type="number" id="dsQdeg" step="any" value="${design.qDeg || 5}" style="width:5em"> ° <button id="dsQuant">Quantize</button></label>` +
     '<div class="row"><button class="primary" data-close>Done</button></div>';
   // the drawing's settings (kept with the design, so each cabinet has its own)
   $('showLbl').onchange = (e) => {
@@ -252,6 +253,14 @@ function renderPrefs() {
     commit();
     design.autoCenter = e.target.checked;
     changed();
+  };
+  $('dsQuant').onclick = (e) => {
+    e.preventDefault(); // (inside its label: the click doesn't go on to the first box)
+    const mm = Math.max(0.1, +$('dsQmm').value || 1),
+      dg = Math.max(0.5, +$('dsQdeg').value || 5);
+    design.qMm = mm;
+    design.qDeg = dg;
+    quantizeBuild(mm, dg);
   };
   prefsEl.querySelectorAll('.prefrow').forEach(dragRow);
   prefsEl.querySelectorAll('.prefkey').forEach((b) => (b.onclick = () => ((keyWait = +b.dataset.k), renderPrefs())));
@@ -327,14 +336,36 @@ window.addEventListener(
       e.stopPropagation();
       prefsEl ? closePrefs() : openPrefs();
     }
+    // File: Ctrl / Cmd + N new, + Shift + N new from a preset (the list opened), + O open, + S save (every cabinet)
+    // (a browser may keep Ctrl + N and Ctrl + Shift + N for its own windows; an installed app window passes them on)
+    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+      const k = (e.key || '').toLowerCase(),
+        go = (fn) => {
+          e.preventDefault();
+          e.stopPropagation();
+          closePrefs();
+          openMenu(null);
+          fn();
+        };
+      if (k === 'n' && !e.shiftKey) go(newDesign);
+      else if (k === 'n' && e.shiftKey)
+        go(() => {
+          openMenu('fileMenu');
+          const m = $('fileMenu').querySelector('.msub'),
+            b = m && m.querySelector('.msubpop button');
+          if (m) m.classList.add('open'); // (the presets' list open, its first one ready for the arrow keys or Enter)
+          if (b) b.focus();
+        });
+      else if (k === 'o' && !e.shiftKey) go(() => $('fileIn').click());
+      else if (k === 's' && !e.shiftKey) go(downloadProject);
+    }
   },
   true,
 );
 
-// ---- the mode, in the top bar: Cabinet (one cabinet), System (cabinets in a stack), Room (acoustics and the room)
+// ---- the mode, in the top bar: Cabinet (one cabinet), System (the cabinets together, with the mic and the room)
 function setMode(mode) {
-  if (mode === 'room') mode = 'system'; // (one mode now)
-  if (MODES_LOCKED.has(mode)) mode = 'cabinet';
+  if (mode === 'room') mode = 'system'; // (the old Room mode is System now)
   if (mode === 'cabinet' && typeof NZ !== 'undefined' && NZ && NZ.on) noiseStop(); // (listening is System mode's)
   const was = appMode();
   if (was !== mode) modeCams(was, mode);
@@ -349,7 +380,9 @@ function setMode(mode) {
       }
   if (was !== mode && mode === 'system') UI.olOpen = {}; // (the Outliner's cabinets folded again)
   UI.mode = mode;
-  if (mode === 'cabinet') floorCab(design); // (its lowest point at 0)
+  // (its lowest point at 0, its middle at 0: moved, it is worked out again, its chambers where its boards now are)
+  const moved = mode === 'cabinet' && floorCab(design);
+  if (mode === 'cabinet' && phys) physEnd(); // (a fall in progress: written where it is)
   saveUI();
   renderCabTabs(); // (it redraws this switch too)
   refreshSide();
@@ -358,8 +391,10 @@ function setMode(mode) {
     modeRefit = false;
     fit();
   }
+  if (moved) changed();
   draw();
   sync3d(true); // (a 3-D camera seen the first time in this mode: framed on the new scene)
+  physSoon(); // (System mode: anything left unheld falls)
 }
 /** each mode keeps its own cameras: every 3-D viewport's camera and every 2-D drawing's zoom and pan (UI.cams[mode]);
  *  leaving a mode keeps them, coming back puts them back; a mode seen the first time is framed afresh */
@@ -421,8 +456,6 @@ function renderModeSeg() {
 $('modeSeg').onclick = (e) => {
   const b = e.target.closest('button[data-mode]');
   if (!b) return;
-  // (a mode still being built: a click shows what it is, as hovering does, and stays where it is)
-  if (MODES_LOCKED.has(b.dataset.mode)) return flash(b.title);
   if (b.dataset.mode !== appMode()) setMode(b.dataset.mode);
 };
 renderModeSeg();

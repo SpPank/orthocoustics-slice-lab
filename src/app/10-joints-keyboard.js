@@ -58,6 +58,13 @@ function duplicateDriver(d, how) {
   sel = [{ t: 'driver', id: d.id }];
   changed();
 }
+/** the menu just made (ctxEl) shown in the viewport beside the pointer at (sx, sy), kept inside it */
+function placeCtx(sx, sy) {
+  const host = vpHost();
+  host.appendChild(ctxEl);
+  ctxEl.style.left = Math.min(sx + 6, host.clientWidth - ctxEl.offsetWidth - 8) + 'px';
+  ctxEl.style.top = Math.min(sy + 6, host.clientHeight - ctxEl.offsetHeight - 8) + 'px';
+}
 /** a small right-click menu of actions: items [[label, run]] */
 function openActionMenu(title, items, sx, sy) {
   closeCtx();
@@ -67,11 +74,7 @@ function openActionMenu(title, items, sx, sy) {
   ctxEl.innerHTML =
     `<div class="ctxhead">${esc(title)}</div>` +
     items.map(([t], i) => `<button role="menuitem" data-i="${i}">${esc(t)}</button>`).join('');
-  vpHost().appendChild(ctxEl);
-  const bw = vpHost().clientWidth,
-    bh = vpHost().clientHeight;
-  ctxEl.style.left = Math.min(sx + 6, bw - ctxEl.offsetWidth - 8) + 'px';
-  ctxEl.style.top = Math.min(sy + 6, bh - ctxEl.offsetHeight - 8) + 'px';
+  placeCtx(sx, sy);
   ctxEl.querySelectorAll('button').forEach(
     (b) =>
       (b.onclick = () => {
@@ -105,18 +108,13 @@ function openPathMenu(p, sx, sy) {
       )
       .join('') +
     '<button role="menuitem" data-v="del">Delete path</button>';
-  vpHost().appendChild(ctxEl);
-  const bw = vpHost().clientWidth,
-    bh = vpHost().clientHeight;
-  ctxEl.style.left = Math.min(sx + 6, bw - ctxEl.offsetWidth - 8) + 'px';
-  ctxEl.style.top = Math.min(sy + 6, bh - ctxEl.offsetHeight - 8) + 'px';
+  placeCtx(sx, sy);
   ctxEl.querySelectorAll('button').forEach(
     (b) =>
       (b.onclick = () => {
         closeCtx();
         if (b.dataset.v === 'del') return deleteThis('path', p.id);
         p.showEnds = { ...(p.showEnds || {}), [b.dataset.v]: !(p.showEnds || {})[b.dataset.v] };
-        LS.set('shl.design', JSON.stringify(design));
         saveProject();
         draw();
       }),
@@ -152,11 +150,7 @@ function openDriverMenu(d, sx, sy) {
             : `<button role="menuitemradio" aria-checked="${on}" data-v="${v}">${v === 'flip' ? '⇅ ' : on ? '● ' : '○ '}${esc(t)}</button>`,
       )
       .join('');
-  vpHost().appendChild(ctxEl);
-  const bw = vpHost().clientWidth,
-    bh = vpHost().clientHeight;
-  ctxEl.style.left = Math.min(sx + 6, bw - ctxEl.offsetWidth - 8) + 'px';
-  ctxEl.style.top = Math.min(sy + 6, bh - ctxEl.offsetHeight - 8) + 'px';
+  placeCtx(sx, sy);
   ctxEl.querySelectorAll('button').forEach(
     (b) =>
       (b.onclick = () => {
@@ -464,12 +458,8 @@ function openJointMenu(sx, sy) {
     (j.tee
       ? ''
       : `<button role="menuitemcheckbox" aria-checked="${hasBlock}" data-cb="1">${hasBlock ? '☑ ' : '☐ '}Corner block</button>`);
-  vpHost().appendChild(ctxEl);
+  placeCtx(sx, sy);
   ctxEl.oncontextmenu = (e) => e.preventDefault();
-  const bw = vpHost().clientWidth,
-    bh = vpHost().clientHeight;
-  ctxEl.style.left = Math.min(sx + 6, bw - ctxEl.offsetWidth - 8) + 'px';
-  ctxEl.style.top = Math.min(sy + 6, bh - ctxEl.offsetHeight - 8) + 'px';
   ctxEl.querySelectorAll('button').forEach(
     (b) =>
       (b.onclick = () => {

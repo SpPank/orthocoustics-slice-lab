@@ -5,166 +5,229 @@
 // One of the app's parts: build.js joins src/app/*.js in order inside one function, so they share one scope.
 
 // (function declarations and var only: the drawing can be painted at start-up, before this part has run)
-var sysFlatMemo = null, // (each view's own: Top and Front panes drawn one after the other don't throw each other's away)
-  sysFlatMemos = null, // (made on first use: the drawing can be painted at start-up, before this part has run)
+var sysFlatMemos = null, // (each view's own: Top and Front panes drawn one after the other don't throw each other's away)
   sysObjsMemo = null; // (the 3-D scene they are all drawn from: built once for every view)
-/** what changes the picture: every cabinet, where it stands, and the side it is seen from */
 /** the view System mode draws from the 3-D scene: Top, Bottom, Front or Back, else the side view ('Side') */
 function sysFv() {
   return flatView() || 'Side';
 }
-function sysFlatKey(fv) {
-  return fv + '|' + sysSceneKey();
-}
+/** what changes the picture: every cabinet, where it stands, and the side it is seen from */
 function sysSceneKey() {
-  const cab = (d) =>
-    d && [
-      d.panels,
-      d.drivers,
-      d.tubes,
-      d.W,
-      d.t,
-      d.off,
-      d.places,
-      d.pendingPlace,
-      d.copies,
-      d.copyGap,
-      d.pans,
-      d.turn,
-      d.tilt,
-      d.hidden,
-      d.views,
-    ];
-  return JSON.stringify([proj.active, cab(design), proj.cabs.map(cab), room && room.side]);
+  const cab = (d) => d && [d.panels, d.drivers, d.tubes, d.W, d.t, placeKey(d), d.hidden, d.views, d.material];
+  return JSON.stringify([proj.active, cab(design), proj.cabs.map(cab), room && room.side, sysMicKey()]);
 }
-/** the scene flat: {tris: [{p: [[u, v] x3], z (depth, far first), fill, alpha, cab}], lines: [{a, b, col, alpha}], box} */
+/** a side seen from: each of across (U), up (V) and toward the viewer (D) as factors on a 3-D mesh point (across the
+ *  width, deep, up). The side view: the drawing's own x and y, the mirror for the right side being the view's */
+function sysAxes(fv) {
+  return {
+    Top: { U: [1, 0, 0], V: [0, 1, 0], D: [0, 0, 1] },
+    Bottom: { U: [-1, 0, 0], V: [0, -1, 0], D: [0, 0, -1] },
+    Front: { U: [1, 0, 0], V: [0, 0, 1], D: [0, -1, 0] },
+    Back: { U: [-1, 0, 0], V: [0, 0, 1], D: [0, 1, 0] },
+    Side: { U: [0, 1, 0], V: [0, 0, 1], D: [MX() > 0 ? -1 : 1, 0, 0] },
+  }[fv];
+}
+/** the scene from one side: {objs (the 3-D scene's), ax, hulls: [{cab, place, poly, near}] (each copy's outline from
+ *  this side, and how near the viewer it comes), box, dr (near and far)} */
 function sysFlatScene(fv) {
   const sk = sysSceneKey(),
     key = fv + '|' + (fv === 'Side' ? MX() : '') + '|' + sk,
     m = (sysFlatMemos = sysFlatMemos || new Map()).get(fv);
-  if (m && m.key === key) return (sysFlatMemo = m);
+  if (m && m.key === key) return m;
   let objs = [];
   if (sysObjsMemo && sysObjsMemo.key === sk) objs = sysObjsMemo.objs;
   else {
     try {
-      objs = scene3d().filter((o) => o.key !== 'room' && o.key !== 'mic' && o.key !== 'npc');
+      objs = scene3d().filter((o) => o.key !== 'npc');
     } catch (e) {
       console.warn('system flat view', e);
     }
     sysObjsMemo = { key: sk, objs };
   }
-  // (the side view: the drawing's own x and y, the mirror for the right side is the view's; nearer the viewer: the left
-  // side panel's way from the left, the right's from the right)
-  const P = fv === 'Side' ? (x, y) => [x, y] : plane(fv).uv,
-    depth = {
-      Top: (v) => v[2],
-      Bottom: (v) => -v[2],
-      Front: (v) => -v[1],
-      Back: (v) => v[1],
-      Side: (v) => (MX() > 0 ? -v[0] : v[0]),
-    }[fv],
-    // (the side view: the side panels ghosted, so what is inside shows)
-    ghost = (o) => fv === 'Side' && (o.side || /^side:/.test(o.key)),
+  // (the room's walls and the mic: from above, below, the front or the back as the 3-D scene has them; the side view
+  // draws its own)
+  if (fv === 'Side') objs = objs.filter((o) => o.key !== 'room' && o.key !== 'mic');
+  else {
+    // (a wall wholly nearer than every cabinet, the ceiling from above, the floor from below, the back wall from
+    // behind, is left out: it would only veil them)
+    const Dv = sysAxes(fv).D,
+      dOf = (o) => {
+        let lo = Infinity,
+          hi = -Infinity;
+        const t = o.mesh.t;
+        for (let i = 0; i < t.length; i += 6) {
+          const d = Dv[0] * t[i] + Dv[1] * t[i + 1] + Dv[2] * t[i + 2];
+          if (d < lo) lo = d;
+          if (d > hi) hi = d;
+        }
+        return [lo, hi];
+      },
+      near = Math.max(-Infinity, ...objs.filter((o) => !o.nofit).map((o) => dOf(o)[1]));
+    objs = objs.filter((o) => o.key !== 'room' || dOf(o)[0] < near);
+  }
+  const ax = sysAxes(fv),
+    [U, V, D] = [ax.U, ax.V, ax.D],
     cabOf = (k) =>
       k.startsWith('other:') ? +k.slice(6) : /^(panel|arc|side|driver|tube|slat):/.test(k) ? proj.active : null,
-    css = (c) => `rgb(${c.map((q) => Math.round(q * 255)).join(',')})`,
-    tris = [],
-    lines = [];
+    // (each copy's outline from this side: only each column's lowest and highest point and each row's leftmost and
+    // rightmost go to the hull, so it is made from a few hundred points, not every one)
+    N = 256,
+    groups = new Map();
   let u0 = Infinity,
     u1 = -Infinity,
     v0 = Infinity,
-    v1 = -Infinity;
+    v1 = -Infinity,
+    d0 = Infinity,
+    d1 = -Infinity;
+  // (first the extent of everything, and each copy's own)
   for (const o of objs) {
     const t = o.mesh.t,
-      fill = css(o.color || [0.7, 0.6, 0.4]),
-      alpha = ghost(o) ? 0.06 : o.alpha != null ? o.alpha : 1,
       cab = cabOf(o.key),
-      place = o.place || 0,
-      pending = !!o.pending;
-    for (let i = 0; i + 17 < t.length; i += 18) {
-      const V = [0, 6, 12].map((j) => [t[i + j], t[i + j + 1], t[i + j + 2]]),
-        p = V.map((v) => P(v[1], v[2], v[0]));
-      for (const [u, v] of p) {
-        u0 = Math.min(u0, u);
-        u1 = Math.max(u1, u);
-        v0 = Math.min(v0, v);
-        v1 = Math.max(v1, v);
+      g =
+        cab == null || o.pending
+          ? null
+          : groups.get(cab + ':' + (o.place || 0)) ||
+            groups
+              .set(cab + ':' + (o.place || 0), {
+                cab,
+                place: o.place || 0,
+                objs: [],
+                b: [Infinity, -Infinity, Infinity, -Infinity],
+                near: -Infinity,
+              })
+              .get(cab + ':' + (o.place || 0));
+    if (g) g.objs.push(o);
+    for (let i = 0; i < t.length; i += 6) {
+      const u = U[0] * t[i] + U[1] * t[i + 1] + U[2] * t[i + 2],
+        v = V[0] * t[i] + V[1] * t[i + 1] + V[2] * t[i + 2],
+        d = D[0] * t[i] + D[1] * t[i + 1] + D[2] * t[i + 2];
+      if (d < d0) d0 = d;
+      if (d > d1) d1 = d;
+      if (o.nofit) continue; // (the room and the mic: drawn, not framed)
+      if (u < u0) u0 = u;
+      if (u > u1) u1 = u;
+      if (v < v0) v0 = v;
+      if (v > v1) v1 = v;
+      if (g) {
+        const b = g.b;
+        if (u < b[0]) b[0] = u;
+        if (u > b[1]) b[1] = u;
+        if (v < b[2]) b[2] = v;
+        if (v > b[3]) b[3] = v;
+        if (d > g.near) g.near = d;
       }
-      tris.push({ p, z: (depth(V[0]) + depth(V[1]) + depth(V[2])) / 3, fill, alpha, cab, place, pending });
     }
-    const l = o.mesh.l || [],
-      ec = css(o.edge || o.color || [0.5, 0.5, 0.5]);
-    for (let i = 0; i + 5 < l.length; i += 6)
-      lines.push({ a: P(l[i + 1], l[i + 2], l[i]), b: P(l[i + 4], l[i + 5], l[i + 3]), col: ec, alpha, cab, place });
   }
-  tris.sort((a, b) => a.z - b.z);
-  // each copy's outline from this side (the hull of its corners), for the picked cabinet's blue perimeter
-  const pts = new Map();
-  for (const q of tris) {
-    if (q.cab == null || q.pending) continue;
-    const k = q.cab + ':' + q.place;
-    if (!pts.has(k)) pts.set(k, []);
-    pts.get(k).push(...q.p);
+  const hulls = [];
+  for (const g of groups.values()) {
+    const [a, b, c, e] = g.b,
+      su = (b - a) / N || 1,
+      sv = (e - c) / N || 1,
+      lo = new Float64Array(N + 1).fill(Infinity),
+      hi = new Float64Array(N + 1).fill(-Infinity),
+      le = new Float64Array(N + 1).fill(Infinity),
+      ri = new Float64Array(N + 1).fill(-Infinity),
+      loU = new Float64Array(N + 1),
+      hiU = new Float64Array(N + 1),
+      leV = new Float64Array(N + 1),
+      riV = new Float64Array(N + 1);
+    for (const o of g.objs) {
+      const t = o.mesh.t;
+      for (let i = 0; i < t.length; i += 6) {
+        const u = U[0] * t[i] + U[1] * t[i + 1] + U[2] * t[i + 2],
+          v = V[0] * t[i] + V[1] * t[i + 1] + V[2] * t[i + 2],
+          iu = ((u - a) / su) | 0,
+          iv = ((v - c) / sv) | 0;
+        if (v < lo[iu]) ((lo[iu] = v), (loU[iu] = u));
+        if (v > hi[iu]) ((hi[iu] = v), (hiU[iu] = u));
+        if (u < le[iv]) ((le[iv] = u), (leV[iv] = v));
+        if (u > ri[iv]) ((ri[iv] = u), (riV[iv] = v));
+      }
+    }
+    const pts = [];
+    for (let k = 0; k <= N; k++) {
+      if (isFinite(lo[k])) pts.push([loU[k], lo[k]], [hiU[k], hi[k]]);
+      if (isFinite(le[k])) pts.push([le[k], leV[k]], [ri[k], riV[k]]);
+    }
+    hulls.push({ cab: g.cab, place: g.place, near: g.near, poly: pts.length >= 3 ? window.Horn3D.hull(pts) : [] });
   }
-  const hulls = [...pts].map(([k, ps]) => {
-    const [cab, place] = k.split(':').map(Number);
-    return { cab, place, poly: window.Horn3D.hull(ps) };
-  });
-  sysFlatMemo = { key, tris, lines, hulls, box: isFinite(u0) ? { u0, u1, v0, v1 } : null };
-  sysFlatMemos.set(fv, sysFlatMemo);
-  return sysFlatMemo;
+  const out = {
+    key,
+    objs,
+    ax,
+    hulls,
+    box: isFinite(u0) ? { u0, u1, v0, v1 } : null,
+    dr: isFinite(d0) ? [d0 - 1, d1 + 1] : [0, 1],
+  };
+  sysFlatMemos.set(fv, out);
+  return out;
 }
+/** the scene drawn flat from this side by the GPU (35-gpu-flat.js): the side view's side panels ghosted so what is
+ *  inside shows; a cabinet being dragged moved by the drag, nothing rebuilt; the picked cabinet outlined in blue */
 function drawSystemFlat() {
-  const S = sysFlatScene(sysFv()),
-    // (a cabinet being dragged: its picture moved by the drag, nothing rebuilt)
+  const fv = sysFv(),
+    S = sysFlatScene(fv),
     D = drag && drag.kind === 'sysmove' && (drag.ax || drag.ay) ? drag : null,
-    // (a single copy dragged: that one moves; else the whole cabinet)
-    moving = (q) => D && q.cab === D.i && (D.place == null || q.place === D.place),
-    at = (q, u, v) => (moving(q) ? w2s(u + D.ax, v + D.ay) : w2s(u, v));
+    cabOf = (k) =>
+      k.startsWith('other:') ? +k.slice(6) : /^(panel|arc|side|driver|tube|slat):/.test(k) ? proj.active : null,
+    moving = (cab, place) =>
+      D && (D.list || [{ i: D.i, place: D.place }]).some((q) => cab === q.i && (q.place == null || place === q.place)),
+    items = S.objs.map((o) => {
+      const cab = cabOf(o.key),
+        place = o.place || 0;
+      return {
+        mesh: o.mesh,
+        color: o.color || [0.7, 0.6, 0.4],
+        edge: o.edge || o.color || [0.5, 0.5, 0.5],
+        alpha: fv === 'Side' && (o.side || /^side:/.test(o.key)) ? 0.06 : o.alpha != null ? o.alpha : 1,
+        off: moving(cab, place)
+          ? [D.ax, D.ay]
+          : o.key === 'mic' && drag && drag.kind === 'sysmic'
+            ? [drag.du, drag.dv] // (the mic being dragged: its picture moved, placed when let go)
+            : null,
+        model: cab == null ? null : physModel(cab, place), // (falling: where the physics has it this frame)
+      };
+    });
+  // the floor (seen from the front, back or side): shaded below height 0, a line along it; nothing goes under it
+  if (sysHasFloor(fv)) {
+    const y = w2s(0, 0)[1];
+    ctx.save();
+    ctx.fillStyle = C.grid2 || 'rgba(128,128,128,0.25)';
+    ctx.globalAlpha = 0.6;
+    ctx.fillRect(0, y, view.w, Math.max(0, view.h - y));
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = C.muted || '#888';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(view.w, y);
+    ctx.stroke();
+    ctx.restore();
+  }
+  if (!gfDraw(items, S.ax, S.dr)) return;
+  // the mic being dragged: a dot where it will go (the side view draws its own mic, where it was)
+  if (drag && drag.kind === 'sysmic') {
+    const m = sysMicUV(fv),
+      [x, y] = w2s(m[0] + drag.du, m[1] + drag.dv);
+    ctx.save();
+    ctx.fillStyle = typeof MICC !== 'undefined' ? MICC : '#c58cf0';
+    ctx.beginPath();
+    ctx.arc(x, y, 6, 0, 7);
+    ctx.fill();
+    ctx.restore();
+  }
+  // the picked cabinet: a blue line round each copy's outline (its perimeter, not its edges)
   ctx.save();
   ctx.lineJoin = 'round';
-  // (one fill per triangle: measured faster than joining runs of them into one path, which the canvas fills slowly)
-  for (const q of S.tris) {
-    // (a ghosted part, a side panel from the side, or a copy not yet added: as faint as it says)
-    ctx.globalAlpha = q.alpha < 0.1 ? q.alpha : Math.min(1, 0.25 + q.alpha * 0.75);
-    ctx.beginPath();
-    q.p.forEach(([u, v], k) => (k ? ctx.lineTo(...at(q, u, v)) : ctx.moveTo(...at(q, u, v))));
-    ctx.closePath();
-    ctx.fillStyle = q.fill;
-    ctx.strokeStyle = q.fill;
-    ctx.lineWidth = 0.6;
-    ctx.fill();
-    if (q.alpha >= 0.1) ctx.stroke(); // (no hairline seams between the triangles; a ghosted one's would show)
-  }
-  ctx.lineWidth = 1;
-  let lr = null;
-  const lflush = () => {
-    if (!lr) return;
-    ctx.globalAlpha = Math.min(1, 0.3 + lr.alpha * 0.6);
-    ctx.strokeStyle = lr.col;
-    ctx.stroke();
-    lr = null;
-  };
-  for (const L of S.lines) {
-    const col = L.col;
-    if (!lr || lr.col !== col || lr.alpha !== L.alpha) {
-      lflush();
-      lr = { col, alpha: L.alpha };
-      ctx.beginPath();
-    }
-    ctx.moveTo(...at(L, ...L.a));
-    ctx.lineTo(...at(L, ...L.b));
-  }
-  lflush();
-  // the picked cabinet: a blue line round each copy's outline (its perimeter, not its edges)
   ctx.globalAlpha = 1;
   ctx.strokeStyle = C.accent;
   ctx.lineWidth = 2;
-  for (const h of S.hulls || []) {
-    if (h.cab !== proj.active || h.poly.length < 3) continue;
-    const q = { cab: h.cab, place: h.place };
+  for (const h of S.hulls) {
+    if (h.poly.length < 3 || !sysIsPicked(h.cab, h.place)) continue; // (every one picked)
+    if (physModel(h.cab, h.place)) continue; // (falling: its outline there once it has landed)
+    const off = moving(h.cab, h.place) ? [D.ax, D.ay] : [0, 0];
     ctx.beginPath();
-    h.poly.forEach(([u, v], k) => (k ? ctx.lineTo(...at(q, u, v)) : ctx.moveTo(...at(q, u, v))));
+    h.poly.forEach(([u, v], k) => (k ? ctx.lineTo : ctx.moveTo).apply(ctx, w2s(u + off[0], v + off[1])));
     ctx.closePath();
     ctx.stroke();
   }
@@ -175,24 +238,83 @@ function sysFlatFit() {
   if (!b) return fitBox(-300, 300, -300, 300);
   fitBox(b.u0, b.u1, b.v0, b.v1);
 }
-/** the cabinet under view point (u, v): the nearest one drawn there (its index in proj.cabs), or null */
-function sysFlatHit(u, v) {
-  const S = sysFlatScene(sysFv());
-  for (let i = S.tris.length - 1; i >= 0; i--) {
-    const q = S.tris[i];
-    if (q.cab == null || q.pending) continue;
-    const [a, b, c] = q.p,
-      s = (p, r, w) => (r[0] - p[0]) * (w[1] - p[1]) - (r[1] - p[1]) * (w[0] - p[0]);
-    if (Math.abs(s(a, b, c)) < 1e-6) continue; // (seen edge-on: no area to be in)
-    const d1 = s(a, b, [u, v]),
-      d2 = s(b, c, [u, v]),
-      d3 = s(c, a, [u, v]);
-    if (!((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))) {
-      sysHitPlace = q.place; // (which of its copies)
-      return q.cab;
+/** the mic, as the scene draws it (null: none; start-up: before its part has run) */
+function sysMicKey() {
+  try {
+    return micOn() ? proj.mic : null;
+  } catch (e) {
+    return null;
+  }
+}
+/** the mic in this view: [u, v] (the scene's frame: across = side x the room's across, deep, up) */
+function sysMicUV(fv) {
+  const mc = proj.mic,
+    A = sysAxes(fv),
+    m = [((room && room.side) || 1) * micZAbs(), mc.x, mc.y];
+  return [pdot(A.U, m), pdot(A.V, m)];
+}
+/** the mic moved by (du, dv) in this view: deeper, up and across, as the view sees them (the volume it averages over
+ *  with it) */
+function sysMicMove(fv, du, dv) {
+  const mc = proj.mic,
+    A = sysAxes(fv),
+    sd = (room && room.side) || 1,
+    dm = [0, 1, 2].map((i) => A.U[i] * du + A.V[i] * dv),
+    dz = dm[0] / sd,
+    dx = dm[1],
+    dy = dm[2];
+  if (volOn()) {
+    const v = mc.vol,
+      into = -sd;
+    v.d = [v.d[0] + into * dx, v.d[1] + into * dx];
+    v.h = [v.h[0] + dy, v.h[1] + dy];
+    v.z = [v.z[0] + dz, v.z[1] + dz];
+    volCentre();
+  } else {
+    mc.x += dx;
+    mc.y = Math.max(room ? room.yf : 0, mc.y + dy);
+    mc.z = (mc.z || 0) + dz;
+    if (room && room.Wr) {
+      const lim = room.Wr / 2 - 10,
+        z0 = cabZ(subCab());
+      mc.z = Math.max(-lim - z0, Math.min(lim - z0, mc.z));
     }
   }
-  return null;
+  mc.auto = false;
+}
+/** a view that shows the floor (height 0): from the front, the back or the side, not from above or below */
+function sysHasFloor(fv) {
+  return fv === 'Front' || fv === 'Back' || fv === 'Side';
+}
+/** how far the picks in list ([{ i, place }], place null: every copy) can go down before the lowest of them, tilted as
+ *  it stands, reaches the floor (0 when one is on it already; Infinity: none drawn) */
+function sysRoomBelow(list) {
+  return Math.max(0, sysLowest(list));
+}
+/** the lowest point of the picks in list, as they stand (tilted and turned), seen from the front (Infinity: none) */
+function sysLowest(list) {
+  let low = Infinity;
+  for (const h of sysFlatScene('Front').hulls)
+    if (list.some((q) => q.i === h.cab && (q.place == null || q.place === h.place)))
+      for (const p of h.poly) low = Math.min(low, p[1]);
+  return low;
+}
+/** the cabinet under view point (u, v): the nearest of those whose outline from this side holds it (its index in
+ *  proj.cabs), or null; which of its copies in sysHitPlace */
+function sysFlatHit(u, v) {
+  let best = null;
+  for (const h of sysFlatScene(sysFv()).hulls) {
+    const P = h.poly;
+    if (P.length < 3 || (best && h.near <= best.near)) continue;
+    let inside = false;
+    for (let i = 0, j = P.length - 1; i < P.length; j = i++)
+      if (P[i][1] > v !== P[j][1] > v && u < ((P[j][0] - P[i][0]) * (v - P[i][1])) / (P[j][1] - P[i][1]) + P[i][0])
+        inside = !inside;
+    if (inside) best = h;
+  }
+  if (!best) return null;
+  sysHitPlace = best.place;
+  return best.cab;
 }
 var sysHitPlace = 0;
 /** a cabinet dragged in a flat view by (du, dv) on screen since the last step: across the room, and deeper / up */
@@ -200,35 +322,79 @@ function sysFlatMove(i, du, dv, place) {
   const fv = sysFv(),
     d = i === proj.active ? design : proj.cabs[i];
   if (!d) return;
+  // (dragged: the move goes beside the starting place, as the physics' result does (shown in red under the fields),
+  // the starting place staying as set; Set makes it the start, Reset drops it)
   const sg = fv === 'Bottom' || fv === 'Back' ? -1 : 1,
     sd = (room && room.side) || 1,
-    r2 = (v) => Math.round(v * 100) / 100;
-  if (place != null) {
-    // one copy of several: only it moves (its place: across, deeper from above or below, up from the front or back)
-    const q = ownPlaces(d)[place];
-    if (!q) return;
+    r2 = (v) => Math.round(v * 100) / 100,
+    P = ownPlaces(d),
+    at = (q) => {
+      const s = simOf(d, q);
+      return s ? { ...s } : { x: +q.x || 0, y: +q.y || 0, z: +q.z || 0, tilt: q.tilt, pan: +q.pan || 0, roll: q.roll };
+    },
+    put = (q, s) => {
+      for (const k of ['x', 'y', 'z']) s[k] = r2(s[k]);
+      q.sim = { ...s, of: placeSig(d, q) };
+    };
+  // (across: one copy of several by its own Across; the whole cabinet kept between the side walls)
+  let dz = sg * sd * du;
+  if (place == null && fv !== 'Side' && dz) {
+    const [lo, hi] = cabZRange(d, (room && room.Wr) || 4876.8),
+      off = +d.off || 0,
+      sh = (+at(P[0]).z || 0) - (+P[0].z || 0);
+    dz = Math.max(lo - off, Math.min(hi - off, sh + dz)) - sh;
+  }
+  for (const [k, q] of P.entries()) {
+    if (place != null && k !== place) continue;
+    const s = at(q);
     if (fv === 'Side') {
-      q.x = r2((+q.x || 0) + du);
-      q.y = r2((+q.y || 0) + dv);
-      return;
+      // (the side view: deeper and up, in the drawing's own x and y)
+      s.x += du;
+      s.y += dv;
+    } else {
+      s.z += dz;
+      if (fv === 'Top') s.x += dv;
+      else if (fv === 'Bottom') s.x -= dv;
+      else s.y += dv;
     }
-    if (du) q.z = r2((+q.z || 0) + sg * sd * du);
-    if (dv) {
-      if (fv === 'Top') q.x = r2((+q.x || 0) + dv);
-      else if (fv === 'Bottom') q.x = r2((+q.x || 0) - dv);
-      else q.y = r2((+q.y || 0) + dv);
-    }
-    return;
+    put(q, s);
   }
-  if (fv === 'Side') {
-    // (the side view: deeper and up, in the drawing's own x and y)
-    shiftDesign(d, du, dv);
-    return;
+}
+// ---- several cabinets picked at once (Ctrl + click in a view or the Outliner): the one the panel shows (proj.active,
+// and its copy, design.selPlace) and these others with it. They are outlined and dragged together.
+var sysPicks = []; // [{ cab, place }] besides the panel's (place null: the whole cabinet, every copy)
+/** is copy `place` of cabinet `cab` picked (the panel's, or one of the others)? */
+function sysIsPicked(cab, place) {
+  if (cab === proj.active) {
+    const pk = pickedPlace(design);
+    if (pk == null || pk === place) return true;
   }
-  if (du) d.off = Math.round(((d.off || 0) + sg * sd * du) * 100) / 100;
-  if (dv) {
-    if (fv === 'Top') shiftDesign(d, dv, 0);
-    else if (fv === 'Bottom') shiftDesign(d, -dv, 0);
-    else shiftDesign(d, 0, dv);
-  }
+  return sysPicks.some((q) => q.cab === cab && (q.place == null || q.place === place));
+}
+/** every pick, the panel's first: [{ cab, place }] */
+function sysAllPicks() {
+  return [{ cab: proj.active, place: pickedPlace(design) }, ...sysPicks];
+}
+/** Ctrl + click on copy `place` of cabinet `cab` (place null: a cabinet without copies, or its whole row): picked
+ *  if it wasn't, else let go (the panel's own let go: the next pick becomes the panel's) */
+function sysToggle(cab, place) {
+  const d = cab === proj.active ? design : proj.cabs[cab];
+  if (!d) return;
+  if (copiesOf(d) < 2) place = null;
+  const i = sysPicks.findIndex((q) => q.cab === cab && (q.place == null || place == null || q.place === place));
+  if (i >= 0) sysPicks.splice(i, 1);
+  else if (cab === proj.active && (pickedPlace(design) == null || pickedPlace(design) === place)) {
+    if (!sysPicks.length) return; // (one stays picked)
+    const nx = sysPicks.shift();
+    if (nx.cab !== proj.active) switchCab(nx.cab);
+    design.selPlace = nx.place;
+  } else sysPicks.push({ cab, place });
+  sysPicksChanged();
+}
+/** the picks shown again everywhere: outlines, the Outliner, the panel */
+function sysPicksChanged() {
+  refreshSide();
+  renderOutliner();
+  sync3d(true);
+  draw();
 }

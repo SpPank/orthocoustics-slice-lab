@@ -309,6 +309,15 @@ function seriesFor() {
     base.yLabel = `dB SPL @ 1 m${micOn() ? `; ${volOn() ? `mic averaged over its volume (${(micPts() || []).nP} points)` : danceOn() ? `the NPCs' ears (sphere head, ${(micPts() || []).nP} spots through their clips)` : 'the mic'} in the room` + (micOrders().length > 1 ? ` (${micOrders().length} bounce counts averaged)` : '') : ''}, ${driveLabel(pw())}`;
     base.series.push({ x: f, y: up(R.spl), color: C.accent, width: 2.2, label: 'This design', over: ov });
     if (ov) base.bands = overBands(f, ov);
+    base.limHeat = overHeat(f, ov); // (shaded from Xmax to Xlim, and the horn below its lowest crossover)
+    if (base.limHeat.length && !base.bands) base.bands = [];
+    // bi-amp: the woofer and the horn, each on its own amp, as their own curves
+    const BWN = R.splLf && R.splHf ? biampNames() : null;
+    if (BWN)
+      base.series.push(
+        { x: f, y: up(R.splLf), color: BIAMP_C.lf, width: 1.4, label: BWN.lf },
+        { x: f, y: up(R.splHf), color: BIAMP_C.hf, width: 1.4, label: BWN.hf },
+      );
     // the spec sheets' curves shape it above 200 Hz (solveCab): the model alone, dotted, where that shows
     if (R.sheetDb.some((v, i) => Math.abs(v) > 0.25 && f[i] >= f0 && f[i] <= f1))
       base.series.push({
@@ -336,6 +345,7 @@ function seriesFor() {
       base.series[0].label = `${design.name || 'This cabinet'} (${fmtW(pw())})`;
       base.series.push(...stk);
     }
+    base.series.push(...biampOthers()); // (System mode: the other bi-amp cabinets' woofer and horn, each its own)
     overlays().forEach((p) =>
       base.series.unshift({ x: p.f, y: up(p.spl), color: p.col, dash: p.dash, width: 1.4, label: p.name }),
     );
@@ -369,22 +379,42 @@ function seriesFor() {
     );
     [base.ymin, base.ymax] = dbLimits();
     void m; // the Range slider's bottom and top
-    if (chainActive(dspEdit()) && showDspCurve) {
+    const axis2 = {
+      unit: ' dB',
+      min: -40,
+      max: 10,
+      ticks: [-40, -30, -20, -10, 0, 10],
+      width: 1.6,
+      dash: [],
+      zero: true,
+    };
+    if (BWN && showDspCurve) {
+      // (bi-amp: each way's whole chain, the input's and its own, at its amp level: two curves on the right axis)
+      const xs = HC.logFreqs(Math.max(5, f0), f1, 240),
+        inp = dspOf(design),
+        line = (k) => {
+          const ch = wayDsp(design, k),
+            pad = Math.pow(10, Math.min(0, +(((design.pxo || {}).ampDb || {})[k] || 0)) / 20);
+          return {
+            y: xs.map((x) => 20 * Math.log10(HC.abs(HC.mul(HC.dspH(inp, x), HC.dspH(ch, x))) * pad + 1e-12)),
+            color: BIAMP_C[k],
+            label: `${BWN[k]} DSP`,
+            legend: `${BWN[k]} DSP (right axis)`,
+            dash: [5, 3],
+          };
+        },
+        L = [line('lf'), line('hf')];
+      base.series2 = { ...axis2, x: xs, ...L[0], dash: [], lines: L };
+    } else if (chainActive(dspEdit()) && showDspCurve) {
       // (the chain the DSP card is editing: the input, or in bi-amp one way's own)
       const xs = HC.logFreqs(Math.max(5, f0), f1, 240),
         ch = dspEdit();
       base.series2 = {
+        ...axis2,
         x: xs,
         y: xs.map((x) => 20 * Math.log10(HC.abs(HC.dspH(ch, x)) + 1e-12)),
         color: C.ok,
         label: 'DSP filter',
-        unit: ' dB',
-        min: -40,
-        max: 10,
-        ticks: [-40, -30, -20, -10, 0, 10],
-        width: 1.6,
-        dash: [],
-        zero: true,
         legend: 'DSP filter (right axis)',
       };
     }
@@ -409,6 +439,7 @@ function seriesFor() {
       over: ov,
     });
     if (ov) base.bands = overBands(f, ov);
+    base.limHeat = overHeat(f, ov, true);
     if (R.Xmax) base.hlines = [{ y: R.Xmax, color: C.bad, label: `Xmax ${R.Xmax} mm (end of the linear range)` }];
     if (R.Xlim)
       base.hlines.push({
@@ -630,10 +661,15 @@ function drawChart() {
     cfg.all = cfg.series;
     cfg.series = cfg.series.filter((q) => !lgHid(lgKey(q)));
     cfg.series2All = cfg.series2;
-    if (cfg.series2 && lgHid('dsp:' + (cfg.series2.legend || cfg.series2.label))) cfg.series2 = null;
+    if (cfg.series2 && cfg.series2.lines) {
+      const Ls = cfg.series2.lines.filter((l) => !lgHid('dsp:' + l.legend));
+      cfg.series2 = Ls.length ? { ...cfg.series2, ...Ls[0], lines: Ls } : null;
+    } else if (cfg.series2 && lgHid('dsp:' + (cfg.series2.legend || cfg.series2.label))) cfg.series2 = null;
     cfg.bandsAll = cfg.bands;
+    cfg.limHeatAll = cfg.limHeat;
     if (cfg.bands && lgHid('bands')) {
       cfg.bands = null;
+      cfg.limHeat = null;
       cfg.series = cfg.series.map((q) => (q.over ? { ...q, over: null } : q));
     }
   }
@@ -772,15 +808,36 @@ function drawChart() {
     c.textAlign = 'left';
     c.fillText(h.label, X(h.x) + 3, Tp + 24);
   });
-  (cfg.bands || []).forEach(([a, b]) => {
-    const x0 = X(Math.max(a, cfg.xmin)),
-      x1 = X(Math.min(b, cfg.xmax));
-    if (x1 <= x0) return;
-    c.fillStyle = C.bad;
-    c.globalAlpha = 0.1;
-    c.fillRect(x0, Tp, x1 - x0, ph);
-    c.globalAlpha = 1;
-  });
+  if (cfg.limHeat && cfg.limHeat.length)
+    // (graded: a faint orange-red just past Xmax, deepening to solid red at Xlim; the horn's the same below its
+    // lowest crossover)
+    for (const h of cfg.limHeat)
+      h.t.forEach((t, i) => {
+        if (!(t >= 0)) return;
+        const fl = i ? Math.sqrt(h.f[i - 1] * h.f[i]) : h.f[i],
+          fr = i < h.f.length - 1 ? Math.sqrt(h.f[i] * h.f[i + 1]) : h.f[i],
+          x0 = X(Math.max(fl, cfg.xmin)),
+          x1 = X(Math.min(fr, cfg.xmax));
+        if (x1 <= x0) return;
+        const k = Math.min(1, t);
+        c.fillStyle = HEAT_LO;
+        c.globalAlpha = 0.12 * (1 - k);
+        c.fillRect(x0, Tp, x1 - x0 + 0.5, ph);
+        c.fillStyle = C.bad;
+        c.globalAlpha = 0.06 + 0.5 * k;
+        c.fillRect(x0, Tp, x1 - x0 + 0.5, ph);
+        c.globalAlpha = 1;
+      });
+  else
+    (cfg.bands || []).forEach(([a, b]) => {
+      const x0 = X(Math.max(a, cfg.xmin)),
+        x1 = X(Math.min(b, cfg.xmax));
+      if (x1 <= x0) return;
+      c.fillStyle = C.bad;
+      c.globalAlpha = 0.1;
+      c.fillRect(x0, Tp, x1 - x0, ph);
+      c.globalAlpha = 1;
+    });
   if (cfg.series2) {
     const s2 = cfg.series2,
       Y2 = (y) => Tp + (1 - (y - s2.min) / (s2.max - s2.min)) * ph;
@@ -795,19 +852,21 @@ function drawChart() {
       c.stroke();
       c.globalAlpha = 1;
     }
-    c.strokeStyle = s2.color;
-    c.lineWidth = s2.width || 1;
-    c.setLineDash(s2.dash || [2, 3]);
-    c.beginPath();
-    let st = false;
-    s2.x.forEach((x, i) => {
-      if (x < cfg.xmin || x > cfg.xmax) return;
-      const px = X(x),
-        py = Y2(s2.y[i]);
-      st ? c.lineTo(px, py) : c.moveTo(px, py);
-      st = true;
-    });
-    c.stroke();
+    for (const ln of s2.lines || [s2]) {
+      c.strokeStyle = ln.color;
+      c.lineWidth = ln.width || s2.width || 1;
+      c.setLineDash(ln.dash || s2.dash || [2, 3]);
+      c.beginPath();
+      let st = false;
+      s2.x.forEach((x, i) => {
+        if (x < cfg.xmin || x > cfg.xmax) return;
+        const px = X(x),
+          py = Y2(ln.y[i]);
+        st ? c.lineTo(px, py) : c.moveTo(px, py);
+        st = true;
+      });
+      c.stroke();
+    }
     c.setLineDash([]);
   }
   for (const s of cfg.series)
@@ -952,14 +1011,16 @@ function drawChart() {
           bi = i;
         }
       });
-      const v = s2.y[bi];
-      lines.push(`${s2.label}: ${v >= 0 ? '+' : ''}${v.toFixed(1)}${s2.unit}`);
-      const py = Tp + (1 - (v - s2.min) / (s2.max - s2.min)) * ph;
-      if (py >= Tp && py <= Tp + ph) {
-        c.fillStyle = s2.color;
-        c.beginPath();
-        c.arc(px, py, 3, 0, 7);
-        c.fill();
+      for (const ln of s2.lines || [s2]) {
+        const v = ln.y[bi];
+        lines.push(`${ln.label}: ${v >= 0 ? '+' : ''}${v.toFixed(1)}${s2.unit}`);
+        const py = Tp + (1 - (v - s2.min) / (s2.max - s2.min)) * ph;
+        if (py >= Tp && py <= Tp + ph) {
+          c.fillStyle = ln.color;
+          c.beginPath();
+          c.arc(px, py, 3, 0, 7);
+          c.fill();
+        }
       }
     }
     c.font = `11px ${C.mono}`;
@@ -1110,3 +1171,82 @@ chartCv.addEventListener('pointerleave', () => {
   chartHover = null;
   drawChart();
 });
+
+// ---- bi-amp's two ways on the graph: the woofer's colour and the horn's, their names
+var BIAMP_C = { lf: '#4cc9f0', hf: '#f15bb5' };
+function biampNames() {
+  const W = A && A.net ? pxoWays(A.net.drivers, design) : null;
+  return W ? { lf: W.lfName, hf: W.hfName } : { lf: 'Woofer', hf: 'HF' };
+}
+/** System mode: every other cabinet that is bi-amped, its woofer and its horn as their own curves (each at its own
+ *  amp's power, through its chain and the input's, its copies together), dashed, beside the cabinet being worked on */
+var biampMemo = new WeakMap(); // a cabinet's solve -> its two curves
+function biampOthers() {
+  if (appMode() === 'cabinet') return [];
+  const out = [];
+  proj.cabs.forEach((d, i) => {
+    if (i === proj.active || !d || d.hidden || !biamp(d)) return;
+    const SV = otherSolved(d);
+    if (!SV || !SV.S.length || !SV.S[0].ways) return;
+    let c = biampMemo.get(SV);
+    if (!c) {
+      const nc = copiesOf(d),
+        dB = (q, f) => 20 * Math.log10((HC.abs(q) * nc * HC.abs(HC.dspH(SV.dsp, f)) * SV.k) / 2e-5 + 1e-20),
+        W = pxoWays(
+          SV.P2.drivers.map((q) => q.raw),
+          d,
+        ) || { lfName: 'Woofer', hfName: 'HF' };
+      c = {
+        lf: SV.S.map((s, j) => dB(s.ways.lf, FREQS[j])),
+        hf: SV.S.map((s, j) => dB(s.ways.hf, FREQS[j])),
+        W,
+      };
+      biampMemo.set(SV, c);
+    }
+    const nm = d.name || 'Cabinet ' + (i + 1);
+    for (const k of ['lf', 'hf'])
+      out.push({
+        x: FREQS,
+        y: c[k],
+        color: BIAMP_C[k],
+        width: 1.4,
+        dash: [6, 3],
+        label: `${nm}: ${c.W[k + 'Name']}`,
+        key: `bw:${nm}:${k}`,
+      });
+  });
+  return out;
+}
+
+// ---- how far past its limits a driver is driven, frequency by frequency, for the graph's shading: [{ f, t }] with t
+// below 0 where it is within its limits, 0 just past them and 1 (and on) well past. The cone: 0 at Xmax, 1 at its
+// Xlim / Xdamage (twice Xmax when the sheet gives none). The horn (a compression driver, no Xmax on its sheet): against
+// its sheet's own power test, pink noise at its AES watts through a 12 dB/oct high-pass at its lowest crossover. At
+// each frequency, what it gets here (the Power setting through its amp level and filters) over what that test gave it
+// there: 0 at the same, 1 at four times (6 dB more).
+var HEAT_LO = '#ff6a3d';
+function overHeat(f, ov, coneOnly) {
+  const out = [];
+  if (ov && R.Xmax) {
+    const lim = R.Xlim > R.Xmax ? R.Xlim / R.Xmax : 2;
+    out.push({ f, t: ov.map((r) => (r > 1 ? (r - 1) / (lim - 1) : -1)) });
+  }
+  if (coneOnly) return out;
+  const F = FREQS.filter((v) => v >= 20 && v <= 20000),
+    mean = (fn) => F.reduce((a, v) => a + fn(v), 0) / Math.max(1, F.length);
+  for (const c of cdChecks()) {
+    if (!c.xo || !(c.Pe > 0)) continue;
+    const ref = { hp: { on: true, type: 'BW', order: 2, f: c.xo } },
+      refAt = (v) => HC.abs(HC.dspH(ref, v)) ** 2,
+      chAt = (v) => c.chains.reduce((a, ch) => a * HC.abs(HC.dspH(ch, v)) ** 2, 1),
+      test = c.Pe / mean(refAt), // (the test's pink noise, before its high-pass)
+      here = c.w / Math.max(1e-12, mean(chAt)), // (ours, before its filters)
+      t = f.map((v) => {
+        const r = (here * chAt(v)) / (test * refAt(v) + 1e-30),
+          k = (10 * Math.log10(r + 1e-30)) / 6;
+        return k >= 0 ? k : -1;
+      });
+    if (t.some((v) => v >= 0)) out.push({ f, t, cd: true });
+  }
+  return out;
+}

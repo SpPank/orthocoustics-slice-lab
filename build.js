@@ -438,7 +438,17 @@ try {
 } catch (e) {
   if (e.code !== 'ENOENT') console.warn('cone_caps.json:', e.message);
 }
-const libJs = 'window.DRIVER_LIB=' + JSON.stringify(lib) + ';' + hornJs + defJs + npcJs;
+// drivers' and horns' net weights, from the makers' spec sheets (data/weights.json): the cabinet's estimated weight
+let kgJs = '';
+try {
+  const w = JSON.parse(fs.readFileSync(path.join(root, 'data', 'weights.json'), 'utf8')),
+    o = {};
+  for (const [k, v] of Object.entries(w)) if (v && v.kg > 0) o[k] = v.kg;
+  kgJs = 'window.PART_KG=' + JSON.stringify(o) + ';';
+} catch (e) {
+  console.warn('no weights.json:', e.message);
+}
+const libJs = 'window.DRIVER_LIB=' + JSON.stringify(lib) + ';' + hornJs + defJs + npcJs + kgJs;
 
 // ---- the app: src/app/NN-*.js joined in file-name order inside one function, so they share one scope (see
 // ARCHITECTURE.md). dist/app.js keeps the joined copy for debugging.
@@ -458,6 +468,7 @@ const page = rd('src/template.html')
   .replace('/*CORE*/', () => rd('src/core.js'))
   .replace('/*GEOM*/', () => rd('src/geom.js'))
   .replace('/*V3D*/', () => rd('src/view3d.js'))
+  .replace('/*NURBS3D*/', () => rd('src/nurbs3d.js'))
   .replace('/*APP*/', () => appJs);
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
 fs.writeFileSync(path.join(root, 'dist', 'app.js'), appJs);

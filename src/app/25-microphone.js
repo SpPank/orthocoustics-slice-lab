@@ -102,6 +102,31 @@ function radGeo(d, A2, Pp, raw) {
   return out;
 }
 let designLive = null; // set while another cabinet's design is swapped in to be solved
+/** fn's answer with d as the design on screen (driver lookups, custom drivers and part names read it), then the
+ *  design put back */
+function withDesign(d, fn) {
+  const keep = design;
+  try {
+    design = d;
+    return fn();
+  } finally {
+    design = keep;
+  }
+}
+/** another cabinet's solve (cabSolved), with it swapped in as the design on screen meanwhile; null if it fails */
+function otherSolved(d) {
+  const keep = design;
+  try {
+    designLive = keep;
+    design = d; // (the solve reads drivers through the design on screen)
+    return cabSolved(d);
+  } catch (e) {
+    return null;
+  } finally {
+    design = keep;
+    designLive = null;
+  }
+}
 const geoCache = new Map();
 /** a cabinet's analysis, solver network and radiator positions (the one on screen uses the live analysis) */
 function cabGeo(d) {
@@ -148,17 +173,13 @@ function subCab() {
   list = list.filter((d) => d && !d.hidden);
   if (!list.length) list = [cur]; // hidden cabinets aren't heard
   for (const d of list) {
-    const keep = design;
     let sd = 0;
-    try {
-      design = d;
+    withDesign(d, () => {
       for (const dd of d.drivers || []) {
         const sp = specOf(dd.key);
         if (sp && sp.Sd) sd += sp.Sd * (dd.n || 1);
       }
-    } finally {
-      design = keep;
-    }
+    });
     if (sd > bs) {
       bs = sd;
       best = d;
@@ -624,8 +645,8 @@ const MIC_MODES = [
   ],
   [
     'dance',
-    'Dancing sim',
-    'Listens at the ears of the NPCs (+ Mic: dancing or sitting): each ear hears as a point on a rigid sphere head (8.75 cm, ears 10 degrees behind square): as an open mic in the bass, the far ear shadowed by the head higher up. Every frame of the clip; the response is the energy mean over all of them, and each ear has its own curve. Without a dancer it listens like omni.',
+    'NPC',
+    'Listens at the ears of the NPCs (+ NPC: dancing or sitting): each ear hears as a point on a rigid sphere head (8.75 cm, ears 10 degrees behind square): as an open mic in the bass, the far ear shadowed by the head higher up. Every frame of the clip; the response is the energy mean over all of them, and each ear has its own curve. Without a dancer it listens like omni.',
   ],
 ].filter(([k]) => k !== 'dance' || !DANCE_OFF);
 const micMode = () => {
@@ -822,7 +843,7 @@ const danceOn = () => micMode() === 'dance' && !!room && (proj.npcs || []).some(
 /** an NPC's two ears at pose P: on its head, a sphere of radius HEAD_A at the middle of the head, 100 degrees round from
  *  the nose to each side (10 behind square, where ears are), turning, nodding and tilting with the head (its frame from
  *  the eyes and the crown). an, el: the ear's outward direction as an angle round the level plane (x toward z) and up
- *  from it, rounded to the steps the GPU carries (earCode); each hears as a point on a rigid sphere (headMag). */
+ *  from it, rounded to the steps the GPU carries (earQuant); each hears as a point on a rigid sphere (headMag). */
 function npcEars(P) {
   const hc = [0, 1, 2].map((k) => (P.head[k] + P.crown[k]) / 2),
     sub = (a, b) => a.map((v, k) => v - b[k]),
@@ -1096,7 +1117,6 @@ const smoothSeries = (q, N) => {
 function micZAbs() {
   return cabZ(subCab()) + ((proj.mic && proj.mic.z) || 0);
 }
-/** pressure at the mic from one solve of a cabinet, given its radiator positions */
 // Surface materials. Gypsum board on studs follows Bradley's measurements (NRC; J. Audio Eng. Soc. 45(4), 1997): a wall
 // absorbs most (0.44) at its mass-air-mass resonance f0, falling as (f0/f)^2 above it, plus a small residual from the
 // surface (0.045 one layer, 0.06 two layers or an insulated cavity), less 0.0036 per octave above 100 Hz when painted.

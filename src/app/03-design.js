@@ -7,8 +7,46 @@ const DEFAULT_DRIVER = LIBMAP.has('WinISD:B&C 15BG100') ? 'WinISD:B&C 15BG100' :
 let design;
 const undo = [],
   redo = [];
-function snapshot() {
-  return JSON.stringify(design);
+function snapshot(d = design) {
+  // (the design on screen, and where every other cabinet stands: a move of several, a fall, undoes as one step)
+  let sys = false;
+  try {
+    sys = appMode() !== 'cabinet';
+  } catch (e) {} // (start-up: before the modes' part has run)
+  return JSON.stringify({
+    __step: 1,
+    design: d,
+    sys, // (a System mode step: the other cabinets' places come back with it)
+    others: (typeof proj !== 'undefined' ? proj.cabs : []).map((c) =>
+      !c || c === design ? null : { places: c.places, off: c.off, tilt: c.tilt },
+    ),
+  });
+}
+/** an undo step back: the design on screen, and every other cabinet where it stood (an older step: the design alone) */
+function restoreStep(txt) {
+  const o = JSON.parse(txt);
+  if (typeof phys !== 'undefined' && phys) {
+    // (a fall still playing: stopped where it was, not written over what comes back)
+    cancelAnimationFrame(phys.raf);
+    phys = null;
+    for (const v of VPS) if (v.v3 && v.v3.setModels) v.v3.setModels(null);
+  }
+  if (!o || !o.__step) {
+    design = o;
+    proj.cabs[proj.active] = design;
+    return;
+  }
+  design = o.design;
+  proj.cabs[proj.active] = design;
+  (o.sys ? o.others || [] : []).forEach((p, i) => {
+    const c = proj.cabs[i];
+    if (!p || !c || i === proj.active) return;
+    for (const k of ['places', 'off', 'tilt']) {
+      if (p[k] === undefined) delete c[k];
+      else c[k] = p[k];
+    }
+  });
+  if (typeof physSettled !== 'undefined' && physSettled) physSettled.clear();
 }
 // ---- a project holds several cabinets (a sub and a top, say), each a full design with its own width, drivers and DSP.
 // `design` is always the one on screen; the others wait in proj.cabs. Each keeps its own undo history.
@@ -36,10 +74,10 @@ function micDefaults() {
     panels: [],
   };
 }
-/** a fresh project holding only design d: no other cabinets, room panels, NPC mics or measurements (New, presets) */
 // (the status line's sizes and the 2-D views' overall dimensions: outside, or inside after a double-click on them; never
 // saved, so a start, a preset or a new project is back to outside)
 var dimsIn = false;
+/** a fresh project holding only design d: no other cabinets, room panels, NPC mics or measurements (New, presets) */
 function freshProject(d) {
   dimsIn = false;
   proj.cabs = [d];
@@ -59,7 +97,7 @@ function commit() {
     if (scrub.committed) return;
     scrub.committed = true;
   }
-  undo.push(VIEW ? JSON.stringify(VIEW.model) : snapshot()); // (in a flat view: the model, not the view's boards)
+  undo.push(snapshot(VIEW ? VIEW.model : design)); // (in a flat view: the model, not the view's boards)
   if (undo.length > 120) undo.shift();
   redo.length = 0;
 }
@@ -67,7 +105,7 @@ function doUndo() {
   if (!undo.length) return;
   if (cmd) endCmd();
   redo.push(snapshot());
-  design = JSON.parse(undo.pop());
+  restoreStep(undo.pop());
   sel = [];
   changed();
   renderSnap();
@@ -76,7 +114,7 @@ function doRedo() {
   if (!redo.length) return;
   if (cmd) endCmd();
   undo.push(snapshot());
-  design = JSON.parse(redo.pop());
+  restoreStep(redo.pop());
   sel = [];
   changed();
   renderSnap();

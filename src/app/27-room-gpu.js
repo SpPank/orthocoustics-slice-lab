@@ -33,7 +33,7 @@ struct Params {
 @group(0) @binding(6) var<storage, read_write> recs: array<u32>;  // traced paths
 @group(0) @binding(7) var<storage, read_write> outv: array<vec4<f32>>;
 @group(0) @binding(8) var<storage, read> mics: array<vec4<f32>>;   // the mic points (x, y, z)
-const RNB: u32 = ${RNB}u; const RS: u32 = ${56}u; const MAXPH: u32 = ${16}u; const MAXB: u32 = ${12}u;
+const RNB: u32 = ${RNB}u; const RS: u32 = ${GPU_RS}u; const MAXPH: u32 = ${GPU_MAXPH}u; const MAXB: u32 = ${GPU_MAXB}u;
 const TAU: f32 = 6.28318530718; const RHO: f32 = 1.205;
 
 fn cmul(a: vec2<f32>, b: vec2<f32>) -> vec2<f32> { return vec2<f32>(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
@@ -570,11 +570,9 @@ async function gpuRun(geo, freqs, ptsIn) {
       mc = proj.mic,
       c = HC.AIR.c,
       nF = freqs.length,
-      nR = geo.length,
-      mz = micZAbs();
+      nR = geo.length;
     const order = ords[nO - 1],
       N = Math.ceil(order / 2),
-      a0 = -rm.Wr / 2,
       aim = micAim();
     const oq = [0, 0];
     ords.forEach((o, k) => {
@@ -685,10 +683,11 @@ async function gpuRun(geo, freqs, ptsIn) {
       else if (bx.rot) {
         const R = bx.rot;
         cc = [R.px, R.py, bx.zc];
+        const m = R.m || rotM(R);
         L = [
-          [R.ct * R.cp, R.st, R.ct * R.sp],
-          [-R.st * R.cp, R.ct, -R.st * R.sp],
-          [-R.sp, 0, R.cp],
+          [m[0], m[3], m[6]],
+          [m[1], m[4], m[7]],
+          [m[2], m[5], m[8]],
         ];
       } // unrotPt as a matrix
       eF[o + 6] = cc[0];
@@ -878,7 +877,7 @@ function micBarHtml() {
       <label class="row" title="On: SPL is what one microphone hears, every mouth, port and open cone at its real distance and arrival time (shared by all cabinets). Off: Hornresp's 1 m power response, everything summed at one point."><input type="checkbox" id="micOn" ${on || mc.on !== false ? 'checked' : ''}> SPL at the mic</label>
       ${
         on
-          ? `${danceOn() ? '<span class="note">Dancing sim: the ears of the NPCs are the mics (the fixed mic is put away).</span>' : `<span class="note">${mc.auto && !mc.z ? `1 m out from <b>${esc(mc.cab || 'the sub')}</b>'s ${mc.what || 'port'} (follows it)` : `<b>${dist.toFixed(2)} m</b> from ${mc.auto ? `${esc(mc.cab || 'the sub')}'s ${mc.what || 'port'}` : 'the reference point'}`}. Drag the purple mic in the drawing to move it.</span>`}
+          ? `${danceOn() ? '<span class="note">NPC pickup: the ears of the NPCs are the mics (the fixed mic is put away).</span>' : `<span class="note">${mc.auto && !mc.z ? `1 m out from <b>${esc(mc.cab || 'the sub')}</b>'s ${mc.what || 'port'} (follows it)` : `<b>${dist.toFixed(2)} m</b> from ${mc.auto ? `${esc(mc.cab || 'the sub')}'s ${mc.what || 'port'}` : 'the reference point'}`}. Drag the purple mic in the drawing to move it.</span>`}
       ${(mc.auto && !mc.z) || danceOn() ? '' : '<button id="micReset" title="Put it back 1 m out from the sub\'s front port, and keep it there as you edit">Back to 1 m from the sub</button>'}
       <span class="surf"><label class="row" title="The floor under the lowest cabinet: every source gets a mirror image below it; the menu sets what it's made of"><input type="checkbox" id="micFloor" ${mc.floor ? 'checked' : ''}> Floor</label><select class="matsel" data-mat="floor" title="What this surface is made of: sets how much it absorbs at each frequency">${Object.entries(
         MATERIALS,
@@ -912,7 +911,7 @@ function micBarHtml() {
           ([k, v, tip]) =>
             `<button class="${m === k ? 'on' : ''}" data-mode="${k}" title="${tip}${k === 'volume' && !volOk ? ' (turn on the floor and back wall first)' : ''}" ${k === 'volume' && !volOk ? 'disabled' : ''}>${v}</button>`,
         ).join('');
-      })()}</span>${micMode() === 'dance' ? (danceOn() ? `<span class="note">At the NPCs' ears: ${(micPts() || []).nP} ear spots through their clips, averaged.</span>` : '<span class="note">Add a dancer (+ Mic) to listen at its ears; until then this listens like omni.</span>') : ''}</span>
+      })()}</span>${micMode() === 'dance' ? (danceOn() ? `<span class="note">At the NPCs' ears: ${(micPts() || []).nP} ear spots through their clips, averaged.</span>` : '<span class="note">Add one (+ NPC) to listen at its ears; until then this listens like omni.</span>') : ''}</span>
       <div class="roomsl" title="(Every pickup.) The most reflections any one path to the mic takes (each off a wall, the floor, the ceiling or a panel); 0 is the direct sound only. More is more complete and slower (Dancing sim: about 0.7 s a cabinet at 10, 2 s at 20). In a closed-in room the bass is still settling: two more bounces change 20-100 Hz by about 1.6 dB at 10, 0.9 dB at 14 and 0.4 dB at 20; above 500 Hz it has settled by 10."><div class="sl volmult"><label for="micBnc">Bounces</label><div class="rw"><input type="range" id="micBnc" min="0" max="${BNC_MAX}" step="1" value="${micBounces()}"></div><span class="note" id="micBncV">${micBounces()}</span></div></div>
       ${
         micMode() === 'cardioid'
@@ -1136,8 +1135,8 @@ function bindMicBar() {
       roomUpdate();
       if (key === 'roomW' && $('posOff')) {
         const [lo, hi] = cabZRange(design, room.Wr);
-        $('posOff').min = Math.ceil(lo);
-        $('posOff').max = Math.floor(hi);
+        $('posOff').min = Math.ceil(lo - offBase(design));
+        $('posOff').max = Math.floor(hi - offBase(design));
         posNote();
       }
     };
@@ -1439,7 +1438,8 @@ function stackSeries() {
 /** the stack's pressures added up (each cabinet at its own power, through its own crossover, EQ and delay): {fx, sum,
  *  parts: every other cabinet {d, i, r (its response), col}}, or null when there is no stack to show */
 function stackSum() {
-  if (proj.cabs.length < 2 || (R && !proj.stack)) return null;
+  // (the stack, and the other cabinets on their own, are System mode's: Cabinet mode shows the cabinet being worked on)
+  if (proj.cabs.length < 2 || (R && !proj.stack) || appMode() === 'cabinet') return null;
   const ka = kAmp(),
     fx = R ? R.f : FREQS,
     sum = R && R.H && !design.hidden ? R.H.map((h) => HC.scl(h, ka)) : FREQS.map(() => ({ r: 0, i: 0 })),

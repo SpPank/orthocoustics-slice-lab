@@ -38,9 +38,9 @@ function renderCabTabs() {
       .join('') +
     (appMode() === 'cabinet' || DANCE_OFF
       ? ''
-      : `<button id="npcAdd" ${(proj.npcs || []).length >= NPC_MAX ? 'disabled title="Two mics at most for now"' : 'title="Add a person with a mic at each ear: dancing, or sitting on the couch"'}>+ Mic</button>`) +
+      : `<button id="npcAdd" ${(proj.npcs || []).length >= NPC_MAX ? 'disabled title="Two mics at most for now"' : 'title="Add a person with a mic at each ear: dancing, or sitting on the couch (heard with Pickup → NPC)"'}>+ NPC</button>`) +
     '<span class="grow"></span>' +
-    (proj.cabs.length > 1
+    (proj.cabs.length > 1 && appMode() !== 'cabinet' // (the stack is System mode's)
       ? `<label title="Draw every cabinet and their sum on the SPL graph"><input type="checkbox" id="cabStack" ${proj.stack ? 'checked' : ''}> Show the stack on SPL</label>`
       : '');
   el.querySelectorAll('[data-i]').forEach((b) => {
@@ -54,9 +54,9 @@ function renderCabTabs() {
       }
       switchCab(+b.dataset.i);
     };
-    b.ondblclick = () => {
+    b.ondblclick = async () => {
       if (+b.dataset.i !== proj.active) return;
-      const n = prompt('Cabinet name', design.name || '');
+      const n = await askText('Cabinet name', design.name || '');
       if (n != null && n.trim()) {
         commit();
         design.name = n.trim();
@@ -104,9 +104,9 @@ function renderCabTabs() {
   if ($('npcAdd')) $('npcAdd').onclick = addNpc;
   el.querySelectorAll('[data-ne]').forEach((b) => {
     b.onclick = () => selectNpc(+b.dataset.ne);
-    b.ondblclick = () => {
+    b.ondblclick = async () => {
       const n = proj.npcs[+b.dataset.ne],
-        v = n && prompt('Name', n.name || '');
+        v = n && (await askText('Name', n.name || ''));
       if (v != null && v.trim()) {
         n.name = v.trim();
         saveProject();
@@ -130,10 +130,10 @@ function renderCabTabs() {
   );
   el.querySelectorAll('[data-nx]').forEach(
     (b) =>
-      (b.onclick = () => {
+      (b.onclick = async () => {
         const i = +b.dataset.nx,
           n = proj.npcs[i];
-        if (!n || !confirm(`Remove “${n.name || 'Mic'}”?`)) return;
+        if (!n || !(await askOk(`Remove “${n.name || 'Mic'}”?`))) return;
         proj.npcs.splice(i, 1);
         if (activeNpc === i) activeNpc = null;
         else if (activeNpc > i) activeNpc--;
@@ -156,10 +156,10 @@ function renderCabTabs() {
   );
   el.querySelectorAll('[data-px]').forEach(
     (b) =>
-      (b.onclick = () => {
+      (b.onclick = async () => {
         const i = +b.dataset.px,
           q = proj.mic.panels[i];
-        if (!q || !confirm(`Remove “${q.name || 'Panel ' + (i + 1)}”?`)) return;
+        if (!q || !(await askOk(`Remove “${q.name || 'Panel ' + (i + 1)}”?`))) return;
         proj.mic.panels.splice(i, 1);
         if (activePan === i) activePan = null;
         else if (activePan > i) activePan--;

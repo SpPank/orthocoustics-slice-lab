@@ -62,7 +62,9 @@ function fitBox(x0, x1, y0, y1) {
   view.auto = false;
   view.k = Math.max(0.03, Math.min((view.w - padX) / (1.14 * bw), (view.h - padY) / (1.14 * bh)));
   view.tx = view.w / 2 + 0.06 * bw * view.k - ((MX() * (x0 + x1)) / 2) * view.k;
-  view.ty = view.h / 2 + 0.06 * bh * view.k + 12 + ((y0 + y1) / 2) * view.k;
+  // (up and down: the drawing and its dimension lines above it centred between the view's name at the top (28 px) and
+  // the sizes line and scale bar along the bottom (70 px))
+  view.ty = view.h / 2 - 21 + 0.05 * bh * view.k + ((y0 + y1) / 2) * view.k;
 }
 let fitted = false; // the first fit waits until the drawing viewport has a real size (it can start hidden or collapsed)
 const fitOk = () => view.w > 60 && view.h > 180;
@@ -117,15 +119,9 @@ function readColors() {
 }
 const MICC = '#9b5de5'; // the microphone (and its volume, aim and pickup), in the drawing and in 3-D
 function rgba(hex, a) {
-  let h = hex.replace('#', '');
-  if (h.length === 3)
-    h = h
-      .split('')
-      .map((c) => c + c)
-      .join('');
-  const n = parseInt(h, 16);
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+  return `rgba(${rgbArr(hex).join(',')},${a})`;
 }
+/** a colour '#rgb' or '#rrggbb' as [r, g, b], 0 to 255 */
 function rgbArr(hex) {
   let h = hex.replace('#', '');
   if (h.length === 3)

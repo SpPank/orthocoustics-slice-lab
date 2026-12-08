@@ -22,7 +22,7 @@ const UI_DEFAULTS = {
   alignEnds: true, // the toolbar's Align: board ends line up with other boards' faces
   mode3d: 'shaded',
   sides: 'show',
-  mode: '', // 'cabinet' | 'system' | 'room' (View menu); '' works it out from the project
+  mode: '', // 'cabinet' | 'system' (the mode switch; an older 'room' is System); '' works it out from the project
   view2d: '', // the drawing pane's flat view (Top, Bottom, Front, Back), '' for the side view
   showMic: false, // the side panel's Mic and DSP tabs (View menu): the Mic off, the DSP on to start
   showDsp: true,

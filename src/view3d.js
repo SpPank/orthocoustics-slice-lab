@@ -31,6 +31,8 @@
   Mesh.prototype.add = function (m) {
     for (const v of m.t) this.t.push(v);
     for (const v of m.l) this.l.push(v);
+    // (its exact surfaces, drawn on the GPU in place of the triangles: nurbs3d.js)
+    if (m.parts && m.parts.length) (this.parts = this.parts || []).push(...m.parts);
     return this;
   };
 
@@ -76,10 +78,25 @@
     return b + Math.sqrt(Math.max(0, b * b - (ox * ox + oy * oy - rr * rr)));
   };
   const ext = (h, k) => (h.pr ? (k === 's' ? h.es : h.ex) : h.rect ? (k === 's' ? h.rs : h.rx) : h.r); // its half-size along the board (s) or across (x)
-  /** the angles round a hole: N even steps, plus a rectangle's corners */
+  /** the angles round a hole: N even steps, plus a rectangle's corners (rounded ones: 12 steps along each corner's arc,
+   *  so it stays a smooth curve) */
   const holeAngs = (h, N) => {
     const a = [];
     for (let i = 0; i < N; i++) a.push((i / N) * 2 * Math.PI);
+    const rr = h.rect ? Math.min(h.rr || 0, h.rs, h.rx) : 0;
+    if (rr > 0)
+      for (const [cs, sn] of [
+        [1, 1],
+        [-1, 1],
+        [-1, -1],
+        [1, -1],
+      ])
+        for (let k = 0; k <= 12; k++) {
+          const t = (k / 12) * (Math.PI / 2);
+          let q = Math.atan2(sn * (h.rx - rr + rr * Math.sin(t)), cs * (h.rs - rr + rr * Math.cos(t)));
+          if (q < 0) q += 2 * Math.PI;
+          a.push(q);
+        }
     if (h.rect && !(h.rr > 0))
       for (const [cs, sn] of [
         [1, 1],
@@ -91,7 +108,7 @@
         if (q < 0) q += 2 * Math.PI;
         a.push(q);
       }
-    return a.sort((p, q) => p - q);
+    return a.sort((p, q) => p - q).filter((q, i, s) => !i || q - s[i - 1] > 1e-6);
   };
   /** triangles [[a, b, c], ...] (2-D points) filling polygon outer (any shape, either winding) less the holes inside it:
    *  each hole bridged into the outline (nearest vertex it sees), then ear clipping; wound counter-clockwise */
@@ -619,6 +636,29 @@
       uLit = gl.getUniformLocation(prog, 'uLit'),
       uCut = gl.getUniformLocation(prog, 'uCut'),
       uFar = gl.getUniformLocation(prog, 'uFar');
+    // the boards' exact surfaces (nurbs3d.js), where the GPU can draw them; else their triangles
+    let ng = null;
+    try {
+      ng = root.Horn3D && root.Horn3D.Nurbs ? root.Horn3D.Nurbs.gpu(gl) : null;
+    } catch (e) {
+      console.warn('NURBS on the GPU', e);
+    }
+    let lastV = null; // (this frame's matrices, for the passes after the picture)
+    // (an object moved as a whole without being rebuilt, o.model: a 4 x 4 matrix, column-major, before the camera's;
+    // System mode's physics moves the cabinets so, frame by frame)
+    const mOf = (M, o) => (o && o.model ? { ...M, mvp: mul(M.mvp, o.model), view: mul(M.view, o.model) } : M);
+    function withModel(o, fn) {
+      if (!o || !o.model || !lastV) return fn();
+      const Mo = mOf(lastV, o);
+      gl.uniformMatrix4fv(uMVP, false, Mo.mvp);
+      gl.uniformMatrix4fv(uView, false, Mo.view);
+      try {
+        return fn();
+      } finally {
+        gl.uniformMatrix4fv(uMVP, false, lastV.mvp);
+        gl.uniformMatrix4fv(uView, false, lastV.view);
+      }
+    }
 
     const cam = {
       t: [0, 0, 0],
@@ -669,8 +709,51 @@
     const radius = () =>
       box ? Math.max(100, Math.hypot(box[3] - box[0], box[4] - box[1], box[5] - box[2]) / 2) : 1000;
 
+    /** smooth shading: each corner of a triangle lit with the normals of the faces meeting there that turn less than
+     *  a crease (~35 degrees) from its own, averaged, so a round (a bevel, a cone, a NURBS patch) shades as one curve
+     *  and a box's edge stays sharp */
+    function smoothNormals(src) {
+      const t = new Float32Array(src),
+        n = t.length / 6,
+        at = new Map(),
+        key = (i) => Math.round(t[i] * 20) + ',' + Math.round(t[i + 1] * 20) + ',' + Math.round(t[i + 2] * 20);
+      for (let v = 0; v < n; v++) {
+        const k = key(v * 6);
+        let a = at.get(k);
+        if (!a) at.set(k, (a = []));
+        a.push(v);
+      }
+      const COS = 0.82,
+        out = new Float32Array(t);
+      for (const a of at.values()) {
+        if (a.length < 2) continue;
+        for (const v of a) {
+          const i = v * 6,
+            nx = t[i + 3],
+            ny = t[i + 4],
+            nz = t[i + 5];
+          let sx = 0,
+            sy = 0,
+            sz = 0;
+          for (const u of a) {
+            const j = u * 6,
+              d = nx * t[j + 3] + ny * t[j + 4] + nz * t[j + 5];
+            if (d >= COS) {
+              sx += t[j + 3];
+              sy += t[j + 4];
+              sz += t[j + 5];
+            }
+          }
+          const l = Math.hypot(sx, sy, sz) || 1;
+          out[i + 3] = sx / l;
+          out[i + 4] = sy / l;
+          out[i + 5] = sz / l;
+        }
+      }
+      return out;
+    }
     function mk(o) {
-      const t = new Float32Array(o.mesh.t),
+      const t = o.mesh.flat ? new Float32Array(o.mesh.t) : smoothNormals(o.mesh.t),
         l = new Float32Array(o.mesh.l),
         tb = gl.createBuffer(),
         lb = gl.createBuffer();
@@ -678,13 +761,22 @@
       gl.bufferData(gl.ARRAY_BUFFER, t, gl.STATIC_DRAW);
       gl.bindBuffer(gl.ARRAY_BUFFER, lb);
       gl.bufferData(gl.ARRAY_BUFFER, l, gl.STATIC_DRAW);
+      let gp = null;
+      if (ng && o.mesh.parts && o.mesh.parts.length)
+        try {
+          gp = ng.upload(o.mesh.parts, o.mesh.zones);
+        } catch (e) {
+          console.warn('NURBS upload', e);
+        }
       return {
+        gp, // (its exact surfaces on the GPU: drawn in place of t, its edges found on the screen in place of l)
         key: o.key,
         color: o.color,
         edge: o.edge,
         alpha: o.alpha == null ? 1 : o.alpha,
         sel: !!o.sel,
         hl: !!o.hl, // (outlined in the selection colour, its faces as they are)
+        place: o.place || 0, // (which copy of its cabinet)
         nopick: !!o.nopick,
         nofit: !!o.nofit,
         t,
@@ -699,6 +791,7 @@
         if (o.key !== key) return true;
         gl.deleteBuffer(o.tb);
         gl.deleteBuffer(o.lb);
+        if (o.gp) ng.free(o.gp);
         return false;
       });
       for (const o of list) objs.push(mk(o));
@@ -708,6 +801,7 @@
       for (const o of objs) {
         gl.deleteBuffer(o.tb);
         gl.deleteBuffer(o.lb);
+        if (o.gp) ng.free(o.gp);
       }
       objs = list.map(mk);
       box = bounds();
@@ -768,11 +862,12 @@
         -dot(d, eye),
         1,
       ]);
-      let proj;
+      let proj, nf;
       if (cam.ortho) {
         const n = 1,
           f = back * 2,
           s = cam.scale;
+        nf = [n, f, 1];
         proj = new Float32Array([
           1 / (s * asp),
           0,
@@ -795,6 +890,7 @@
         const n = Math.max(1, cam.dist * 0.02),
           f = cam.dist + R * 6,
           k = 1 / Math.tan(FOV / 2);
+        nf = [n, f, 0];
         proj = new Float32Array([
           k / asp,
           0,
@@ -814,7 +910,73 @@
           0,
         ]);
       }
-      return { view, mvp: mul(proj, view) };
+      return { view, mvp: mul(proj, view), eye, ortho: cam.ortho, nf };
+    }
+    /** pixels per mm at box b ([x0, y0, z0, x1, y1, z1]) seen from the camera: how finely its curves are drawn */
+    function ppmAt(M, b) {
+      const h = canvas.height || 1;
+      if (M.ortho) return h / (2 * cam.scale);
+      const c = [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2],
+        r = Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) / 2,
+        d = Math.max(1, Math.hypot(c[0] - M.eye[0], c[1] - M.eye[1], c[2] - M.eye[2]) - r);
+      return h / (2 * d * Math.tan(FOV / 2));
+    }
+    /** an object's exact surfaces (o.gp) drawn as tris draws its triangles */
+    function gdraw(o, a, lo, hi, M) {
+      M = mOf(M || lastV, o);
+      const c = o.sel ? [0, 1, 2].map((i) => o.color[i] * 0.4 + theme.sel[i] * 0.6) : o.color;
+      ng.draw(
+        o.gp,
+        { mvp: M.mvp, view: M.view, ppm: o.gp.box ? ppmAt(M, o.gp.box) : 1 },
+        {
+          col: c,
+          a,
+          lit: 1,
+          cut: o.nofit ? -1e9 : (lo ?? cutFar),
+          far: o.nofit ? 1e9 : (hi ?? 1e9),
+        },
+      );
+      gl.useProgram(prog);
+    }
+    /** the exact surfaces' edges: their normals and which object drawn off screen (the other solids too, so they hide
+     *  what is behind them), then a line wherever the surface turns sharply or one object meets another */
+    function gedges(w, h, M, aOf, edgeCol) {
+      const solids = objs.filter((o) => aOf(o) >= 1),
+        withGp = solids.filter((o) => o.gp);
+      if (!withGp.length) return;
+      ng.edgesBegin(w, h);
+      const cols = [];
+      let id = 0;
+      for (const o of withGp) {
+        id = Math.min(254, id + 1);
+        cols[id] = edgeCol(o);
+        const Mo = mOf(M, o);
+        ng.draw(
+          o.gp,
+          { mvp: Mo.mvp, view: Mo.view, ppm: o.gp.box ? ppmAt(M, o.gp.box) : 1 },
+          { col: [0, 0, 0], a: 1, cut: o.nofit ? -1e9 : cutFar, mode: 1, id },
+        );
+      }
+      gl.useProgram(prog);
+      gl.uniformMatrix4fv(uMVP, false, M.mvp);
+      gl.uniformMatrix4fv(uView, false, M.view);
+      for (const o of solids) {
+        if (o.gp || !o.t.length) continue;
+        gl.bindBuffer(gl.ARRAY_BUFFER, o.tb);
+        gl.enableVertexAttribArray(aPos);
+        gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 24, 0);
+        gl.enableVertexAttribArray(aNor);
+        gl.vertexAttribPointer(aNor, 3, gl.FLOAT, false, 24, 12);
+        gl.uniform1f(uLit, 0);
+        gl.uniform1f(uCut, o.nofit ? -1e9 : cutFar);
+        gl.uniform1f(uFar, 1e9);
+        gl.uniform4f(uCol, 0.5, 0.5, 1, 1); // (id 255: something else)
+        withModel(o, () => gl.drawArrays(gl.TRIANGLES, 0, o.t.length / 6));
+      }
+      ng.edgesEnd(w, h, cols, Math.max(1, Math.round((w / Math.max(1, css()[0])) * 0.75)), M.nf);
+      gl.useProgram(prog);
+      gl.viewport(0, 0, w, h);
+      gl.enable(gl.DEPTH_TEST);
     }
     const upp = () => (cam.ortho ? 2 * cam.scale : 2 * cam.dist * Math.tan(FOV / 2)) / css()[1]; // world units per CSS pixel at the target
 
@@ -844,7 +1006,7 @@
       gl.uniform1f(uCut, o.nofit ? -1e9 : (lo ?? cutFar)); // (the room isn't cut away)
       gl.uniform1f(uFar, o.nofit ? 1e9 : (hi ?? 1e9));
       gl.uniform4f(uCol, c[0], c[1], c[2], a);
-      gl.drawArrays(gl.TRIANGLES, 0, o.t.length / 6);
+      withModel(o, () => gl.drawArrays(gl.TRIANGLES, 0, o.t.length / 6));
     }
     function render() {
       resize();
@@ -855,6 +1017,7 @@
       gl.clearColor(theme.bg[0], theme.bg[1], theme.bg[2], 1);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       const M = mats();
+      lastV = M;
       // the cut-away: from the model's nearest corner to the camera (0) to its furthest (1)
       cutAt = cutNear = cutFar = -1e9;
       if ((cam.cut > 0 || cam.cutW > 0) && box) {
@@ -895,10 +1058,12 @@
       if (solid) {
         gl.enable(gl.POLYGON_OFFSET_FILL);
         gl.polygonOffset(1, 1);
-        for (const o of objs) if (aOf(o) >= 1) tris(o, 1);
+        for (const o of objs) if (aOf(o) >= 1) o.gp ? gdraw(o, 1) : tris(o, 1);
         gl.disable(gl.POLYGON_OFFSET_FILL);
       }
-      for (const o of objs) if (!solid || aOf(o) >= 1) lines(o.lb, o.l.length / 3, edgeCol(o), 1);
+      for (const o of objs)
+        if ((!solid || aOf(o) >= 1) && !(solid && o.gp)) withModel(o, () => lines(o.lb, o.l.length / 3, edgeCol(o), 1));
+      if (solid && ng) gedges(w, h, M, aOf, edgeCol);
       if (solid) {
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -907,11 +1072,12 @@
           const a = aOf(o);
           if (a < 1) tris(o, a);
           // (the cut-away's thickness, either side of the cut: its faces ghosted, over what would be solid)
-          else if (cutNear > -1e8 && cutNear < cutFar && !o.nofit) tris(o, 0.3, cutNear, cutFar);
+          else if (cutNear > -1e8 && cutNear < cutFar && !o.nofit)
+            o.gp ? gdraw(o, 0.3, cutNear, cutFar) : tris(o, 0.3, cutNear, cutFar);
         }
         for (const o of objs) {
           const a = aOf(o);
-          if (a < 1) lines(o.lb, o.l.length / 3, edgeCol(o), Math.min(1, a + 0.4));
+          if (a < 1) withModel(o, () => lines(o.lb, o.l.length / 3, edgeCol(o), Math.min(1, a + 0.4)));
         }
         gl.depthMask(true);
         gl.disable(gl.BLEND);
@@ -925,16 +1091,24 @@
       odep = null,
       ow = 0,
       oh = 0,
+      ohd = null, // (the picked cabinet's depth)
+      osfb = null, // (the whole scene's depth: its target and texture)
+      osd = null,
       oprog = null,
       oq = null;
     const OVS =
         'attribute vec2 aP; varying vec2 vUv; void main() { vUv = aP * 0.5 + 0.5; gl_Position = vec4(aP, 0.0, 1.0); }',
       OFS =
-        'precision mediump float; varying vec2 vUv; uniform sampler2D uMask; uniform vec2 uPx; uniform float uR; uniform vec4 uCol; ' +
-        'void main() { if (texture2D(uMask, vUv).a > 0.5) discard; float hit = 0.0; ' +
+        'precision highp float; varying vec2 vUv; uniform sampler2D uMask; uniform sampler2D uHd; uniform sampler2D uSd; ' +
+        'uniform float uDep; uniform vec2 uPx; uniform float uR; uniform vec4 uCol; ' +
+        'void main() { if (texture2D(uMask, vUv).a > 0.5) discard; float hit = 0.0; float hd = 1.0; ' +
         'for (int i = 0; i < 16; i++) { float a = float(i) * 0.3927; vec2 d = vec2(cos(a), sin(a)) * uPx; ' +
-        'hit = max(hit, texture2D(uMask, vUv + d * uR).a); hit = max(hit, texture2D(uMask, vUv + d * uR * 0.5).a); } ' +
-        'if (hit < 0.5) discard; gl_FragColor = uCol; }';
+        'for (int k = 0; k < 2; k++) { vec2 q = vUv + d * uR * (k == 0 ? 1.0 : 0.5); ' +
+        'if (texture2D(uMask, q).a > 0.5) { hit = 1.0; hd = min(hd, texture2D(uHd, q).r); } } } ' +
+        'if (hit < 0.5) discard; ' +
+        // (where something nearer than the picked cabinet's edge covers this point, its outline is hidden there)
+        'if (uDep > 0.5 && texture2D(uSd, vUv).r < hd - 0.00002) discard; ' +
+        'gl_FragColor = uCol; }';
     function outline(w, h) {
       if (!oprog) {
         oprog = gl.createProgram();
@@ -945,11 +1119,31 @@
         gl.bindBuffer(gl.ARRAY_BUFFER, oq);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
       }
+      const dext = gl.getExtension('WEBGL_depth_texture'),
+        depthTex = () => {
+          const t = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, t);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT, w, h, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+          for (const [k, v] of [
+            [gl.TEXTURE_MIN_FILTER, gl.NEAREST],
+            [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
+            [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+            [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+          ])
+            gl.texParameteri(gl.TEXTURE_2D, k, v);
+          return t;
+        };
       if (!ofb || ow !== w || oh !== h) {
         if (ofb) {
           gl.deleteFramebuffer(ofb);
           gl.deleteTexture(otex);
-          gl.deleteRenderbuffer(odep);
+          if (odep) gl.deleteRenderbuffer(odep);
+          if (ohd) gl.deleteTexture(ohd);
+          if (osfb) {
+            gl.deleteFramebuffer(osfb);
+            gl.deleteTexture(osd);
+          }
+          odep = ohd = osfb = osd = null;
         }
         ow = w;
         oh = h;
@@ -963,13 +1157,30 @@
           [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
         ])
           gl.texParameteri(gl.TEXTURE_2D, k, v);
-        odep = gl.createRenderbuffer();
-        gl.bindRenderbuffer(gl.RENDERBUFFER, odep);
-        gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h);
         ofb = gl.createFramebuffer();
         gl.bindFramebuffer(gl.FRAMEBUFFER, ofb);
         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, otex, 0);
-        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, odep);
+        if (dext) {
+          // (the picked cabinet's depth, and the whole scene's, to hide its outline behind what stands in front)
+          ohd = depthTex();
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, ohd, 0);
+          osd = depthTex();
+          osfb = gl.createFramebuffer();
+          gl.bindFramebuffer(gl.FRAMEBUFFER, osfb);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, osd, 0);
+          if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+            // (a depth-only target refused: a colour one beside it)
+            const ct = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, ct);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, ct, 0);
+          }
+        } else {
+          odep = gl.createRenderbuffer();
+          gl.bindRenderbuffer(gl.RENDERBUFFER, odep);
+          gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h);
+          gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, odep);
+        }
       }
       // the mask: the picked cabinet's faces, plain white
       gl.bindFramebuffer(gl.FRAMEBUFFER, ofb);
@@ -980,6 +1191,12 @@
       gl.disable(gl.BLEND);
       for (const o of objs) {
         if (!o.hl || !o.t.length) continue;
+        if (o.gp && lastV) {
+          const Mo = mOf(lastV, o);
+          ng.draw(o.gp, { mvp: Mo.mvp, view: Mo.view, ppm: 1 }, { col: [1, 1, 1], a: 1, lit: 0 });
+          gl.useProgram(prog);
+          continue;
+        }
         gl.bindBuffer(gl.ARRAY_BUFFER, o.tb);
         gl.enableVertexAttribArray(aPos);
         gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 24, 0);
@@ -989,7 +1206,33 @@
         gl.uniform1f(uCut, -1e9);
         gl.uniform1f(uFar, 1e9);
         gl.uniform4f(uCol, 1, 1, 1, 1);
-        gl.drawArrays(gl.TRIANGLES, 0, o.t.length / 6);
+        withModel(o, () => gl.drawArrays(gl.TRIANGLES, 0, o.t.length / 6));
+      }
+      // the whole scene's depth (its solid faces): what stands in front of the picked cabinet
+      if (osfb) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, osfb);
+        gl.viewport(0, 0, w, h);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.colorMask(false, false, false, false);
+        for (const o of objs) {
+          if (!o.t.length || (o.alpha != null && o.alpha < 1) || o.nofit) continue;
+          if (o.gp && lastV) {
+            const Mo = mOf(lastV, o);
+            ng.draw(o.gp, { mvp: Mo.mvp, view: Mo.view, ppm: 1 }, { col: [1, 1, 1], a: 1, lit: 0 });
+            gl.useProgram(prog);
+            continue;
+          }
+          gl.bindBuffer(gl.ARRAY_BUFFER, o.tb);
+          gl.enableVertexAttribArray(aPos);
+          gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 24, 0);
+          gl.enableVertexAttribArray(aNor);
+          gl.vertexAttribPointer(aNor, 3, gl.FLOAT, false, 24, 12);
+          gl.uniform1f(uLit, 0);
+          gl.uniform1f(uCut, -1e9);
+          gl.uniform1f(uFar, 1e9);
+          withModel(o, () => gl.drawArrays(gl.TRIANGLES, 0, o.t.length / 6));
+        }
+        gl.colorMask(true, true, true, true);
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       // its edge, over the picture
@@ -1004,6 +1247,14 @@
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, otex);
       gl.uniform1i(gl.getUniformLocation(oprog, 'uMask'), 0);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, ohd || otex);
+      gl.uniform1i(gl.getUniformLocation(oprog, 'uHd'), 1);
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, osd || otex);
+      gl.uniform1i(gl.getUniformLocation(oprog, 'uSd'), 2);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.uniform1f(gl.getUniformLocation(oprog, 'uDep'), osfb ? 1 : 0);
       gl.uniform2f(gl.getUniformLocation(oprog, 'uPx'), 1 / w, 1 / h);
       gl.uniform1f(gl.getUniformLocation(oprog, 'uR'), 2.5 * (w / Math.max(1, css()[0])));
       gl.uniform4f(gl.getUniformLocation(oprog, 'uCol'), theme.sel[0], theme.sel[1], theme.sel[2], 1);
@@ -1058,7 +1309,9 @@
       for (let i = 0; i < 3; i++) cam.t[i] += (r[i] * ox + u[i] * oy) * (1 - f);
     }
     /** key of the nearest pickable object under the pixel, or null */
+    let pickedCopy = 0; // (the copy the last pick hit)
     function pick(px, py) {
+      pickedCopy = 0;
       const [cw, ch] = css(),
         inv = invert(mats().mvp);
       if (!inv) return null;
@@ -1088,6 +1341,7 @@
           if (tt > 0 && tt < bt) {
             bt = tt;
             best = o.key;
+            pickedCopy = o.place;
           }
         }
       }
@@ -1095,6 +1349,11 @@
     }
     return {
       cam,
+      pickedCopy: () => pickedCopy,
+      // (each object's own movement, fn(key, copy) -> a 4 x 4 matrix or null: drawn so without being rebuilt)
+      setModels: (fn) => {
+        for (const o of objs) o.model = fn ? fn(o.key, o.place) || null : null;
+      },
       setScene,
       setLive,
       render,
@@ -1117,25 +1376,35 @@
     };
   }
 
-  /** the lines a solid's triangles t (Mesh.t) show: each edge where the faces on it meet at more than ~20° (a flat
+  /** the lines a solid's triangles t (Mesh.t) show: each edge where the faces on it meet at more than ~35°, the smooth shading's crease (a flat
    *  face's diagonals and seams stay hidden) */
   function featureEdges(t) {
+    // (each corner point numbered once, by where it is to the micrometre; an edge keyed by its two numbers: the same
+    // edges found, in the same order, as keying them by text, without the text for every edge)
     const q = (v) => Math.round(v * 1000),
-      key = (p) => q(p[0]) + ',' + q(p[1]) + ',' + q(p[2]),
+      ids = new Map(),
+      idOf = (x, y, z) => {
+        const k = q(x) + ',' + q(y) + ',' + q(z);
+        let id = ids.get(k);
+        if (id === undefined) ids.set(k, (id = ids.size));
+        return id;
+      },
       E = new Map();
     for (let i = 0; i < t.length; i += 18) {
       const P = [0, 6, 12].map((o) => [t[i + o], t[i + o + 1], t[i + o + 2]]),
-        n = norm(cross(sub(P[1], P[0]), sub(P[2], P[0])));
-      if (!(Math.abs(n[0]) + Math.abs(n[1]) + Math.abs(n[2]) > 0.5)) continue; // (a sliver)
+        c = cross(sub(P[1], P[0]), sub(P[2], P[0])),
+        long = Math.max(...[0, 1, 2].map((k) => Math.hypot(...sub(P[(k + 1) % 3], P[k])))),
+        n = norm(c);
+      // (a sliver: a step's shoulder across the width, thinner than a thousandth of its length; its normal is noise)
+      if (!(Math.abs(n[0]) + Math.abs(n[1]) + Math.abs(n[2]) > 0.5) || Math.hypot(...c) < 1e-3 * long * long) continue;
+      const I = P.map((p) => idOf(p[0], p[1], p[2]));
       for (let k = 0; k < 3; k++) {
-        const a = P[k],
-          b = P[(k + 1) % 3],
-          ka = key(a),
-          kb = key(b);
-        if (ka === kb) continue;
-        const kk = ka < kb ? ka + '|' + kb : kb + '|' + ka;
+        const ia = I[k],
+          ib = I[(k + 1) % 3];
+        if (ia === ib) continue;
+        const kk = ia < ib ? ia * 67108864 + ib : ib * 67108864 + ia;
         let e = E.get(kk);
-        if (!e) E.set(kk, (e = { a, b, n: [] }));
+        if (!e) E.set(kk, (e = { a: P[k], b: P[(k + 1) % 3], n: [] }));
         e.n.push(n);
       }
     }
@@ -1144,7 +1413,7 @@
       let crease = false;
       for (let i = 0; i < e.n.length && !crease; i++)
         for (let j = i + 1; j < e.n.length; j++)
-          if (Math.abs(dot(e.n[i], e.n[j])) < 0.94) {
+          if (Math.abs(dot(e.n[i], e.n[j])) < 0.82) {
             crease = true;
             break;
           }

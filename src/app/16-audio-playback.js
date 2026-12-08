@@ -84,33 +84,34 @@ function noiseCurve() {
     null
   );
 }
+/** curve c ({x: Hz, y: dB}) read at any frequency: straight lines between its points on a log scale, its ends held */
+function logInterp(c) {
+  const X = c.x,
+    Y = c.y,
+    lx = X.map(Math.log);
+  return (f) => {
+    const l = Math.log(f);
+    if (l <= lx[0]) return Y[0];
+    if (l >= lx[lx.length - 1]) return Y[Y.length - 1];
+    let a = 0,
+      b = lx.length - 1;
+    while (b - a > 1) {
+      const m = (a + b) >> 1;
+      if (lx[m] > l) b = m;
+      else a = m;
+    }
+    const t = (l - lx[a]) / (lx[b] - lx[a]);
+    return Y[a] + t * (Y[b] - Y[a]);
+  };
+}
 /** one loop of pink noise through choice q (its L and R curves, x: Hz, y: dB) at sample rate fs: about 2.7 s, the
  *  louder channel's rms at -18 dBFS. Both channels share the noise (the same random phases), so a pair differs only
  *  by its two curves, as the same sound reaching two ears. */
 function noiseBuffer(q, fs) {
   const N = 1 << 17,
     top = Math.max(...[q.L, q.R].flatMap((c) => c.y.filter(isFinite)));
-  const interp = (c) => {
-    const X = c.x,
-      Y = c.y,
-      lx = X.map(Math.log);
-    return (f) => {
-      const l = Math.log(f);
-      if (l <= lx[0]) return Y[0];
-      if (l >= lx[lx.length - 1]) return Y[Y.length - 1];
-      let a = 0,
-        b = lx.length - 1;
-      while (b - a > 1) {
-        const m = (a + b) >> 1;
-        if (lx[m] > l) b = m;
-        else a = m;
-      }
-      const t = (l - lx[a]) / (lx[b] - lx[a]);
-      return Y[a] + t * (Y[b] - Y[a]);
-    };
-  };
-  const aL = interp(q.L),
-    aR = q.R === q.L ? aL : interp(q.R),
+  const aL = logInterp(q.L),
+    aR = q.R === q.L ? aL : logInterp(q.R),
     mag = (at, f, w) => {
       const v0 = at(f),
         v = isFinite(v0) ? v0 : -200;
@@ -196,23 +197,7 @@ const LIVE_M = 1 << 15,
  *  pink-weighted mean power over 20 Hz to 20 kHz at 1); returns { h, norm } */
 function liveIR(c, fs, top, norm) {
   const M = LIVE_M,
-    X = c.x,
-    Y = c.y,
-    lx = X.map(Math.log);
-  const at = (f) => {
-    const l = Math.log(f);
-    if (l <= lx[0]) return Y[0];
-    if (l >= lx[lx.length - 1]) return Y[Y.length - 1];
-    let a = 0,
-      b = lx.length - 1;
-    while (b - a > 1) {
-      const m = (a + b) >> 1;
-      if (lx[m] > l) b = m;
-      else a = m;
-    }
-    const t = (l - lx[a]) / (lx[b] - lx[a]);
-    return Y[a] + t * (Y[b] - Y[a]);
-  };
+    at = logInterp(c);
   const H = new Float64Array(M / 2 + 1);
   for (let k = 0; k <= M / 2; k++) {
     const f = Math.max(1, (k * fs) / M),
@@ -1285,6 +1270,7 @@ function bindNoise() {
       NZ.on = true;
       noisePlay(q);
     }
+    physVibeSync(); // (System mode: the cabinets shake as the sound plays)
     refreshLegend();
   };
   const src = $('noiseSrc');
@@ -1375,6 +1361,70 @@ function bindNoise() {
   noiseSync();
 }
 
+/** a cabinet's estimated weight and where its weight sits: its boards (each one's length x thickness x the inside
+ *  width, and the two side panels' outline x thickness, at Baltic birch's or MDF's density) and its drivers and horns
+ *  (their makers' net weights, data/weights.json; each sits behind its mounting point, by about 0.4 of its depth).
+ *  { kg, com: [x, y, 0] (in the drawing's frame, mm; the middle across), missing: the parts with no weight yet } */
+function cabMass(d) {
+  const rho = d.material === 'mdf' ? 750 : 680, // (kg/m³)
+    W = d.W || 0,
+    t0 = d.t || 18,
+    pts = cabOutline(d, t0);
+  let kg = 0,
+    mx = 0,
+    my = 0;
+  const add = (m, x, y) => {
+    kg += m;
+    mx += m * x;
+    my += m * y;
+  };
+  for (const p of d.panels || []) {
+    const t = p.t || t0,
+      across = Array.isArray(p.zr) && p.zr.length === 2 ? Math.abs(p.zr[1] - p.zr[0]) : W;
+    add((Math.hypot(p.x2 - p.x1, p.y2 - p.y1) * t * across * rho) / 1e9, (p.x1 + p.x2) / 2, (p.y1 + p.y2) / 2);
+  }
+  if (pts.length >= 3) {
+    // (the two side panels: the outline's area and middle)
+    const h = window.Horn3D.hull(pts);
+    let a = 0,
+      cx = 0,
+      cy = 0;
+    h.forEach((P, i) => {
+      const Q = h[(i + 1) % h.length],
+        c = P[0] * Q[1] - Q[0] * P[1];
+      a += c;
+      cx += (P[0] + Q[0]) * c;
+      cy += (P[1] + Q[1]) * c;
+    });
+    if (Math.abs(a) > 1e-6) add((2 * (Math.abs(a) / 2) * t0 * rho) / 1e9, cx / (3 * a), cy / (3 * a));
+  }
+  const KG = window.PART_KG || {},
+    names = Object.keys(KG).sort((a, b) => b.length - a.length),
+    missing = [];
+  for (const q of d.drivers || []) {
+    const n = Math.max(1, (q.n || 1) * (q.iso ? 2 : 1)),
+      dm = driverDims(q.key) || {},
+      L = Math.hypot(q.nx || 0, q.ny || 0) || 1,
+      back = 0.4 * (dm.depth || 100),
+      x = q.x - ((q.nx || 0) / L) * back,
+      y = q.y - ((q.ny || 0) / L) * back;
+    // (a key is "XX:Brand Model 8Ω" or, a compression driver on its horn, "CD:Brand Driver 16Ω + Brand Horn")
+    for (const part of String(q.key)
+      .replace(/^[^:]*:/, '')
+      .split(' + ')) {
+      const nm = part.trim(),
+        k = names.find((x) => nm === x || (nm.startsWith(x) && !/[A-Za-z0-9]/.test(nm[x.length])));
+      if (k) add(KG[k] * n, x, y);
+      else missing.push(nm);
+    }
+  }
+  return { kg, com: kg > 0 ? [mx / kg, my / kg, 0] : null, missing };
+}
+/** a cabinet's estimated weight: { kg, missing } (cabMass) */
+function cabWeight(d) {
+  const m = cabMass(d);
+  return { kg: m.kg, missing: m.missing };
+}
 function stats() {
   const el = $('stats');
   const items = [];
@@ -1439,8 +1489,17 @@ function stats() {
       if (r && r.kind === 'chamber' && !r.unused)
         items.push(['Chamber', `${fmtV(r.Vnet)}${r.fb ? ' · ' + r.fb.toFixed(0) + ' Hz' : ''}`]);
     });
+  {
+    // the cabinet's estimated weight (its boards, drivers and horns); "+" when some part has no weight yet
+    const w = cabWeight(design);
+    if (w.kg > 0)
+      items.push([
+        'Weight',
+        `${w.kg.toFixed(1)} kg · ${(w.kg * 2.20462).toFixed(0)} lb${w.missing.length ? ' +' : ''}`,
+      ]);
+  }
   el.innerHTML = items
-    .slice(0, 9)
+    .slice(0, 12)
     .map(([a, b]) => `<div><span>${esc(a)}</span><b title="${esc(b)}">${esc(b)}</b></div>`)
     .join('');
   el.hidden = !items.length;

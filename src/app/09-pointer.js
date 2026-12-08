@@ -32,20 +32,51 @@ cv.addEventListener('pointerdown', (e) => {
   // System mode: the cabinets are built in Cabinet mode; here only where they stand. A drag on the cabinet
   // in the side view moves it; anywhere else (and in the flat views) pans
   if (appMode() !== 'cabinet') {
-    const m = design.t,
-      inBox = (b) => b && wx >= b.x0 - m && wx <= b.x1 + m && wy >= b.y0 - m && wy <= b.y1 + m;
     // (every view, the side view too, as the 3-D scene draws it: the cabinet, or the copy, under the pointer)
+    // (the mic, in any view: dragged where it hears from)
+    if (e.button === 0 && micOn()) {
+      const m = sysMicUV(sysFv()),
+        [mx, my] = w2s(m[0], m[1]);
+      if (Math.hypot(sx - mx, sy - my) < 15 || (sysFv() === 'Side' && Math.hypot(sx - mx, sy - (my + 6)) < 15)) {
+        drag = { kind: 'sysmic', wx, wy, du: 0, dv: 0, fv: sysFv() };
+        return;
+      }
+    }
     let fi = e.button === 0 ? sysFlatHit(wx, wy) : null;
-    // (a click on a cabinet picks it: the one the panel shows, outlined)
-    if (fi != null && fi !== proj.active) {
-      switchCab(fi);
-      fi = proj.active;
+    // (Ctrl + click: that cabinet, or copy, picked as well, or let go)
+    if (fi != null && (e.ctrlKey || e.metaKey)) {
+      sysToggle(fi, sysHitPlace);
+      return;
+    }
+    // (a click on one already picked with others: they all move together; a click elsewhere picks only it)
+    const hitPl = fi != null && copiesOf(fi === proj.active ? design : proj.cabs[fi]) > 1 ? sysHitPlace : null,
+      group = fi != null && sysPicks.length > 0 && sysIsPicked(fi, hitPl == null ? 0 : hitPl);
+    if (fi != null && !group) {
+      if (sysPicks.length) sysPicks = [];
+      // (a click on a cabinet picks it: the one the panel shows, outlined)
+      if (fi !== proj.active) switchCab(fi);
     }
     if (fi != null) {
       commit();
-      // (a cabinet with copies: the copy under the pointer moves on its own)
-      const pl = copiesOf(fi === proj.active ? design : proj.cabs[fi]) > 1 ? sysHitPlace : null;
-      drag = { kind: 'sysmove', i: fi, place: pl, wx, wy, ax: 0, ay: 0, moved: false };
+      // (a cabinet with copies: the copy under the pointer is picked on its own, and moves on its own)
+      const pl = hitPl;
+      if (!group && pl !== pickedPlace(design)) {
+        design.selPlace = pl;
+        refreshSide();
+        renderOutliner();
+      }
+      drag = {
+        kind: 'sysmove',
+        i: fi,
+        place: pl,
+        // (several picked: every one of them moves)
+        list: group ? sysAllPicks().map((q) => ({ i: q.cab, place: q.place })) : null,
+        wx,
+        wy,
+        ax: 0,
+        ay: 0,
+        moved: false,
+      };
     } else drag = { kind: 'pan', sx, sy, tx: view.tx, ty: view.ty, click: false, button: e.button };
     return;
   }
@@ -469,10 +500,41 @@ cv.addEventListener('pointermove', (e) => {
     [wx, wy] = s2w(sx, sy);
   mouse = { x: sx, y: sy, wx, wy };
   if (RH()) showCoords(wx, wy);
+  if (drag && drag.kind === 'sysmic') {
+    const g = gridStep();
+    drag.du = Math.round((wx - drag.wx) / g) * g;
+    drag.dv = Math.round((wy - drag.wy) / g) * g;
+    draw();
+    return;
+  }
   if (drag && drag.kind === 'sysmove') {
+    cv.style.cursor = 'grabbing';
     const g = gridStep(),
-      du = Math.round((wx - drag.wx) / g) * g,
-      dv = Math.round((wy - drag.wy) / g) * g;
+      du = Math.round((wx - drag.wx) / g) * g;
+    let dv = Math.round((wy - drag.wy) / g) * g;
+    // (from the front, back or side: no lower than the floor)
+    if (sysHasFloor(sysFv()) && dv < 0) {
+      if (drag.below == null) drag.below = sysRoomBelow(drag.list || [{ i: drag.i, place: drag.place }]);
+      dv = Math.max(dv, -drag.below);
+    }
+    // (a ground-stacked cabinet: held by the physics as it is dragged, what stands on it carried or not)
+    if (drag.live == null && (du || dv))
+      drag.live = physGrab(drag.list || [{ i: drag.i, place: drag.place }], sysFv(), {
+        i: drag.i,
+        place: drag.place,
+        u: drag.wx,
+        v: drag.wy,
+      });
+    if (drag.live) {
+      drag.du = du;
+      drag.dv = dv;
+      drag.moved = true;
+      if (phys && phys.grab) {
+        phys.grab.du = du;
+        phys.grab.dv = dv;
+      }
+      return;
+    }
     if (du !== drag.ax || dv !== drag.ay) {
       // (only its picture moves while dragging; the cabinet is moved once, when let go)
       drag.ax = du;
@@ -502,6 +564,19 @@ cv.addEventListener('pointermove', (e) => {
     SLICE[k] = clamp(drag.v0 + (drag.sy - sy) * per, r.lo, r.hi);
     SLICEW[k] = clamp(drag.w0 + (drag.sx - sx) / (view.h / 2 || 1), 0, 1); // (the thickness: a share of the way)
     draw();
+    return;
+  }
+  // System mode: a hand over a cabinet (or the mic): it can be picked up and moved
+  if (appMode() !== 'cabinet' && !drag) {
+    let over = sysFlatHit(wx, wy) != null;
+    if (!over && micOn()) {
+      const m = sysMicUV(sysFv()),
+        [mx, my] = w2s(m[0], m[1]);
+      over = Math.hypot(sx - mx, sy - my) < 15;
+    }
+    const c = over ? 'grab' : '';
+    if (cv.style.cursor !== c) cv.style.cursor = c;
+    if (hover) ((hover = null), draw());
     return;
   }
   if (flatView() && !VIEW && !(drag && drag.kind === 'pan')) {
@@ -845,19 +920,10 @@ cv.addEventListener('pointermove', (e) => {
             q = (o.arcs || []).find((q) => q.id === s.id);
           if (p && q) for (const k of ['a', 'm', 'b']) p[k] = { x: q[k].x + dx, y: q[k].y + dy };
         }
-        if (s.t === 'panel') {
-          const p = design.panels.find((q) => q.id === s.id),
-            q = o.panels.find((q) => q.id === s.id);
-          if (p && q) {
-            p.x1 = q.x1 + dx;
-            p.x2 = q.x2 + dx;
-            p.y1 = q.y1 + dy;
-            p.y2 = q.y2 + dy;
-          }
-        }
-        if (s.t === 'boundary') {
-          const p = design.boundaries.find((q) => q.id === s.id),
-            q = o.boundaries.find((q) => q.id === s.id);
+        if (s.t === 'panel' || s.t === 'boundary') {
+          const k = s.t === 'panel' ? 'panels' : 'boundaries',
+            p = design[k].find((q) => q.id === s.id),
+            q = o[k].find((q) => q.id === s.id);
           if (p && q) {
             p.x1 = q.x1 + dx;
             p.x2 = q.x2 + dx;
@@ -982,16 +1048,43 @@ cv.addEventListener('pointerleave', () => {
   draw();
 });
 cv.addEventListener('pointerup', (e) => {
+  if (drag && drag.kind === 'sysmic') {
+    // the mic let go: moved there, and heard from there
+    const w = drag;
+    drag = null;
+    if (w.du || w.dv) {
+      commit();
+      sysMicMove(w.fv, w.du, w.dv);
+      saveProject();
+      simulate();
+      sync3d();
+    }
+    draw();
+    return;
+  }
   if (drag && drag.kind === 'sysmove') {
     const w = drag;
     drag = null;
+    if (w.live) {
+      // (let go: it falls or settles from there; its new place written when all is still)
+      physRelease(w.du || 0, w.dv || 0);
+      return;
+    }
     if (w.moved && (w.ax || w.ay)) {
-      sysFlatMove(w.i, w.ax, w.ay, w.place);
+      const moved = w.list || [{ i: w.i, place: w.place }];
+      for (const q of moved) sysFlatMove(q.i, w.ax, w.ay, q.place);
       saveProject();
+      physSoon(moved); // (let go: the physics settles them, and what stands on them, where they were put)
       changed();
     } else {
       undo.pop();
-      draw();
+      // (a plain click on one of several picked: only it, now)
+      if (w.list) {
+        sysPicks = [];
+        if (w.i !== proj.active) switchCab(w.i);
+        design.selPlace = w.place;
+        sysPicksChanged();
+      } else draw();
     }
     return;
   }
@@ -1029,15 +1122,7 @@ cv.addEventListener('pointerup', (e) => {
     return;
   }
   if (e.button === 0 && !(cmd && cmd.step)) rh.dist = rh.ang = null; // a typed distance / angle lasts for one point
-  if (drag && drag.kind === 'ceil') {
-    drag = null;
-    cv.style.cursor = '';
-    simulate();
-    saveProject();
-    draw();
-    return;
-  }
-  if (drag && drag.kind === 'wall') {
+  if (drag && (drag.kind === 'ceil' || drag.kind === 'wall')) {
     drag = null;
     cv.style.cursor = '';
     simulate();

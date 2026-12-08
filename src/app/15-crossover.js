@@ -272,7 +272,6 @@ function pxoNet(P, d) {
   if (hit && hit.sig === sig) return hit.net;
   const fc = Math.max(50, +x.f || 1600),
     n = Math.max(1, Math.min(8, Math.round(+x.order || 4))),
-    w0 = 2 * Math.PI * fc,
     eg = P.net.eg != null ? P.net.eg : 2.83;
   const FIT = Array.from({ length: 48 }, (_, k) => fc * Math.pow(2, -3 + (6 * k) / 47));
   const Zl0 = FIT.map((f) => pxoZ(pxoSolveWay(P, f, W.lf), W.lf, eg)),
@@ -422,6 +421,34 @@ function sheetOn(s, t, f) {
   for (const r of s.rad) r.p1 = HC.mul(r.p1, G);
   return s;
 }
+/** two ways' solves a and b summed through their filters (mix): each driver's figures and each opening's */
+function pxoMixDrv(a, b, mix) {
+  return {
+    drv: a.drv.map((q, k) => {
+      const r = b.drv[k];
+      return { u: mix(q.u, r.u), i: mix(q.i, r.i), x: mix(q.x, r.x), pf: mix(q.pf, r.pf), pr: mix(q.pr, r.pr) };
+    }),
+    rad: a.rad.map((q, i) => {
+      const r = b.rad[i],
+        U = mix(q.U, r.U),
+        ra = HC.abs(q.U) > 0 ? q.W / HC.abs(q.U) ** 2 : HC.abs(r.U) > 0 ? r.W / HC.abs(r.U) ** 2 : 0;
+      return Object.assign({}, q, { U, p1: mix(q.p1, r.p1), W: HC.abs(U) ** 2 * ra });
+    }),
+  };
+}
+/** bi-amp: what each amp drives (nominal impedance, or Re with Power "into Re"): { lf, hf, ref (the first driver's: what
+ *  the Power setting's volts are worked from) } */
+function biampZ(P, d, BW) {
+  const one = (o) => (pwrRef === 're' ? HC.compositeDriver(o.d, o.n || 1, o.wiring).Re : nominalZ(d, o)) || 0,
+    way = (idx) => {
+      const z = idx.map((k) => one(P.drivers[k].raw)).filter((v) => v > 0);
+      return z.length ? 1 / z.reduce((a, v) => a + 1 / v, 0) : 0; // (several entries: in parallel)
+    },
+    ref = one(P.drivers[0].raw),
+    lf = way(BW.lf),
+    hf = way(BW.hf);
+  return ref > 0 && lf > 0 && hf > 0 ? { lf, hf, ref } : { lf: 1, hf: 1, ref: 1 };
+}
 /** cabinet d at f, through its passive crossover when it has one on (else the plain solve), each driver's output through
  *  its spec sheet's correction */
 function solveCab(P, f, d, o) {
@@ -442,8 +469,11 @@ function solveCab(P, f, d, o) {
       b = sheetOn(pxoSolveWay(P, f, BW.hf, o), tOf(BW.hf), f),
       // (each way on its own amp channel, its level design.pxo.ampDb {lf, hf}: 0 dB or less)
       pad = (k) => Math.pow(10, Math.min(0, +((d.pxo.ampDb || {})[k] || 0)) / 20),
-      Ha = HC.mul(HC.dspH(wayDsp(d, 'lf'), f), HC.cx(pad('lf'))),
-      Hb = HC.mul(HC.dspH(wayDsp(d, 'hf'), f), HC.cx(pad('hf'))),
+      // (each amp gives the Power setting's watts into its own way: 8 Ω woofer, 16 Ω horn, so each its own volts,
+      // against the one the solve is scaled by, the first driver's)
+      Zw = biampZ(P, d, BW),
+      Ha = HC.mul(HC.dspH(wayDsp(d, 'lf'), f), HC.cx(pad('lf') * Math.sqrt(Zw.lf / Zw.ref))),
+      Hb = HC.mul(HC.dspH(wayDsp(d, 'hf'), f), HC.cx(pad('hf') * Math.sqrt(Zw.hf / Zw.ref))),
       eg = P.net.eg != null ? P.net.eg : 2.83,
       mix = (p, q) => HC.add(HC.mul(p, Ha), HC.mul(q, Hb)),
       Zin = pxoZ(a, BW.lf, eg); // (what the woofer's amp sees; the HF amp sees ZinHF)
@@ -456,17 +486,10 @@ function solveCab(P, f, d, o) {
       Zin,
       ZinHF: pxoZ(b, BW.hf, eg),
       Itot: HC.div(HC.cx(eg), Zin),
-      drv: a.drv.map((q, k) => {
-        const r = b.drv[k];
-        return { u: mix(q.u, r.u), i: mix(q.i, r.i), x: mix(q.x, r.x), pf: mix(q.pf, r.pf), pr: mix(q.pr, r.pr) };
-      }),
-      rad: a.rad.map((q, i) => {
-        const r = b.rad[i],
-          U = mix(q.U, r.U),
-          ra = HC.abs(q.U) > 0 ? q.W / HC.abs(q.U) ** 2 : HC.abs(r.U) > 0 ? r.W / HC.abs(r.U) ** 2 : 0;
-        return Object.assign({}, q, { U, p1: mix(q.p1, r.p1), W: HC.abs(U) ** 2 * ra });
-      }),
+      ...pxoMixDrv(a, b, mix),
       biamp: { Ha, Hb },
+      // (each way on its own, through its own amp and chain: the woofer's and the horn's own curves)
+      ways: { lf: HC.mul(a.pff, Ha), hf: HC.mul(b.pff, Hb) },
     };
   }
   if (!N) {
@@ -503,16 +526,7 @@ function solveCab(P, f, d, o) {
     pff0: mix(a.pff0, b.pff0),
     Zin,
     Itot: HC.div(HC.cx(N.eg), Zin),
-    drv: a.drv.map((q, k) => {
-      const r = b.drv[k];
-      return { u: mix(q.u, r.u), i: mix(q.i, r.i), x: mix(q.x, r.x), pf: mix(q.pf, r.pf), pr: mix(q.pr, r.pr) };
-    }),
-    rad: a.rad.map((q, i) => {
-      const r = b.rad[i],
-        U = mix(q.U, r.U),
-        ra = HC.abs(q.U) > 0 ? q.W / HC.abs(q.U) ** 2 : HC.abs(r.U) > 0 ? r.W / HC.abs(r.U) ** 2 : 0;
-      return Object.assign({}, q, { U, p1: mix(q.p1, r.p1), W: HC.abs(U) ** 2 * ra });
-    }),
+    ...pxoMixDrv(a, b, mix),
     pxo: { Ha, Hb },
   };
 }
@@ -620,15 +634,71 @@ function dspBarHtml() {
 /** bi-amp: the power way k gets, from the Power setting through its amp level and its chain (and the input's), pink
  *  noise 20 Hz-20 kHz (equal power per octave: the mean of |H|^2 over log-spaced points) */
 function wayWatts(k) {
+  const w = wayW(k);
+  return w >= 100 ? w.toFixed(0) + ' W' : w >= 10 ? w.toFixed(1) + ' W' : w.toFixed(2) + ' W';
+}
+/** the watts a chain passes of the Power setting, pink noise 20 Hz-20 kHz (k: a bi-amp way, its own chain and amp
+ *  level after the input's; none: the input's alone) */
+function wayW(k) {
   const x = design.pxo || {},
-    g = Math.pow(10, Math.min(0, +((x.ampDb || {})[k] || 0)) / 10),
+    g = k ? Math.pow(10, Math.min(0, +((x.ampDb || {})[k] || 0)) / 10) : 1,
     F = FREQS.filter((f) => f >= 20 && f <= 20000),
-    ch = wayDsp(design, k),
+    ch = k ? wayDsp(design, k) : null,
     inp = dspOf(design);
   let s = 0;
-  for (const f of F) s += HC.abs(HC.mul(HC.dspH(ch, f), HC.dspH(inp, f))) ** 2;
-  const w = pw() * g * (F.length ? s / F.length : 1);
-  return w >= 100 ? w.toFixed(0) + ' W' : w >= 10 ? w.toFixed(1) + ' W' : w.toFixed(2) + ' W';
+  for (const f of F) s += HC.abs(ch ? HC.mul(HC.dspH(ch, f), HC.dspH(inp, f)) : HC.dspH(inp, f)) ** 2;
+  return pw() * g * (F.length ? s / F.length : 1);
+}
+/** each compression driver in the cabinet against its spec sheet: the watts it gets (pink noise, from the Power
+ *  setting through its amp and filters) against its AES rating, and its high-pass against its lowest crossover.
+ *  [{ q (the design's driver), name, w, Pe, hp (Hz, 0: none), xo, hot, low }]. Not with a passive crossover (its
+ *  parts filter the horn, not the DSP) */
+var cdMemo = null;
+function cdChecks() {
+  if (!A || !A.net || !design.drivers) return [];
+  const key = JSON.stringify([
+    pw(),
+    design.dsp,
+    design.pxo,
+    design.ways,
+    design.drivers.map((q) => [q.id, q.key, q.n, q.iso]),
+  ]);
+  if (cdMemo && cdMemo.key === key && cdMemo.A === A) return cdMemo.v;
+  const W = pxoWays(A.net.drivers, design),
+    bi = !!(W && biamp(design)),
+    passive = !bi && W && (design.pxo || {}).on,
+    cds = design.drivers.filter((q) => {
+      const s = specOf(q.key);
+      return s && s.type === 'cd' && (s.Pe > 0 || s.XoMin > 0);
+    }),
+    unitsOf = (q) => Math.max(1, q.n || 1) * (q.iso ? 2 : 1), // (an isobaric pair: two)
+    units = cds.reduce((a, q) => a + unitsOf(q), 0),
+    hpOf = (ch) => (ch && ch.hp && ch.hp.on ? +ch.hp.f || 0 : 0),
+    v = passive
+      ? []
+      : cds.map((q) => {
+          const s = specOf(q.key),
+            hp = Math.max(hpOf(dspOf(design)), bi ? hpOf(wayDsp(design, 'hf')) : 0),
+            n = unitsOf(q),
+            w = ((bi ? wayW('hf') : wayW()) * n) / Math.max(1, units); // (several: the way's watts shared)
+          return {
+            q,
+            chains: bi ? [dspOf(design), wayDsp(design, 'hf')] : [dspOf(design)], // (what filters it)
+            name: String(s.m || q.key).split(' + ')[0],
+            w: w / n, // (each one's)
+            Pe: s.Pe || 0,
+            hp,
+            xo: s.XoMin || 0,
+            hot: s.Pe > 0 && w / n > s.Pe * 1.0001,
+            low: s.XoMin > 0 && hp < s.XoMin,
+          };
+        });
+  cdMemo = { key, A, v };
+  return v;
+}
+/** is driver id a compression driver over its sheet's limits (drawn red)? */
+function cdOver(id) {
+  return cdChecks().some((c) => c.q.id === id && (c.hot || c.low));
 }
 /** the passive crossover card: only for a cabinet with two different drivers */
 function pxoCardHtml() {
@@ -895,11 +965,7 @@ function dspChanged() {
   if (biamp(design) && dspWay !== 'in') return changed();
   applyDsp();
   refreshSide();
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    LS.set('shl.design', JSON.stringify(design));
-    saveProject();
-  }, 400);
+  saveSoon();
   renderCabTabs();
 }
 function bindDspBar() {
@@ -1086,9 +1152,16 @@ function refreshLegend() {
       .reverse()
       .forEach((s) => parts.push(lgItem(lgKey(s), s.color, esc(s.label))));
   const s2 = cfg && (cfg.series2All || cfg.series2);
-  if (s2 && s2.legend) parts.push(lgItem('dsp:' + s2.legend, s2.color, s2.legend));
+  if (s2 && s2.lines) for (const l of s2.lines) parts.push(lgItem('dsp:' + l.legend, l.color, esc(l.legend)));
+  else if (s2 && s2.legend) parts.push(lgItem('dsp:' + s2.legend, s2.color, s2.legend));
   if (cfg && (cfg.bandsAll || cfg.bands))
-    parts.push(lgItem('bands', C.bad, tab === 'vel' ? 'Over the chuff limit' : 'Over Xmax'));
+    parts.push(
+      lgItem(
+        'bands',
+        C.bad,
+        tab === 'vel' ? 'Over the chuff limit' : (cfg.limHeatAll || []).some((h) => h.cd) ? 'Over limits' : 'Over Xmax',
+      ),
+    );
   if (tab === 'decay')
     parts.push(
       `<span>${T && T.all > 1 ? `All ${T.all} cabinets together at the mic, in the room with its panels. ` : ''}Long bright streaks = ringing (pipe or chamber resonance).</span><label class="row decayrng" title="How much time the plot covers, from the first sound: 60 slices spread over it. Longer shows the room's and the pipes' slow decay; shorter shows the first moments in detail.">Range <input type="range" id="decayMs" min="20" max="1000" step="10" value="${decayMs()}"><input class="num" id="decayMs_t" type="text" inputmode="decimal" value="${decayMs()}" style="width:4em"><span class="u">ms</span></label>`,
@@ -1112,7 +1185,7 @@ function refreshLegend() {
     $('pwrCab').title = cabName() ? `Power for ${cabName()} (each cabinet has its own)` : '';
     $('pwrCab').hidden = !cabName();
     const zo = $('pwrRef').options[0];
-    zo.textContent = `into ${R.Znom} Ω`;
+    zo.textContent = R.bz ? `into ${zWays()} Ω` : `into ${R.Znom} Ω`;
     $('pwrRef').value = pwrRef;
     $('pwrRange').value = Math.log10(pw()).toFixed(3);
     $('pwrNum').value = +pw().toPrecision(3);
@@ -1252,11 +1325,7 @@ function refreshLegend() {
   if (pr) {
     const setW = (W, fromSlider) => {
       design.power = +clamp(W, 1, 10000).toPrecision(3);
-      clearTimeout(saveTimer);
-      saveTimer = setTimeout(() => {
-        LS.set('shl.design', JSON.stringify(design));
-        saveProject();
-      }, 400);
+      saveSoon();
       $('pwrNum').value = +pw().toPrecision(3);
       if (!fromSlider) pr.value = Math.log10(pw()).toFixed(3);
       if ($('pwrStat')) $('pwrStat').innerHTML = tab === 'vel' ? portStatus() : powerStatus();
@@ -1314,15 +1383,7 @@ function refreshLegend() {
   renderRangeBars();
   $('pinBtn').onclick = () => {
     if (!R) return;
-    pins.push({
-      name: `${design.name} #${pins.length + 1}`,
-      f: R.f,
-      spl: R.spl.slice(),
-      ze: R.ze.slice(),
-      x: R.x.slice(),
-      gd: R.gd.slice(),
-      max: R.maxSpl.slice(),
-    });
+    pins.push({ name: `${design.name} #${pins.length + 1}`, ...rCurves() });
     if (pins.length > 5) pins.shift();
     drawChart();
     refreshLegend();
