@@ -912,7 +912,7 @@ function micBarHtml() {
           ([k, v, tip]) =>
             `<button class="${m === k ? 'on' : ''}" data-mode="${k}" title="${tip}${k === 'volume' && !volOk ? ' (turn on the floor and back wall first)' : ''}" ${k === 'volume' && !volOk ? 'disabled' : ''}>${v}</button>`,
         ).join('');
-      })()}</span>${micMode() === 'dance' ? (danceOn() ? `<span class="note">At the NPCs' ears: ${(micPts() || []).nP} ear spots through their clips, averaged.</span>` : '<span class="note">Add a dancer (+ NPC Mic) to listen at its ears; until then this listens like omni.</span>') : ''}</span>
+      })()}</span>${micMode() === 'dance' ? (danceOn() ? `<span class="note">At the NPCs' ears: ${(micPts() || []).nP} ear spots through their clips, averaged.</span>` : '<span class="note">Add a dancer (+ Mic) to listen at its ears; until then this listens like omni.</span>') : ''}</span>
       <div class="roomsl" title="(Every pickup.) The most reflections any one path to the mic takes (each off a wall, the floor, the ceiling or a panel); 0 is the direct sound only. More is more complete and slower (Dancing sim: about 0.7 s a cabinet at 10, 2 s at 20). In a closed-in room the bass is still settling: two more bounces change 20-100 Hz by about 1.6 dB at 10, 0.9 dB at 14 and 0.4 dB at 20; above 500 Hz it has settled by 10."><div class="sl volmult"><label for="micBnc">Bounces</label><div class="rw"><input type="range" id="micBnc" min="0" max="${BNC_MAX}" step="1" value="${micBounces()}"></div><span class="note" id="micBncV">${micBounces()}</span></div></div>
       ${
         micMode() === 'cardioid'
@@ -1316,6 +1316,43 @@ function cabSetup(d) {
     designLive = null;
   }
 }
+/** a cabinet's acoustic solve at every frequency, kept by what it is made of (not where it stands, nor its copies):
+ *  {A2, P2, dsp, k, P, S: [solveCab at each of FREQS]}, or null without a driver. Run with d as `design`. */
+var cabSolves = new Map();
+function cabSolved(d) {
+  const strip = { ...d };
+  for (const f of [
+    'places',
+    'pendingPlace',
+    'off',
+    'copies',
+    'copyGap',
+    'pans',
+    'turn',
+    'tilt',
+    'hidden',
+    'name',
+    'cam',
+  ])
+    delete strip[f];
+  const key = JSON.stringify(strip) + pwrRef;
+  if (cabSolves.has(key)) return cabSolves.get(key);
+  let out = null;
+  const A2 = HG.analyse(d, libFn);
+  if (A2.net && A2.net.drivers.length) {
+    const P2 = HC.prepare(A2.net),
+      dsp = dspOf(d),
+      d0 = A2.net.drivers[0];
+    const Re2 = HC.compositeDriver(d0.d, d0.n || 1, d0.wiring).Re,
+      Z2 = pwrRef === 're' ? Re2 : nominalZ(d, d0) || Re2;
+    const P = d.power > 0 ? d.power : 1,
+      k = Math.sqrt(P * Z2) / (A2.net.eg || 2.83); // its own amp: P watts into Z2
+    out = { A2, P2, dsp, k, P, S: FREQS.map((f) => solveCab(P2, f, d)) };
+  }
+  if (cabSolves.size > 20) cabSolves.clear();
+  cabSolves.set(key, out);
+  return out;
+}
 function respOf(d) {
   const key =
     JSON.stringify(d) +
@@ -1329,15 +1366,11 @@ function respOf(d) {
   try {
     designLive = keep;
     design = d; // driver lookups (custom drivers) read the design on screen
-    const A2 = HG.analyse(d, libFn);
-    if (A2.net && A2.net.drivers.length) {
-      const P2 = HC.prepare(A2.net),
-        dsp = dspOf(d),
-        d0 = A2.net.drivers[0];
-      const Re2 = HC.compositeDriver(d0.d, d0.n || 1, d0.wiring).Re,
-        Z2 = pwrRef === 're' ? Re2 : nominalZ(d, d0) || Re2;
-      const P = d.power > 0 ? d.power : 1,
-        k = Math.sqrt(P * Z2) / (A2.net.eg || 2.83); // its own amp: P watts into Z2
+    // the cabinet's own solve (its boards, drivers, DSP, power), kept apart from where it stands: moving it, or its
+    // copies, only re-places its sound in the room
+    const SV = cabSolved(d);
+    if (SV) {
+      const { A2, P2, dsp, k, P, S } = SV;
       const geo = micOn() ? radGeo(d, A2, P2) : null;
       if (geo && room && gpuStarting()) return lastResp.get(d) || null; // the GPU is starting: it'll re-solve
       if (
@@ -1355,8 +1388,8 @@ function respOf(d) {
         H = [],
         Hmic = geo ? [] : null,
         Hpts = vpts ? [] : null;
-      for (const f of FREQS) {
-        const s2 = solveCab(P2, f, d),
+      for (const [fi, f] of FREQS.entries()) {
+        const s2 = S[fi],
           Dk = HC.scl(HC.dspH(dsp, f), k);
         H.push(HC.mul(HC.scl(s2.pff, nc), Dk));
         if (vpts) {
@@ -1383,12 +1416,34 @@ const STACK_COL = ['#c2620a', '#1f8a4c', '#8a72b5', '#b56f80', '#5f9e8a'];
 /** series for the SPL graph: every other cabinet, and the sum of all of them (pressures added: same spot, no delay).
  *  Like everything on the graph but the mic curves, these are the cabinets on their own: as with the mic off, no room. */
 function stackSeries() {
-  if (proj.cabs.length < 2 || (R && !proj.stack)) return [];
+  const S = stackSum();
+  if (!S) return [];
+  const out = S.parts.map(({ d, i, r, col }) => ({
+    x: S.fx,
+    y: r.H.map((h) => 20 * Math.log10(HC.abs(h) / 2e-5 + 1e-20)),
+    color: col,
+    width: 1.6,
+    label: `${d.name || 'Cabinet ' + (i + 1)} (${fmtW(r.P)})`,
+    key: 'cab:' + (d.name || i), // (its own tick box: not shared with another curve of the same name)
+  }));
+  if (out.length > (R ? 0 : 1))
+    out.push({
+      x: S.fx,
+      y: S.sum.map((h) => 20 * Math.log10(HC.abs(h) / 2e-5 + 1e-20)),
+      color: C.ink || C.text || '#888',
+      width: 2.6,
+      label: 'Stack: all cabinets together',
+    });
+  return out;
+}
+/** the stack's pressures added up (each cabinet at its own power, through its own crossover, EQ and delay): {fx, sum,
+ *  parts: every other cabinet {d, i, r (its response), col}}, or null when there is no stack to show */
+function stackSum() {
+  if (proj.cabs.length < 2 || (R && !proj.stack)) return null;
   const ka = kAmp(),
-    out = [],
     fx = R ? R.f : FREQS,
-    sum = R && R.H && !design.hidden ? R.H.map((h) => HC.scl(h, ka)) : FREQS.map(() => ({ r: 0, i: 0 }));
-  let k = 0; // every cabinet at its own power
+    sum = R && R.H && !design.hidden ? R.H.map((h) => HC.scl(h, ka)) : FREQS.map(() => ({ r: 0, i: 0 })),
+    parts = [];
   proj.cabs.forEach((d, i) => {
     if (i === proj.active || !d || d.hidden) return;
     const r = respOf(d);
@@ -1396,22 +1451,31 @@ function stackSeries() {
     r.H.forEach((h, j) => {
       sum[j] = HC.add(sum[j], h);
     });
-    out.push({
-      x: fx,
-      y: r.H.map((h) => 20 * Math.log10(HC.abs(h) / 2e-5 + 1e-20)),
-      color: STACK_COL[k++ % STACK_COL.length],
-      width: 1.6,
-      label: `${d.name || 'Cabinet ' + (i + 1)} (${fmtW(r.P)})`,
-    });
+    parts.push({ d, i, r, col: STACK_COL[parts.length % STACK_COL.length] });
   });
-  if (out.length > (R ? 0 : 1))
-    out.push({
-      x: fx,
-      y: sum.map((h) => 20 * Math.log10(HC.abs(h) / 2e-5 + 1e-20)),
-      color: C.ink || C.text || '#888',
-      width: 2.6,
-      label: 'Stack: all cabinets together',
-    });
+  return { fx, sum, parts };
+}
+/** the Group delay graph's stack: every other cabinet's own, and the system's as a whole (from the phase of the
+ *  cabinets' pressures added up, as the SPL graph's stack is) */
+function stackGdSeries() {
+  const S = stackSum();
+  if (!S || !S.parts.length) return [];
+  // (the delay all of them share comes out before the phase is unwrapped, and goes back after)
+  const ds = [...S.parts.map((q) => q.d), ...(R && !design.hidden ? [design] : [])].map((d) => dspOf(d).delay || 0),
+    out = S.parts.map(({ d, i, r, col }) => ({
+      x: S.fx,
+      y: r.gd || groupDelay(S.fx, r.H, dspOf(d).delay || 0),
+      color: col,
+      width: 1.4,
+      label: d.name || 'Cabinet ' + (i + 1),
+    }));
+  out.push({
+    x: S.fx,
+    y: groupDelay(S.fx, S.sum, Math.min(...ds)),
+    color: C.ink || C.text || '#888',
+    width: 2.6,
+    label: 'System: all cabinets together',
+  });
   return out;
 }
 /** the mics' curves, the only ones that hear the room: the fixed mic (omni or cardioid), the mic volume's average and

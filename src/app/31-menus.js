@@ -141,7 +141,7 @@ $('viewMenu').onclick = (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   const { v, view: name, snap, layout, panel, dims, mode } = b.dataset;
-  if (v === 'fit') (fit(), draw());
+  if (v === 'fit') fitActive();
   else if (name) showView(name, activeVp);
   else if (mode) setMode(mode);
   else if (dims) {
@@ -333,24 +333,84 @@ window.addEventListener(
 
 // ---- the mode, in the top bar: Cabinet (one cabinet), System (cabinets in a stack), Room (acoustics and the room)
 function setMode(mode) {
-  if (MODES_LOCKED) mode = 'cabinet';
-  if (mode !== 'room' && typeof NZ !== 'undefined' && NZ && NZ.on) noiseStop(); // (listening is Room mode's)
+  if (mode === 'room') mode = 'system'; // (one mode now)
+  if (MODES_LOCKED.has(mode)) mode = 'cabinet';
+  if (mode === 'cabinet' && typeof NZ !== 'undefined' && NZ && NZ.on) noiseStop(); // (listening is System mode's)
+  const was = appMode();
+  if (was !== mode) modeCams(was, mode);
+  // (System mode: no cut-away in 3-D, its O is Cabinet mode's)
+  if (mode !== 'cabinet')
+    for (const v of ALL_VPS)
+      if (v.v3) {
+        v.v3.cam.cut = 0;
+        v.v3.cam.cutW = 0;
+        const pop = v.el.querySelector('.cut3d .slicepop');
+        if (pop) pop.remove();
+      }
+  if (was !== mode && mode === 'system') UI.olOpen = {}; // (the Outliner's cabinets folded again)
   UI.mode = mode;
+  if (mode === 'cabinet') floorCab(design); // (its lowest point at 0)
   saveUI();
   renderCabTabs(); // (it redraws this switch too)
   refreshSide();
   refreshLegend();
+  if (modeRefit) {
+    modeRefit = false;
+    fit();
+  }
   draw();
+  sync3d(true); // (a 3-D camera seen the first time in this mode: framed on the new scene)
 }
+/** each mode keeps its own cameras: every 3-D viewport's camera and every 2-D drawing's zoom and pan (UI.cams[mode]);
+ *  leaving a mode keeps them, coming back puts them back; a mode seen the first time is framed afresh */
+function modeCams(from, to) {
+  try {
+    UI.cams = { ...(UI.cams || {}) };
+    // (Cabinet mode's are each cabinet's own: design.cam; System mode's are the project's)
+    if (from === 'cabinet') design.cam = camSnap();
+    else UI.cams[from] = camSnap();
+    if (!camApply(to === 'cabinet' ? design.cam || UI.cams.cabinet : UI.cams[to])) modeRefit = true;
+  } catch (e) {
+    console.warn('mode cameras', e);
+  }
+}
+/** every viewport's camera as it is: the 3-D cameras and the 2-D drawings' zoom and pan */
+function camSnap() {
+  const pick = (c) => c && { k: c.k, tx: c.tx, ty: c.ty };
+  return {
+    main: pick(view),
+    vps: Object.fromEntries(
+      ALL_VPS.map((v) => [v.id, { c3: v.v3 ? JSON.parse(JSON.stringify(v.v3.cam)) : null, v2: pick(v.view2) }]),
+    ),
+  };
+}
+/** put cameras S back (those it lacks framed afresh); false when the main drawing has none to go back to */
+function camApply(S) {
+  for (const v of ALL_VPS) {
+    const o = S && S.vps && S.vps[v.id];
+    if (v.v3) {
+      if (o && o.c3) Object.assign(v.v3.cam, o.c3);
+      else v.fresh = true; // (framed when the new scene is set)
+    }
+    if (o && o.v2 && v.view2) Object.assign(v.view2, o.v2);
+    else if (v.view2) v.fitted = false;
+  }
+  if (S && S.main) {
+    Object.assign(view, S.main);
+    return true;
+  }
+  return false;
+}
+var modeRefit = false;
 /** the mode switch: the mode in force lit, also when it is worked out from the project (UI.mode left empty) */
 function renderModeSeg() {
   const el = $('modeSeg');
   if (!el) return;
   const now = appMode();
+  document.body.dataset.mode = now; // (what only one mode shows: the stylesheet)
   el.innerHTML = [
     ['cabinet', 'Cabinet', 'One cabinet'],
-    ['system', 'System', 'under construction'],
-    ['room', 'Room', 'under construction'],
+    ['system', 'System', 'The cabinets together, in the room'],
   ]
     .map(
       ([k, name, tip]) =>
@@ -361,8 +421,8 @@ function renderModeSeg() {
 $('modeSeg').onclick = (e) => {
   const b = e.target.closest('button[data-mode]');
   if (!b) return;
-  // (System and Room are still being built: a click shows what they are, as hovering does, and stays in Cabinet)
-  if (b.dataset.mode !== 'cabinet') return flash(b.title);
+  // (a mode still being built: a click shows what it is, as hovering does, and stays where it is)
+  if (MODES_LOCKED.has(b.dataset.mode)) return flash(b.title);
   if (b.dataset.mode !== appMode()) setMode(b.dataset.mode);
 };
 renderModeSeg();

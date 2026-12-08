@@ -2402,17 +2402,19 @@
           M = mk(`D${id}m`),
           Rn = mk(`D${id}r`);
         if (cd.Vtc > 0) net.chambers.push({ node: F, V: cd.Vtc * 1e-6 });
+        // its exit: a straight bore, or (cd.exitIn: its diameter where the phase plug ends) a cone out to the exit
+        const Si = cd.exitIn > 0 ? Math.PI * Math.pow(cd.exitIn / 2000, 2) : St;
         if (cd.exitL > 0)
           net.ducts.push({
             a: F,
             b: T,
             pieces: [
               {
-                type: 'cyl',
-                S1: St,
+                type: cd.exitIn > 0 ? 'con' : 'cyl',
+                S1: Si,
                 S2: St,
                 L: cd.exitL / 1000,
-                P1: (Math.PI * cd.exit) / 1000,
+                P1: (Math.PI * (cd.exitIn || cd.exit)) / 1000,
                 P2: (Math.PI * cd.exit) / 1000,
               },
             ],
@@ -2446,6 +2448,38 @@
           wiring: di.d.iso ? design.wiring || 'parallel' : di.d.wiring || 'parallel',
           id,
         });
+        if (di.spec.hf) {
+          // a coaxial: its high-frequency unit, a second diaphragm with its own front chamber and channel into the same
+          // exit (T); each unit gets the amp through its side of the driver's crossover (the placed driver's own
+          // settings over the spec's)
+          const hf = di.spec.hf,
+            hc = hf.cd || {},
+            xo = Object.assign({}, di.spec.xo || {}, di.d.xo || {});
+          const F2 = mk(`D${id}hf`),
+            R2 = mk(`D${id}hr`);
+          if (hc.Vtc > 0) net.chambers.push({ node: F2, V: hc.Vtc * 1e-6 });
+          const Si2 = hc.exitIn > 0 ? Math.PI * Math.pow(hc.exitIn / 2000, 2) : St;
+          net.ducts.push({
+            a: F2,
+            b: T,
+            pieces: [
+              {
+                type: hc.exitIn > 0 ? 'con' : 'cyl',
+                S1: Si2,
+                S2: St,
+                L: Math.max(1, hc.exitL || 0) / 1000,
+                P1: (Math.PI * (hc.exitIn || cd.exit)) / 1000,
+                P2: (Math.PI * cd.exit) / 1000,
+              },
+            ],
+            loss: lossMul,
+          });
+          net.lumped.push({ a: R2, b: 'gnd', Z: () => ({ r: 1e-3, i: 0 }) });
+          const mfDrv = net.drivers[net.drivers.length - 1];
+          mfDrv.unit = 'mf';
+          mfDrv.xo = xo;
+          net.drivers.push({ ...mfDrv, front: F2, rear: R2, d: hf, unit: 'hf' });
+        }
         const disp = di.d.disp != null ? di.d.disp : (hn ? hn.disp || 0 : 0) + (cd.disp || 0);
         if (di.rear.kind === 'chamber' && disp)
           dispByChamber.set(di.rear.label, (dispByChamber.get(di.rear.label) || 0) + disp * (di.d.n || 1));
@@ -2462,6 +2496,9 @@
         iso: !!di.d.iso, // (an isobarik pair: one cone's area, the two moving together; wired as the cabinet says)
         wiring: di.d.iso ? design.wiring || 'parallel' : di.d.wiring || 'parallel',
         id: di.d.id,
+        // how far behind the board's face its cone sounds from (mm, the app's lib.setback: from the cone's shape and
+        // how it is mounted): its sound into the room leaves that much later
+        setback: fN === 'air' && lib && lib.setback ? +lib.setback(di.d) || 0 : 0,
       });
       const disp = di.d.disp != null ? di.d.disp : (di.spec && di.spec.disp) || 0; // (typed, else the spec sheet's)
       if (di.rear.kind === 'chamber' && disp)
@@ -2655,7 +2692,7 @@
     } catch (e) {
       warnings.push('Part labelling failed: ' + e.message);
     }
-    if (net) net.series = design.wiring === 'series' && (net.drivers || []).length > 1; // (the cabinet's drivers to the amp)
+    if (net) net.series = design.wiring === 'series' && (net.drivers || []).filter((d) => d.unit !== 'hf').length > 1; // (the cabinet's drivers to the amp)
     return { g, regions, paths, barriers, quads, walls, driverInfo, tubeInfo, net, warnings, parts, joints };
   }
 
@@ -2669,6 +2706,22 @@
       W = hn.mouthW / 2,
       H = hn.mouthH / 2,
       t = Math.max(0, Math.min(1, x / L));
+    // a measured bore (hn.bore: [[x, half-width, half-height, sq, bevel], ...] from the throat, sq 0 round to 1 square,
+    // bevel (optional) the legs of a 45 deg chamfer across each corner, mm): straight between its points
+    if (hn.bore && hn.bore.length > 1) {
+      const B = hn.bore,
+        xx = Math.max(B[0][0], Math.min(B[B.length - 1][0], x));
+      let i = 0;
+      while (i < B.length - 2 && B[i + 1][0] < xx) i++;
+      const a = B[i],
+        b = B[i + 1],
+        f = (xx - a[0]) / (b[0] - a[0] || 1),
+        w = a[1] + (b[1] - a[1]) * f,
+        h = a[2] + (b[2] - a[2]) * f,
+        sq = (a[3] || 0) + ((b[3] || 0) - (a[3] || 0)) * f,
+        c = (a[4] || 0) + ((b[4] || 0) - (a[4] || 0)) * f;
+      return { w, h, sq, c, S: (Math.PI + (4 - Math.PI) * sq) * w * h - 2 * c * c * sq };
+    }
     if (hn.flare === 'os') {
       const ta = Math.sqrt(Math.max(0, W * W - r0 * r0)) / L,
         tb = Math.sqrt(Math.max(0, H * H - r0 * r0)) / L;
@@ -2686,6 +2739,22 @@
    *  short conical pieces, closer together near the throat where it bends most */
   function hornPieces(hn) {
     const per = (p) => ((Math.PI + (4 - Math.PI) * 0.5) * (p.w + p.h)) / 1000;
+    if (hn.bore && hn.bore.length > 1) {
+      // a measured bore: a cone between each pair of its points (halved, so a bend shows)
+      const xs = [];
+      hn.bore.forEach((q, i) => {
+        if (i) xs.push((hn.bore[i - 1][0] + q[0]) / 2);
+        xs.push(q[0]);
+      });
+      const out = [];
+      for (let i = 0; i < xs.length - 1; i++) {
+        if (!(xs[i + 1] > xs[i])) continue;
+        const a = hornProfile(hn, xs[i]),
+          b = hornProfile(hn, xs[i + 1]);
+        out.push({ type: 'con', S1: a.S / 1e6, S2: b.S / 1e6, L: (xs[i + 1] - xs[i]) / 1000, P1: per(a), P2: per(b) });
+      }
+      return out;
+    }
     if (hn.flare !== 'os')
       return [
         {

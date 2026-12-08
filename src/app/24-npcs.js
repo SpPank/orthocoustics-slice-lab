@@ -28,6 +28,7 @@ const NPC_EDGES = [
   ['rKnee', 'rAnk'],
   ['rAnk', 'rToe'],
 ];
+var DANCE_OFF = true; // Dancing sim and its people are taken out for now (the code stays)
 const NPC_MAX = 2; // NPC Mics in a project, for now
 const NPC_COLS = ['#b48cf0', '#3fbf9f', '#f0a04b', '#e0607e']; // each NPC's own colour: its figure, ear arrows, tab and ear curves
 const npcCol = (n) => NPC_COLS[Math.max(0, (proj.npcs || []).indexOf(n)) % NPC_COLS.length];
@@ -203,27 +204,12 @@ function couchSeat() {
 }
 function addNpc() {
   if ((proj.npcs || []).length >= NPC_MAX) {
-    flash('Two NPC Mics at most for now.');
+    flash('Two mics at most for now.');
     return;
   }
-  const seat = couchSeat();
-  modal(
-    `<h3 style="margin:0">Add an NPC Mic</h3><div class="note">A person in the room, listening with both ears (a sphere head: no difference between the ears in the bass, the far ear shadowed higher up). Pick <b>Dancing sim</b> under Pickup in the Mic bar to listen through them.</div>
-      <div class="row"><button id="nDance" class="primary">Dancing</button><button id="nSit" ${seat ? '' : 'disabled'}>Sitting${seat ? ` on “${esc(seat.name)}”` : ''}</button></div>
-      <div class="note">Dancing: ${NPC_KINDS.dance.what}, where the mic is. Sitting: ${NPC_KINDS.sit.what}, on the couch${seat ? '' : ' (add one with + Panel first)'}. Each NPC gets its own clip, and you can switch it later.</div>`,
-    (m, close) => {
-      m.querySelector('#nDance').onclick = () => {
-        close();
-        placeNpc('dance');
-      };
-      m.querySelector('#nSit').onclick = () => {
-        if (seat) {
-          close();
-          placeNpc('sit', seat);
-        }
-      };
-    },
-  );
+  // (no questions: a dancing mic where the mic is; the pickup stays as it was, omni by default, and Sitting or another
+  // clip is picked in its bar under the graph)
+  placeNpc('dance');
 }
 /** how many places a couch has: one per 700 mm of its length */
 const couchSeats = (seat) => Math.max(1, Math.floor(seat.len / 700));
@@ -257,7 +243,7 @@ function placeNpc(kind, seat) {
     k = (proj.npcs || []).length,
     K = NPC_KINDS[kind];
   const n = {
-    name: k ? `NPC Mic ${k + 1}` : 'NPC Mic',
+    name: k ? `Mic ${k + 1}` : 'Mic',
     kind,
     clip: npcFreeClip(kind, null),
     d: room && isFinite(mc.x) ? Math.max(300, -sd * (mc.x - room.xw)) : 2500,
@@ -425,7 +411,7 @@ function panelSpot(sf, w, h, shelf) {
   if (sf === 'back' && shelf) {
     const sub = subCab(),
       sw = (sub.W || 500) + 2 * (sub.t || 18),
-      row = (copiesOf(sub) - 1) * copyPitch(sub);
+      row = Math.max(...copyOffsets(sub));
     return { u: Math.round(cabZ(sub) + row + sw / 2 + 152.4 + w / 2), v: Math.round(h / 2) };
   } // beside the sub, 6" off it
   if (sf === 'back') return { u: Math.round(z), v: Math.round(h / 2) };
@@ -870,10 +856,19 @@ function shiftDesign(d, dx, dy) {
   for (const g of d.arcs || [])
     for (const k of ['a', 'm', 'b']) if (g[k]) g[k] = { x: r(g[k].x + dx), y: r(g[k].y + dy) };
   for (const p of d.paths || []) p.pts = (p.pts || []).map((q) => ({ ...q, x: r(q.x + dx), y: r(q.y + dy) }));
-  for (const v of d.drivers || []) {
+  for (const p of d.paths || [])
+    if (p.opening) p.opening = { ...p.opening, x: r(p.opening.x + dx), y: r(p.opening.y + dy) };
+  for (const v of [...(d.drivers || []), ...(d.tubes || [])]) {
     v.x = r(v.x + dx);
     v.y = r(v.y + dy);
+    // (where its board was when it was put on: moved with it, so it isn't taken for a board that moved)
+    if (v.mount && Array.isArray(v.mount.was)) v.mount.was = v.mount.was.map((q, k) => r(q + (k % 2 ? dy : dx)));
   }
+  for (const sl of d.slats || []) {
+    if (sl.x0 != null) ((sl.x0 = r(sl.x0 + dx)), (sl.x1 = r(sl.x1 + dx)));
+    if (sl.y0 != null) ((sl.y0 = r(sl.y0 + dy)), (sl.y1 = r(sl.y1 + dy)));
+  }
+  if (d.taper && d.taper.x != null) d.taper = { ...d.taper, x: r(d.taper.x + dx), y: r(d.taper.y + dy) };
   for (const f of d.fills || []) {
     f.x = r(f.x + dx);
     f.y = r(f.y + dy);

@@ -74,7 +74,7 @@ function npcBarHtml() {
     zhi = room && room.sides ? -sz + room.Wr / 2 - 200 : 5000;
   const dhi = Math.max(6096, Math.ceil(room && room.L ? room.L + 1524 : 0), Math.ceil(+n.d || 0)),
     fc = Math.round(+n.face || 0);
-  return `<div class="tunebar" data-bar="npc"><span class="tunettl bartitle">${esc(n.name || 'NPC Mic')}</span>
+  return `<div class="tunebar" data-bar="npc"><span class="tunettl bartitle">${esc(n.name || 'Mic')}</span>
       <span class="note">${c ? `${esc(c.name)} · ${(c.frames.length / c.fps).toFixed(1)} s loop` : 'No clip loaded'}. ${micMode() === 'dance' ? 'Dancing sim is listening at its ears.' : 'Hidden until Pickup → Dancing sim is picked in the Mic bar: then it shows and is heard through its ears.'}</span>
       ${npcControlsHtml(n)}</div>`;
 }
@@ -100,7 +100,7 @@ function npcControlsBody(n) {
               { length: couchSeats(seat) },
               (_, i) => {
                 const who = (proj.npcs || []).find((q) => q !== n && q.kind === 'sit' && seatOf(q, seat) === i);
-                return `<button class="${seatOf(n, seat) === i ? 'on' : ''}" data-nseat="${i}" ${who ? `title="${esc(who.name || 'NPC Mic')} is here: swap"` : ''}>${i + 1}${who ? '·' : ''}</button>`;
+                return `<button class="${seatOf(n, seat) === i ? 'on' : ''}" data-nseat="${i}" ${who ? `title="${esc(who.name || 'Mic')} is here: swap"` : ''}>${i + 1}${who ? '·' : ''}</button>`;
               },
             ).join('')}</span></span>`
           : ''
@@ -128,7 +128,7 @@ function micNpcHtml() {
   const L = proj.npcs || [],
     n = micNpc();
   if (!n) return '';
-  return `${L.length > 1 ? `<span class="surf"><span>NPC</span><span class="micseg">${L.map((q, i) => `<button class="${i === micNpcI ? 'on' : ''}" style="${i === micNpcI ? `background:${npcCol(q)};color:#fff` : `color:${npcCol(q)}`}" data-mnpc="${i}" title="${q.kind === 'sit' ? 'Sitting' : 'Dancing'}${q.hidden ? ' (hidden)' : ''}">${esc(q.name || 'NPC Mic')}</button>`).join('')}</span></span>` : `<span class="note"><b>${esc(n.name || 'NPC Mic')}</b> · ${n.kind === 'sit' ? 'sitting' : 'dancing'}</span>`}
+  return `${L.length > 1 ? `<span class="surf"><span>NPC</span><span class="micseg">${L.map((q, i) => `<button class="${i === micNpcI ? 'on' : ''}" style="${i === micNpcI ? `background:${npcCol(q)};color:#fff` : `color:${npcCol(q)}`}" data-mnpc="${i}" title="${q.kind === 'sit' ? 'Sitting' : 'Dancing'}${q.hidden ? ' (hidden)' : ''}">${esc(q.name || 'Mic')}</button>`).join('')}</span></span>` : `<span class="note"><b>${esc(n.name || 'Mic')}</b> · ${n.kind === 'sit' ? 'sitting' : 'dancing'}</span>`}
       ${npcControlsHtml(n)}`;
 }
 function bindNpcBar(n) {
@@ -242,7 +242,14 @@ function configDriversHtml() {
       return `<div class="cfgdrv">
         <div class="cfghead">${design.drivers.length > 1 ? `Driver ${n + 1} · ` : ''}${esc(drvModel(d.key))}${d.iso ? ' · isobarik pair' : (d.n || 1) > 1 ? ` · ${d.n} along the width` : ''}${d.iso || (d.n || 1) > 1 ? ` <button id="cSplit${d.id}" title="Back to a single driver">Single</button>` : ''}</div>
         <div class="grid2">
-          <label ${cd ? 'style="display:none"' : ''}>Mounting <select id="cMount${d.id}"><option value="front">Front</option><option value="flush">Flush</option><option value="rflush">Rear flush</option><option value="rear">Rear</option></select></label>
+          <label ${cd && !hornFor(d) ? 'style="display:none"' : ''}>Mounting <select id="cMount${d.id}">${mountsOf(
+            d.key,
+          )
+            .map(
+              (k) =>
+                `<option value="${k}">${{ front: 'Front', flush: 'Flush', rflush: 'Rear flush', rear: 'Rear' }[k]}</option>`,
+            )
+            .join('')}</select></label>
         </div>
         ${b ? sliderRow('cPos' + d.id, 'Position', b.u, lo, hi, gridStep()) : ''}
         <div class="row"><button id="cFlip${d.id}" title="Or drag the woofer's basket across the board">${cd ? 'Fire the other way (F)' : 'Basket to other side (F)'}</button><button id="cUse${d.id}">Use for new drivers</button>${s.user ? `<button id="cForget${d.id}" title="Remove it from your User drivers (designs that use it keep their copy)">Forget imported driver</button>` : ''}</div>
@@ -426,69 +433,163 @@ function setDriverPos(d, u) {
   put(lo);
   flash(`The driver stops here: any further and it would cut into ${(hit && partNames().get(hit.id)) || 'a board'}.`);
 }
-/** Copies of this cabinet side by side (3-D X), and the gap between neighbours */
-function copyRowHtml() {
-  const n = copiesOf(design),
-    rowW = (n - 1) * copyPitch(design) + design.W + 2 * design.t;
-  return `<div class="copyrow" title="Identical copies of this cabinet side by side across its width (the 3-D view's X axis): this one stays where it is and the others are added toward the right-hand wall (as you face the speakers from the mic). Each copy is driven like this one and is heard by the mic from its own position; with the mic off they add up in phase.">
-      <span>Copies</span><input class="num" id="cabCopies" type="text" inputmode="numeric" value="${n}" style="width:3.2em">
-      <span>side by side, gap</span><input class="num" id="cabGap" data-len="1" type="text" inputmode="decimal" value="${toU(design.copyGap || 0)}" style="width:4.5em" ${n > 1 ? '' : 'disabled'}><span class="u">${USUF[unit()].trim()}</span>
-      ${n > 1 ? `<span class="note">row ${fmtL(rowW)} wide, ${fmtL(copyPitch(design))} centre to centre</span>` : ''}
-      <span title="Tilt about the across-width axis, through the cabinet's centre: + raises the front (the side facing the mic). Applied first.">Tilt</span><input class="num" id="cabTilt" data-deg="1" type="text" inputmode="decimal" value="${+(design.tilt || 0)}" style="width:3.6em"><span class="u">°</span>
-      ${Array.from({ length: n }, (_, k) => `<span title="Pan${n > 1 ? ' of copy ' + (k + 1) : ''}: turn about the vertical axis, through its own centre, after the tilt: + swings its front toward the right-hand wall as you face the speakers from the mic">${k ? '' : 'Pan'}${n > 1 ? ' ' + (k + 1) : ''}</span><input class="num" data-pan="${k}" data-deg="1" type="text" inputmode="decimal" value="${panOf(design, k)}" style="width:3.6em"><span class="u">°</span>`).join('')}
-      ${design.tilt || [...Array(n).keys()].some((k) => panOf(design, k)) ? '<span class="note">shown in 3-D and in the sound; the side view stays upright for editing</span>' : ''}</div>`;
+/** a cabinet's copies laid side by side, centred on its own spot, gap apart (Across): n of them, every one with the
+ *  cabinet's own up, back and pan */
+function layoutCopies(d, n, gap, pitch) {
+  const P = placesOf(d),
+    q0 = P[0] || {},
+    p = (pitch || copyPitch(d)) + Math.max(0, gap || 0); // (pitch: the step one for every cabinet, System tab)
+  d.places = Array.from({ length: n }, (_, k) => ({
+    x: +q0.x || 0,
+    y: +q0.y || 0,
+    z: Math.round((k - (n - 1) / 2) * p * 100) / 100,
+    pan: +q0.pan || 0,
+  }));
+  delete d.copies;
+  delete d.copyGap;
+  delete d.pans;
+  delete d.turn;
 }
-function bindCopyRow() {
-  if ($('cabCopies'))
-    $('cabCopies').onchange = (e) => {
-      const v = Math.round(parseFloat(e.target.value));
-      if (!(v >= 1)) {
-        e.target.value = copiesOf(design);
-        return;
-      }
+/** the gap between a cabinet's copies, when they are evenly side by side (else null: moved apart one by one) */
+function copyGapOf(d) {
+  const P = placesOf(d);
+  if (P.length < 2) return 0;
+  const zs = P.map((q) => +q.z || 0).sort((a, b) => a - b),
+    st = zs[1] - zs[0];
+  return zs.every((z, k) => !k || Math.abs(z - zs[k - 1] - st) < 0.5) ? Math.max(0, st - copyPitch(d)) : null;
+}
+/** a cabinet's copies (System mode): its tilt, up, back and pan; then, once it has copies, how far apart they are
+ *  (Across) and each one's x; + Copy shows a new copy as a wireframe (design.pendingPlace) until OK adds it */
+function copyRowHtml(d = design, all = false) {
+  const U = USUF[unit()].trim(),
+    P = placesOf(d),
+    // (dragged, a place moves an inch at a time: 1", 2.5 cm or 25 mm)
+    inch = unit() === 'in' ? 1 : unit() === 'cm' ? 2.5 : 25,
+    f = (attr, v, len = true) =>
+      `<input class="num" type="text" inputmode="decimal" ${len ? `data-len="1" data-step="${inch}"` : 'data-deg="1"'} ${attr} value="${v}" style="width:4.2em">`,
+    pend = d.pendingPlace,
+    gap = copyGapOf(d),
+    // (up, back and pan: the cabinet's, every copy's together; blank when its copies have been moved or turned apart)
+    same = (k, len = true) =>
+      P.every((q) => (+q[k] || 0) === (+P[0][k] || 0)) ? (len ? toU(+P[0][k] || 0) : +(+P[0][k] || 0).toFixed(2)) : '';
+  return `<div class="posrow plrow">
+      ${all ? '' : `<span title="+ raises the front">Tilt</span><input class="num" id="cabTilt" data-deg="1" type="text" inputmode="decimal" value="${+(d.tilt || 0)}" style="width:3.6em"><span class="u">°</span>`}
+      ${all ? '' : `<span>Up</span>${f('data-cab="y" placeholder="mixed"', same('y'))}<span class="u">${U}</span><span>Back</span>${f('data-cab="x" placeholder="mixed"', same('x'))}<span class="u">${U}</span><span>Pan</span>${f('data-cab="pan" placeholder="mixed"', same('pan', false), false)}<span class="u">°</span>`}
+    </div>
+    ${
+      pend
+        ? `<div class="posrow plrow"><span class="pln">New</span><span title="The gap between the copies, side by side">Across</span>${f('data-pngap="1" data-min="0"', toU(+pend.gap || 0))}<span class="u">${U}</span><button class="primary" data-plok="1">OK</button><button data-plcancel="1">Cancel</button></div>`
+        : `${
+            all || P.length < 2
+              ? ''
+              : `<div class="posrow plrow"><span>${P.length} copies</span><span title="The gap between the copies, side by side">Across</span>${f('data-plgap="1" data-min="0" placeholder="mixed"', gap == null ? '' : toU(gap))}<span class="u">${U}</span>${P.map((q, k) => `<button class="plx" data-plx="${k}" title="Remove copy ${k + 1}">${k + 1} ×</button>`).join('')}</div>`
+          }<div class="posrow"><button data-pladd="1" title="Add a copy beside it: shown as a wireframe until OK">+ Copy</button></div>`
+    }`;
+}
+function bindCopyRow(root = document.getElementById('cabInsp'), all = false) {
+  if (!root) return;
+  const cabs = () => (all ? [design, ...proj.cabs.filter((c, i) => c && i !== proj.active)] : [design]),
+    done = () => {
+      saveProject();
+      changed();
+    },
+    // (System tab: every cabinet's copies the same step apart, the widest one's, so the stack stays lined up and no
+    // cabinet moves against another)
+    pitchAll = all ? Math.max(...cabs().map((d) => copyPitch(d))) : 0,
+    // (a new copy, not yet added: where it would go, beside the row, gap from the last one)
+    pendAt = (d, gap) => {
+      const P = placesOf(d),
+        q0 = P[0] || {},
+        right = Math.max(...P.map((q) => +q.z || 0));
+      d.pendingPlace = {
+        x: +q0.x || 0,
+        y: +q0.y || 0,
+        z: right + (pitchAll || copyPitch(d)) + gap,
+        pan: +q0.pan || 0,
+        gap,
+        ...(pitchAll ? { pitch: pitchAll } : {}),
+      };
+    };
+  if (!all && root.querySelector('#cabTilt'))
+    root.querySelector('#cabTilt').onchange = (e) => {
+      const v = parseFloat(e.target.value);
+      if (!isFinite(v) || Math.abs(v) > 180) return void (e.target.value = +(design.tilt || 0));
       commit();
-      design.copies = Math.min(16, v);
+      design.tilt = +v.toFixed(2);
       changed();
     };
-  document.querySelectorAll('#sideScroll [data-pan]').forEach((el) => {
+  // the cabinet's up, back and pan: every copy's
+  root.querySelectorAll('[data-cab]').forEach((el) => {
     el.onchange = () => {
-      // each copy's own pan
-      const v = parseFloat(el.value),
-        k = +el.dataset.pan;
-      if (!isFinite(v) || Math.abs(v) > 180) {
-        el.value = panOf(design, k);
-        return;
-      }
+      const key = el.dataset.cab,
+        v = key === 'pan' ? parseFloat(el.value) : parseL(el.value);
+      if (!isFinite(v) || (key === 'pan' && Math.abs(v) > 180)) return refreshSide();
       commit();
-      const n = copiesOf(design);
-      design.pans = Array.from({ length: n }, (_, j) => panOf(design, j));
-      design.pans[k] = +v.toFixed(2);
-      delete design.turn;
-      changed();
+      for (const q of ownPlaces(design)) q[key] = Math.round(v * 100) / 100;
+      done();
     };
   });
-  for (const [id, k] of [['cabTilt', 'tilt']])
-    if ($(id))
-      $(id).onchange = (e) => {
-        const v = parseFloat(e.target.value);
-        if (!isFinite(v) || Math.abs(v) > 180) {
-          e.target.value = +(design[k] || 0);
-          return;
-        }
-        commit();
-        design[k] = +v.toFixed(2);
-        changed();
-      };
-  if ($('cabGap'))
-    $('cabGap').onchange = (e) => {
-      const v = parseL(e.target.value);
-      if (!(v >= 0)) {
-        e.target.value = toU(design.copyGap || 0);
-        return;
-      }
+  // the gap between the copies: laid out side by side again, that far apart
+  const g = root.querySelector('[data-plgap]');
+  if (g)
+    g.onchange = () => {
+      const v = parseL(g.value);
+      if (!(v >= 0)) return refreshSide();
       commit();
-      design.copyGap = v;
-      changed();
+      layoutCopies(design, copiesOf(design), v);
+      done();
+    };
+  root.querySelectorAll('[data-plx]').forEach((b) => {
+    b.onclick = () => {
+      commit();
+      const P = ownPlaces(design);
+      if (P.length < 2) return;
+      const gap = copyGapOf(design);
+      if (gap != null) layoutCopies(design, P.length - 1, gap);
+      else P.splice(+b.dataset.plx, 1);
+      done();
+    };
+  });
+  // + Copy: a new copy beside the row, a wireframe until OK (in the System tab: one for every cabinet), as far
+  // from the last as the copies are apart
+  const add = root.querySelector('[data-pladd]');
+  if (add)
+    add.onclick = () => {
+      for (const d of cabs()) pendAt(d, all ? 0 : copyGapOf(d) || 0);
+      saveProject();
+      refreshSide();
+      draw();
+    };
+  const pg = root.querySelector('[data-pngap]');
+  if (pg)
+    pg.onchange = () => {
+      const v = parseL(pg.value);
+      if (!(v >= 0)) return refreshSide();
+      for (const d of cabs()) if (d.pendingPlace) pendAt(d, v);
+      refreshSide();
+      draw();
+    };
+  const ok = root.querySelector('[data-plok]'),
+    no = root.querySelector('[data-plcancel]');
+  if (ok)
+    ok.onclick = () => {
+      commit();
+      // (one more, all side by side and centred, the new gap apart)
+      for (const d of cabs()) {
+        if (!d.pendingPlace) continue;
+        const gap = +d.pendingPlace.gap || 0,
+          pitch = +d.pendingPlace.pitch || 0;
+        delete d.pendingPlace;
+        layoutCopies(d, copiesOf(d) + 1, gap, pitch);
+      }
+      done();
+    };
+  if (no)
+    no.onclick = () => {
+      for (const d of cabs()) delete d.pendingPlace;
+      saveProject();
+      refreshSide();
+      draw();
     };
 }
 /** Cabinet width (the dimension into the screen) lives in the pinned top of the side panel, so it is always in reach. */
@@ -522,17 +623,19 @@ function widthBar() {
   );
   widthNote();
 }
-/** while System and Room are being built, the app stays in Cabinet mode */
-const MODES_LOCKED = true;
+/** the modes still being built: the app doesn't go into them (Cabinet instead) */
+var MODES_LOCKED = new Set(); // (none just now; 'room' or 'system' to lock one again)
 /** Which of the app's three modes it is in: 'cabinet' (one cabinet), 'system' (several cabinets making a mono stack)
  *  or 'room' (full acoustic and room analysis). Picked in the View menu (UI.mode); until then worked out from the
  *  project: the room mic on is Room, several cabinets is System. */
 function appMode() {
-  // (System and Room are under construction: always Cabinet, whatever a saved project or its mic would say)
-  if (MODES_LOCKED) return 'cabinet';
-  if (UI.mode === 'cabinet' || UI.mode === 'system' || UI.mode === 'room') return UI.mode; // picked in the View menu
-  if (typeof micOn === 'function' && micOn()) return 'room';
-  return proj.cabs.length > 1 ? 'system' : 'cabinet';
+  // (a mode still being built is never the one in force, whatever a saved project or its mic would say)
+  const ok = (m) => !(MODES_LOCKED && MODES_LOCKED.has(m)); // (start-up: before this part has run)
+  // (System and Room are one mode now: System, the cabinets with the mic and the room; a saved 'room' is System)
+  if (UI.mode === 'cabinet' || UI.mode === 'system' || UI.mode === 'room')
+    return UI.mode === 'cabinet' || !ok('system') ? 'cabinet' : 'system'; // picked
+  if (typeof micOn === 'function' && micOn() && ok('system')) return 'system';
+  return proj.cabs.length > 1 && ok('system') ? 'system' : 'cabinet';
 }
 /** the Position tab: for the cabinet on screen, its copies, tilt, pan, off centre and width; for a selected panel,
  *  its surface, spot, width and copies */
@@ -573,16 +676,14 @@ function posBarHtml() {
   }
   if (appMode() === 'cabinet') return ''; // a single cabinet: nothing to place (its width is typed in the status line)
   const Wr = room ? room.Wr : (proj.mic && proj.mic.roomW) || 4876.8,
-    [lo, hi] = cabZRange(design, Wr),
-    wr = widthRange();
+    [lo, hi] = cabZRange(design, Wr);
   return `<div class="tunebar posbar" data-bar="pos"><span class="tunettl">Position</span>
       <div class="possec"><div class="poshead">${cabName() ? `<span class="cabtag">${esc(cabName())}</span>` : 'This cabinet'}</div>${
         appMode() === 'cabinet'
           ? '' // copies, tilt, pan and the spot across the room belong to a system or a room
           : `${copyRowHtml()}
       <div class="roomsl">${sliderRow('posOff', 'Off centre', cabZ(design), Math.ceil(lo), Math.floor(hi), snapMode().step)}</div><div class="note" id="posNote"></div>`
-      }
-      <div class="roomsl" title="Inside width of the cabinet: how far the side view extends into the screen. Every air-path area and chamber volume is the side-view size × this width.">${sliderRow('dsWs', 'Width', design.W, wr.min, wr.max, snapMode().step)}</div><div class="note wnote" id="wNote"></div></div></div>`;
+      }</div></div>`; // (the width: the W slider under the Front and Top views)
 }
 function bindPosBar() {
   const q = panSel();
@@ -660,22 +761,6 @@ function bindPosBar() {
   }
   bindCopyRow();
   bindPosOff();
-  const ws = $('dsWs');
-  if (ws)
-    ws.addEventListener('pointerdown', () => {
-      roomHold = true;
-    }); // keep the slider in the hand while the graph re-solves
-  bindSlider(
-    'dsWs',
-    (v) => {
-      ghostSnap();
-      const r = widthRange();
-      design.W = Math.min(r.max, Math.max(r.min, v));
-    },
-    false,
-    $('sideScroll'),
-  );
-  widthNote();
 }
 /** a selected treatment's own properties (no DSP: it has no driver) */
 function panelPropsHtml() {
@@ -745,6 +830,7 @@ function bindPosOff() {
   const r = $('posOff'),
     t = $('posOff_t');
   if (!r) return;
+  if (t) t.dataset.step = unit() === 'in' ? 1 : unit() === 'cm' ? 2.5 : 25; // (dragged: an inch at a time)
   const setv = (v) => {
     design.off = v;
     roomUpdate();
@@ -785,7 +871,7 @@ function posNote() {
   if (!el) return;
   const z = cabZ(design),
     sides = room && room.sides;
-  el.innerHTML = `Across the room, from its centre line (each cabinet has its own): + toward the right-hand wall as you face the speakers from the mic. ${Math.abs(z) < 1 ? 'Centred' : sides ? `${fmtL(room.Wr / 2 - z)} to the right wall, ${fmtL(room.Wr / 2 + z)} to the left` : `${fmtL(Math.abs(z))} ${z > 0 ? 'right' : 'left'} of centre`}.`;
+  el.innerHTML = `${Math.abs(z) < 1 ? 'Centred' : sides ? `${fmtL(room.Wr / 2 - z)} to the right wall, ${fmtL(room.Wr / 2 + z)} to the left` : `${fmtL(Math.abs(z))} ${z > 0 ? 'right' : 'left'} of centre`}.`;
 }
 /** the line under the width slider: what the width is doing to the air path, and how far the response has moved */
 function widthNote() {
@@ -839,7 +925,7 @@ function refreshSide() {
   } // the rebuild replaces the sliders: keep the keyboard on the one in use
 }
 /** The properties under the graph, each shown or hidden in the View menu (Parameters panel): the selected object's,
- *  the cabinet's, and the system's (its place in the stack: System and Room modes only) */
+ *  the cabinet's, and the system's (its place in the stack: System mode only) */
 function inspector() {
   scheduleProps(); // (the Properties editor sorts these into its tabs)
   const objOn = UI.showObj !== false,
@@ -859,8 +945,38 @@ function systemInsp() {
     on = UI.showSys !== false && appMode() !== 'cabinet' && !panSel() && !npcSel();
   head.hidden = el.hidden = !on;
   if (!on) return void (el.innerHTML = '');
-  el.innerHTML = posBarHtml();
-  bindPosBar();
+  el.innerHTML = allPosHtml();
+  bindAllPos();
+}
+/** the System tab: for every cabinet in the workspace at once: + Copy (a copy of each, a wireframe until OK) and the
+ *  spot across the room (each cabinet's own copies and tilt under Cabinet -> System) */
+function allPosHtml() {
+  const Wr = room ? room.Wr : (proj.mic && proj.mic.roomW) || 4876.8,
+    [lo, hi] = cabZRange(design, Wr);
+  return `<div class="tunebar posbar" data-bar="pos"><span class="tunettl">Position</span>
+      <div class="possec"><div class="poshead">All cabinets</div>${copyRowHtml(design, true)}
+      <div class="roomsl">${sliderRow('sysOff', 'Off centre', cabZ(design), Math.ceil(lo), Math.floor(hi), snapMode().step)}</div></div></div>`;
+}
+function bindAllPos() {
+  bindCopyRow($('sysInsp'), true);
+  const all = (fn) => {
+    commit();
+    fn(design);
+    proj.cabs.forEach((d, i) => {
+      if (i !== proj.active && d) fn(d);
+    });
+    changed();
+  };
+  const r = $('sysOff'),
+    t = $('sysOff_t');
+  if (t) t.dataset.step = unit() === 'in' ? 1 : unit() === 'cm' ? 2.5 : 25; // (dragged: an inch at a time)
+  const set = (v) => {
+    if (!isFinite(v)) return;
+    all((d) => (d.off = v));
+    roomUpdate();
+  };
+  if (r) r.onchange = () => set(+r.value);
+  if (t) t.onchange = () => set(parseL(t.value));
 }
 function objectInsp() {
   const el = $('insp');
@@ -1291,8 +1407,10 @@ function objectInsp() {
       ? `${hn.mouthW} × ${hn.mouthH} mm mouth, ${hn.L} mm ${hn.flare === 'con' ? 'conical' : 'exponential'} flare from a ${hn.throat} mm throat (cutoff ${Math.round(((Math.log((hn.mouthW * hn.mouthH) / ((Math.PI * hn.throat * hn.throat) / 4)) / (hn.L / 1000)) * HC.AIR.c) / (4 * Math.PI))} Hz), ${hn.covH}° × ${hn.covV}°${d.hrot ? ' turned on its side' : ''}. Cutout ${d.hrot ? hn.cutH + ' × ' + hn.cutW : hn.cutW + ' × ' + hn.cutH} mm.`
       : "No horn: the driver's exit opens straight onto the board's front face.";
     // (the driver's name heads its own page, not the tab)
-    h += `<h3>${cd ? 'Compression driver' : 'Driver'}</h3>
-        ${pnlOpen('drv', cd ? 'Compression driver' : 'Driver')}
+    const cx = isCoax(s),
+      xo = cx ? coaxXo(d, s) : null;
+    h += `<h3>${cx ? 'Coaxial driver' : cd ? 'Compression driver' : 'Driver'}</h3>
+        ${pnlOpen('drv', cx ? 'Coaxial driver' : cd ? 'Compression driver' : 'Driver')}
         <div class="drvtitle">${esc(drvModel(d.key))}${(() => {
           const w = drvWhich(d.id, one.twin);
           return w ? ` <span class="drvwhich" title="Which driver of the drawing this is">${w}</span>` : '';
@@ -1318,7 +1436,30 @@ function objectInsp() {
         </div><div class="note">${esc(hornInfo)}${hn && hn.src ? ` <a href="${esc(hn.url || '#')}" target="_blank" rel="noopener">${esc(hn.src)}</a>` : ''}</div>`
             : ''
         }
+        ${
+          cx
+            ? `<div class="grid2">
+          <label title="Between its two units: the midrange unit is low-passed here, the HF unit high-passed">MF / HF (Hz) ${numIn('dXoF', xo.f)}</label>
+          <label>Filter <select id="dXoT">${[
+            ['LR', 2],
+            ['LR', 4],
+            ['LR', 8],
+            ['BW', 2],
+            ['BW', 3],
+            ['BW', 4],
+          ]
+            .map(
+              ([t, n]) =>
+                `<option value="${t}${n}" ${xo.type === t && +xo.order === n ? 'selected' : ''}>${t} ${n * 6} dB/oct</option>`,
+            )
+            .join('')}<option value="off" ${xo.off ? 'selected' : ''}>None</option></select></label>
+          <label title="The HF unit's level against the midrange unit's">HF (dB) ${numIn('dXoDb', xo.hfDb || 0)}</label>
+          <label class="row" style="align-self:end"><input type="checkbox" id="dXoInv" ${xo.hfInv ? 'checked' : ''}> HF inverted</label>
+        </div>`
+            : ''
+        }
         ${foldOpen('ts', 'T/S parameters', true)}
+        ${cx ? '<div class="note">MF</div>' : ''}
         <table class="ts"><tbody>${fields
           .map(
             ([k, u]) =>
@@ -1329,6 +1470,17 @@ function objectInsp() {
                 : ''),
           )
           .join('')}</tbody></table>
+        ${
+          cx && s.hf
+            ? `<div class="note">HF</div><table class="ts"><tbody>${fields
+                .filter(([k]) => s.hf[k] != null)
+                .map(
+                  ([k, u]) =>
+                    `<tr><td>${k}${u ? ' (' + u + ')' : ''}</td><td><input type="text" readonly tabindex="-1" class="tsro" value="${s.hf[k]}"></td></tr>`,
+                )
+                .join('')}</tbody></table>`
+            : ''
+        }
         </details>${foldOpen('model', 'Model', false)}
         <div class="grid2">
           <label title="The air the driver's own basket and magnet take up inside the box: taken off its chamber's volume (blank: the spec sheet's figure, shown greyed, or none)">Driver body volume (${volUnit()}) ${numIn('dDisp', d.disp != null ? volOut(d.disp) : '', s.disp ? `placeholder="${volOut(s.disp)}"` : '')}</label>
@@ -1364,6 +1516,21 @@ function objectInsp() {
         clampWidth(true);
         changed();
       };
+    if ($('dXoF')) {
+      // a coaxial's own crossover: kept on the placed driver (d.xo), over its spec's
+      const setXo = (o) => {
+        commit();
+        d.xo = Object.assign({}, d.xo || {}, o);
+        changed();
+      };
+      $('dXoF').onchange = (e) => +e.target.value > 0 && setXo({ f: +e.target.value });
+      $('dXoT').onchange = (e) => {
+        const v = e.target.value;
+        setXo(v === 'off' ? { off: true } : { off: false, type: v.slice(0, 2), order: +v.slice(2) });
+      };
+      $('dXoDb').onchange = (e) => setXo({ hfDb: +e.target.value || 0 });
+      $('dXoInv').onchange = (e) => setXo({ hfInv: e.target.checked });
+    }
     if ($('dHrot'))
       $('dHrot').onchange = (e) => {
         commit();
@@ -1522,7 +1689,22 @@ function cabinetInsp() {
         return bm ? foldOpen('modes', 'Box modes', false) + bm + '</details>' : '';
       })()}`,
   );
+  // System (System mode): this cabinet's own copies, tilt, pans and spot across the room
+  if (appMode() !== 'cabinet')
+    h += pnl(
+      'system',
+      'System',
+      `${copyRowHtml()}<div class="roomsl">${(() => {
+        const Wr = room ? room.Wr : (proj.mic && proj.mic.roomW) || 4876.8,
+          [lo, hi] = cabZRange(design, Wr);
+        return sliderRow('posOff', 'Off centre', cabZ(design), Math.ceil(lo), Math.floor(hi), snapMode().step);
+      })()}</div><div class="note" id="posNote"></div>`,
+    );
   el.innerHTML = h;
+  if (appMode() !== 'cabinet') {
+    bindCopyRow();
+    bindPosOff();
+  }
   $('dsMat').value = design.material;
   $('dsSpace').value = String(design.space);
   $('dsLoss').value = design.losses ? '1' : '0';

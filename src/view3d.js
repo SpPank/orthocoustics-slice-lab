@@ -66,14 +66,21 @@
     if (!h.rect) return h.r;
     const c = Math.abs(Math.cos(a)),
       s = Math.abs(Math.sin(a));
-    return Math.min(c > 1e-9 ? h.rs / c : Infinity, s > 1e-9 ? h.rx / s : Infinity);
+    const t = Math.min(c > 1e-9 ? h.rs / c : Infinity, s > 1e-9 ? h.rx / s : Infinity),
+      rr = Math.min(h.rr || 0, h.rs, h.rx);
+    if (!(rr > 0) || t * c <= h.rs - rr || t * s <= h.rx - rr) return t;
+    // (h.rr: rounded corners) the ray meets the corner's arc, centred rr in from both sides
+    const ox = h.rs - rr,
+      oy = h.rx - rr,
+      b = c * ox + s * oy;
+    return b + Math.sqrt(Math.max(0, b * b - (ox * ox + oy * oy - rr * rr)));
   };
   const ext = (h, k) => (h.pr ? (k === 's' ? h.es : h.ex) : h.rect ? (k === 's' ? h.rs : h.rx) : h.r); // its half-size along the board (s) or across (x)
   /** the angles round a hole: N even steps, plus a rectangle's corners */
   const holeAngs = (h, N) => {
     const a = [];
     for (let i = 0; i < N; i++) a.push((i / N) * 2 * Math.PI);
-    if (h.rect)
+    if (h.rect && !(h.rr > 0))
       for (const [cs, sn] of [
         [1, 1],
         [-1, 1],
@@ -176,6 +183,28 @@
           return [h.s + r * Math.cos(a), h.x + r * Math.sin(a)];
         }),
       );
+    // (two holes that overlap on this face, as a flush horn's rebate and a woofer's flare can: one opening, the hull of
+    // both; the clipping can't take holes that cross)
+    const inPoly = (pl, [x, y]) => {
+      let c = false;
+      for (let i = 0, j = pl.length - 1; i < pl.length; j = i++) {
+        const [xi, yi] = pl[i],
+          [xj, yj] = pl[j];
+        if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+      }
+      return c;
+    };
+    for (let merged = true; merged;) {
+      merged = false;
+      for (let i = 0; i < holes.length && !merged; i++)
+        for (let j = i + 1; j < holes.length && !merged; j++)
+          if (holes[i].some((q) => inPoly(holes[j], q)) || holes[j].some((q) => inPoly(holes[i], q))) {
+            const h = hull(holes[i].concat(holes[j]));
+            holes.splice(j, 1);
+            holes[i] = h;
+            merged = true;
+          }
+    }
     for (const [a, b, c] of triHoles(rect, holes)) m.tri(P(...a), P(...b), P(...c));
   }
   /** a flat board of any outline (outer: [[u, v], ...] in the side view's plane, any shape) with holes through it
@@ -295,7 +324,16 @@
       ny = ux;
     for (const h of holes) {
       const s = faces.map((f) => (h.x - f.a[0]) * ux + (h.y - f.a[1]) * uy);
-      const hh = { r: h.r, rect: !!h.rect, rs: h.rs || h.r, rx: h.rx || h.r, pr: h.pr, es: h.es, ex: h.ex };
+      const hh = {
+        r: h.r,
+        rect: !!h.rect,
+        rs: h.rs || h.r,
+        rx: h.rx || h.r,
+        rr: h.rr || 0,
+        pr: h.pr,
+        es: h.es,
+        ex: h.ex,
+      };
       const fits = (es, ex) =>
         s.every((v, i) => v - es > pad && v + es < faces[i].len - pad) && h.cx - ex > x0 + pad && h.cx + ex < x1 - pad;
       // (h.lim: its reach each way from its middle, [s-, s+, x-, x+], where it isn't the same both ways)
@@ -330,6 +368,7 @@
           rect: h.rect,
           rs: h.rs,
           rx: h.rx,
+          rr: h.rr,
           pr: h.pr,
           es: h.es,
           ex: h.ex,
@@ -645,6 +684,7 @@
         edge: o.edge,
         alpha: o.alpha == null ? 1 : o.alpha,
         sel: !!o.sel,
+        hl: !!o.hl, // (outlined in the selection colour, its faces as they are)
         nopick: !!o.nopick,
         nofit: !!o.nofit,
         t,
@@ -876,6 +916,101 @@
         gl.depthMask(true);
         gl.disable(gl.BLEND);
       }
+      if (objs.some((o) => o.hl)) outline(w, h);
+    }
+    // ---- the picked cabinet's outline (o.hl): its silhouette drawn into a mask off screen, then a line round the mask's
+    // edge drawn over the picture by a full-screen pass (the perimeter only, a few pixels wide, in the selection colour)
+    let ofb = null,
+      otex = null,
+      odep = null,
+      ow = 0,
+      oh = 0,
+      oprog = null,
+      oq = null;
+    const OVS =
+        'attribute vec2 aP; varying vec2 vUv; void main() { vUv = aP * 0.5 + 0.5; gl_Position = vec4(aP, 0.0, 1.0); }',
+      OFS =
+        'precision mediump float; varying vec2 vUv; uniform sampler2D uMask; uniform vec2 uPx; uniform float uR; uniform vec4 uCol; ' +
+        'void main() { if (texture2D(uMask, vUv).a > 0.5) discard; float hit = 0.0; ' +
+        'for (int i = 0; i < 16; i++) { float a = float(i) * 0.3927; vec2 d = vec2(cos(a), sin(a)) * uPx; ' +
+        'hit = max(hit, texture2D(uMask, vUv + d * uR).a); hit = max(hit, texture2D(uMask, vUv + d * uR * 0.5).a); } ' +
+        'if (hit < 0.5) discard; gl_FragColor = uCol; }';
+    function outline(w, h) {
+      if (!oprog) {
+        oprog = gl.createProgram();
+        gl.attachShader(oprog, sh(gl.VERTEX_SHADER, OVS));
+        gl.attachShader(oprog, sh(gl.FRAGMENT_SHADER, OFS));
+        gl.linkProgram(oprog);
+        oq = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, oq);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      }
+      if (!ofb || ow !== w || oh !== h) {
+        if (ofb) {
+          gl.deleteFramebuffer(ofb);
+          gl.deleteTexture(otex);
+          gl.deleteRenderbuffer(odep);
+        }
+        ow = w;
+        oh = h;
+        otex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, otex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        for (const [k, v] of [
+          [gl.TEXTURE_MIN_FILTER, gl.NEAREST],
+          [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
+          [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+          [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+        ])
+          gl.texParameteri(gl.TEXTURE_2D, k, v);
+        odep = gl.createRenderbuffer();
+        gl.bindRenderbuffer(gl.RENDERBUFFER, odep);
+        gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h);
+        ofb = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, ofb);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, otex, 0);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, odep);
+      }
+      // the mask: the picked cabinet's faces, plain white
+      gl.bindFramebuffer(gl.FRAMEBUFFER, ofb);
+      gl.viewport(0, 0, w, h);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST);
+      gl.disable(gl.BLEND);
+      for (const o of objs) {
+        if (!o.hl || !o.t.length) continue;
+        gl.bindBuffer(gl.ARRAY_BUFFER, o.tb);
+        gl.enableVertexAttribArray(aPos);
+        gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 24, 0);
+        gl.enableVertexAttribArray(aNor);
+        gl.vertexAttribPointer(aNor, 3, gl.FLOAT, false, 24, 12);
+        gl.uniform1f(uLit, 0);
+        gl.uniform1f(uCut, -1e9);
+        gl.uniform1f(uFar, 1e9);
+        gl.uniform4f(uCol, 1, 1, 1, 1);
+        gl.drawArrays(gl.TRIANGLES, 0, o.t.length / 6);
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      // its edge, over the picture
+      gl.viewport(0, 0, w, h);
+      gl.useProgram(oprog);
+      gl.disable(gl.DEPTH_TEST);
+      const aP = gl.getAttribLocation(oprog, 'aP');
+      gl.disableVertexAttribArray(aNor);
+      gl.bindBuffer(gl.ARRAY_BUFFER, oq);
+      gl.enableVertexAttribArray(aP);
+      gl.vertexAttribPointer(aP, 2, gl.FLOAT, false, 8, 0);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, otex);
+      gl.uniform1i(gl.getUniformLocation(oprog, 'uMask'), 0);
+      gl.uniform2f(gl.getUniformLocation(oprog, 'uPx'), 1 / w, 1 / h);
+      gl.uniform1f(gl.getUniformLocation(oprog, 'uR'), 2.5 * (w / Math.max(1, css()[0])));
+      gl.uniform4f(gl.getUniformLocation(oprog, 'uCol'), theme.sel[0], theme.sel[1], theme.sel[2], 1);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.disableVertexAttribArray(aP);
+      gl.useProgram(prog);
+      gl.enable(gl.DEPTH_TEST);
     }
 
     /** frame everything, or only the objects whose keys are in the set */

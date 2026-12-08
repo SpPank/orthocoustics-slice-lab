@@ -57,6 +57,7 @@ function ghostDelta() {
 }
 const libFn = (key) => hrOf(key);
 libFn.horn = hornFor; // the geometry asks which horn a compression driver is on
+libFn.setback = (d) => driverSetback(d); // and how far behind the baffle face a cone sounds from
 function analyse() {
   try {
     A = HG.analyse(design, libFn);
@@ -256,7 +257,9 @@ function simulate() {
   // group delay
   out.gd = groupDelay(out.f, out.H);
   // max SPL
-  const spec = specOf(design.drivers[0] && design.drivers[0].key) || {};
+  // (the cone driver's limits: the first driver with an Xmax, not a compression driver listed first)
+  const dX = design.drivers.find((d) => (specOf(d.key) || {}).Xmax > 0) || design.drivers[0],
+    spec = specOf(dX && dX.key) || {};
   const n = design.drivers.reduce((a, d) => a + (d.n || 1), 0);
   const Pe = (spec.Pe || 0) * n,
     Xmax = spec.Xmax || 0,

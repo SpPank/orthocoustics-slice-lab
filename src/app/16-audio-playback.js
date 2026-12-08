@@ -405,8 +405,8 @@ const nzStat = (t) => {
 /** with Room reverb on and a curve that has a room or a system behind it: work out its impulse response (in the
  *  background, one job at a time; a newer curve waits its turn) and crossfade to it */
 function auralKick(q) {
-  if (!(NZ.acc && appMode() === 'room') || !NZ.cv || !auralTarget(q)) {
-    // (room reverb: Room mode only)
+  if (!(NZ.acc && appMode() !== 'cabinet') || !NZ.cv || !auralTarget(q)) {
+    // (room reverb: System mode only)
     nzStat('');
     return false;
   }
@@ -497,7 +497,7 @@ function auralTarget(q) {
       k = c ? Math.floor(npcFrameOf(c) / npcStep(c)) % g.idx.length : 0;
     return pts[g.idx[k]];
   };
-  const npcOf = (name) => (proj.npcs || []).findIndex((n) => (n.name || 'NPC Mic') === name);
+  const npcOf = (name) => (proj.npcs || []).findIndex((n) => (n.name || 'Mic') === name);
   let m;
   if (/^Stack/.test(lab)) return { kind: 'free', cabs: vis };
   if ((m = /^(.*) · (left|right) ear \(now\)$/.exec(lab))) {
@@ -1271,7 +1271,7 @@ function bindNoise() {
         return;
       }
       NZ.starting = false;
-    } else if (NZ.acc && appMode() === 'room' && auralTarget(q)) {
+    } else if (NZ.acc && appMode() !== 'cabinet' && auralTarget(q)) {
       // pink noise through the room: a flat pink loop into the convolvers
       NZ.on = true;
       const c = NZ.ctx,

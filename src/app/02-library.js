@@ -195,7 +195,12 @@ const label = (s) => (s ? `${s.b} ${s.m}` : '—');
 // 90 degrees (wide side up and down). The mouth sits on the board's front face; the horn and driver are behind it.
 const HORNS = (window.HORN_LIB || []).slice(),
   HORNMAP = new Map(HORNS.map((h) => [h.k, h]));
-const isCD = (s) => !!(s && s.type === 'cd');
+const isCD = (s) => !!(s && (s.type === 'cd' || s.type === 'coax'));
+/** a coaxial compression driver (spec.type 'coax'): two units into one exit. The spec's own set is its midrange unit,
+ *  spec.hf its high-frequency unit, spec.xo the crossover between them (a placed driver's d.xo overrides it) */
+const isCoax = (s) => !!(s && s.type === 'coax');
+const coaxXo = (d, s) =>
+  Object.assign({ f: 4000, type: 'LR', order: 4, hfDb: 0, hfInv: false }, (s && s.xo) || {}, (d && d.xo) || {});
 /** the horn a placed driver fires through (null: not a compression driver, or no horn) */
 function hornFor(d) {
   if (!d) return null;

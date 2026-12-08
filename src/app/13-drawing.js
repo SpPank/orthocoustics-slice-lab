@@ -46,6 +46,7 @@ function buildRegionImg() {
 }
 function draw() {
   if (VIEW) return void (VIEW.want.draw = true); // (a flat view's boards are in `design` just now)
+  if (design && fillMemo && !fillMemo.has(design)) carryFills(); // (a cabinet first drawn: where its boards and fills are, to follow)
   const W = view.w,
     H = view.h;
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
@@ -53,8 +54,10 @@ function draw() {
   ctx.fillRect(0, 0, W, H);
   drawGrid();
   if (flatView()) {
-    // Top, Bottom, Front or Back (32-flat-views.js) instead of the side view
-    drawFlat();
+    // Top, Bottom, Front or Back (32-flat-views.js) instead of the side view; in System mode every cabinet
+    // as the 3-D view has it, seen from that side (34-system-flat.js)
+    if (appMode() !== 'cabinet') drawSystemFlat();
+    else drawFlat();
     drawScale();
     renderStatus();
     if (!PANE) {
@@ -63,8 +66,23 @@ function draw() {
     }
     return;
   }
+  // (System mode: the cabinets as boards and drivers' outlines, their side panels ghosted; no chambers, fill or paths)
+  const sysSide = appMode() !== 'cabinet',
+    ghostSides = (d, quads) => {
+      const pts = quads.flatMap((q) => q.map((v) => [v.x, v.y])),
+        hl = pts.length > 2 ? window.Horn3D.hull(pts) : [];
+      if (hl.length < 3) return;
+      ctx.save();
+      ctx.globalAlpha = 0.22;
+      ctx.fillStyle = d.material === 'mdf' ? C.mdf : C.birch;
+      ctx.beginPath();
+      hl.forEach(([x, y], k) => (k ? ctx.lineTo(...w2s(x, y)) : ctx.moveTo(...w2s(x, y))));
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    };
   // air regions
-  if (A && A.g) {
+  if (A && A.g && !sysSide) {
     if (!regionImg) regionImg = buildRegionImg();
     const g = A.g;
     const [sxa, sy] = w2s(g.x0, g.y0 + g.ny * g.c),
@@ -79,10 +97,10 @@ function draw() {
       ctx.restore();
     } else ctx.drawImage(regionImg, sx, sy, g.nx * g.c * view.k, g.ny * g.c * view.k);
   }
-  // the project's other cabinets: same space, faded, not editable here (click their tab to edit them)
-  for (const o of otherCabs()) {
+  // the project's other cabinets (System mode): same space, solid, not editable here (click their tab to edit them)
+  for (const o of sysSide ? [] : otherCabs()) {
+    ghostSides(o.d, o.quads);
     ctx.save();
-    ctx.globalAlpha = 0.32;
     let lx = Infinity,
       ly = -Infinity,
       rx = -Infinity;
@@ -102,7 +120,7 @@ function draw() {
       ctx.lineWidth = 1;
       ctx.stroke();
     }
-    ctx.globalAlpha = 0.5; // its drivers, from its own design (sizes, custom drivers, board thickness)
+    // its drivers, from its own design (sizes, custom drivers, board thickness)
     const keep = design;
     design = o.d;
     try {
@@ -113,7 +131,7 @@ function draw() {
       design = keep;
     }
     ctx.restore();
-    if (isFinite(lx)) {
+    if (isFinite(lx) && appMode() === 'cabinet') {
       ctx.fillStyle = C.muted;
       ctx.font = `11.5px ${C.font}`;
       ctx.textAlign = 'center';
@@ -399,7 +417,7 @@ function draw() {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
       ctx.fillStyle = col;
-      ctx.fillText(n.name || 'NPC Mic', hx, hy - hr - 4);
+      ctx.fillText(n.name || 'Mic', hx, hy - hr - 4);
       ctx.restore();
     }
   // the microphone (shared by every cabinet, drawn purple): drag it anywhere; a dashed line to where its distance is measured from.
@@ -507,7 +525,39 @@ function draw() {
     ctx.restore();
     ctx.textBaseline = 'alphabetic';
   }
+  // System mode: every cabinet and copy as the 3-D view has it, seen from the side (as the Top and Front views:
+  // 34-system-flat.js); the room's floor, wall and mic above are this view's own
+  if (sysSide) {
+    drawSystemFlat();
+    drawScale();
+    renderStatus();
+    if (PANE) return;
+    sync3d();
+    rhStatus();
+    drawPanes();
+    return;
+  }
+  if (sysSide)
+    ghostSides(
+      design,
+      design.panels.filter((p) => !p.arc).map((p) => HG.panelOutline(p, design.t)),
+    );
   drawBoards();
+  // (System mode: the cabinet picked, a blue line round its perimeter: the hull of its boards)
+  if (appMode() !== 'cabinet') {
+    const pts = design.panels.filter((p) => !p.arc).flatMap((p) => HG.panelOutline(p, design.t).map((v) => [v.x, v.y])),
+      hl = pts.length > 2 ? window.Horn3D.hull(pts) : [];
+    if (hl.length > 2) {
+      ctx.save();
+      ctx.strokeStyle = C.accent;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      hl.forEach(([x, y], k) => (k ? ctx.lineTo(...w2s(x, y)) : ctx.moveTo(...w2s(x, y))));
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
   drawSlats(); // (boards parallel to the side panels: 32-flat-views.js)
   drawBoundaries();
   // region labels
@@ -519,28 +569,35 @@ function draw() {
       j = Math.floor((mouse.wy - g.y0) / g.c);
     return i < 0 || j < 0 || i >= g.nx || j >= g.ny ? -9 : g.lab[j * g.nx + i];
   })();
-  if (A && A.regions)
+  if (A && A.regions && !sysSide)
     A.regions.forEach((r, l) => {
       if (!r || r.kind !== 'chamber' || r.unused || l !== under) return;
       const [x, y] = w2s(r.cx, r.cy);
       tag(`${fmtV(r.Vnet || r.V)}${r.fb ? ` · fb ${r.fb.toFixed(0)} Hz` : ''}`, x, y, C.chamber, true);
     });
-  drawFiber();
+  if (!sysSide) drawFiber();
+  // (System mode: the cabinets as they are, without Cabinet mode's editing aids: the air paths, their sizes, the
+  // drivers' arrows, the fill's marker, the boards' lengths and the overall sizes)
+  const sysView = appMode() !== 'cabinet';
   // paths
-  if (A && A.paths) A.paths.forEach((P, pi) => drawPath(P, pi));
-  design.paths.forEach((p) => {
-    if (!A || !A.paths || !A.paths.some((q) => q.src.id === p.id)) drawPolyline(p.pts, C.air, true);
-  });
-  drawPathEnds();
+  if (!sysView) {
+    if (A && A.paths) A.paths.forEach((P, pi) => drawPath(P, pi));
+    design.paths.forEach((p) => {
+      if (!A || !A.paths || !A.paths.some((q) => q.src.id === p.id)) drawPolyline(p.pts, C.air, true);
+    });
+    drawPathEnds();
+  }
   drawParts();
-  drawSlab(); // (what lies within the slice's thickness, and the 3-D model cut at the slice: 32-flat-views.js)
-  drawSection();
+  if (!sysSide) {
+    drawSlab(); // (what lies within the slice's thickness, and the 3-D model cut at the slice: 32-flat-views.js)
+    drawSection();
+  }
   drawSlatHoles();
   drawDriverLabels();
   // where the driver's hole sits on its board: while it is being dragged on, and for a selected driver
   gapTags = [];
   if (dropGhost && dropGhost.where === whereKey()) drawHoleGaps(dropGhost);
-  for (const s of sel)
+  for (const s of sysView ? [] : sel)
     if (s.t === 'driver')
       drawHoleGaps(
         design.drivers.find((d) => d.id === s.id),
@@ -548,15 +605,36 @@ function draw() {
       );
   // a square box with one of its boards selected: its inside width and height
   // a selected straight board: its outside and inside lengths, to type into
-  for (const s of sel)
+  for (const s of sysView ? [] : sel)
     if (s.t === 'panel') {
       const p = design.panels.find((q) => q.id === s.id);
       if (p && !p.arc) drawPanelLengths(p);
     }
   if (cmd && cmd.step) drawCmdPreview();
   drawSnap();
-  drawBoardHandles();
-  drawOverallDims();
+  if (!sysView) {
+    drawBoardHandles();
+    drawOverallDims();
+  }
+  // (System mode: the cabinet being dragged to a new place, its boards where it will go)
+  if (drag && drag.kind === 'cabmove' && (drag.ax || drag.ay)) {
+    ctx.save();
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = design.material === 'mdf' ? C.mdf : C.birch;
+    ctx.strokeStyle = C.accent;
+    ctx.setLineDash([5, 4]);
+    for (const p of design.panels) {
+      if (p.arc) continue;
+      ctx.beginPath();
+      HG.panelQuad(p, design.t).forEach((v, k) =>
+        k ? ctx.lineTo(...w2s(v.x + drag.ax, v.y + drag.ay)) : ctx.moveTo(...w2s(v.x + drag.ax, v.y + drag.ay)),
+      );
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
   drawScale();
   renderStatus();
   if (PANE) return; // (a 2-D pane: just its drawing and status line)
@@ -1107,6 +1185,7 @@ function cdLocal(d, dm) {
     nose = dd.nose || 19,
     ex = (s.Exit || 25) / 2;
   let vm,
+    vf = t / 2, // the flange's back face: the baffle's front face, or set in (flush)
     vThroat,
     prof,
     inner = null;
@@ -1117,24 +1196,46 @@ function cdLocal(d, dm) {
       mh = (d.hrot ? hn.mouthW : hn.mouthH) / 2;
     const rc = (hn.collar || 50) / 2,
       cl = hn.collarL || 40;
-    vm = t / 2 + fT;
+    // (flush: the flange set into a rebate in the baffle, its front level with the face; else on the face)
+    vf = d.mountStyle === 'flush' ? t / 2 - fT : t / 2;
+    vm = vf + fT;
     vThroat = vm - hn.depth;
     const vB = vThroat + cl; // where the body meets the collar
-    prof = [
-      [fh, vm],
-      [fh, t / 2],
-      [ch, t / 2],
-    ];
-    for (let i = 1; i <= 8; i++) {
-      const a = i / 8;
-      prof.push([rc + (ch - rc) * Math.pow(1 - a, 1.8), t / 2 + (vB - t / 2) * a]);
-    } // the body narrowing to the collar
-    prof.push([rc, vThroat]);
+    if (hn.shell && hn.shell.length > 1) {
+      // its measured outside (hn.shell: [x from the throat, half-width, half-height, roundness] up to the flange):
+      // from the board's face back to the throat plate
+      const S = hn.shell,
+        half = (q) => (d.hrot ? q[1] : q[2]),
+        xb = vf - vThroat;
+      let i = S.length - 1;
+      while (i > 0 && S[i - 1][0] >= xb) i--;
+      const a = S[Math.max(0, i - 1)],
+        b = S[i],
+        f = b[0] > a[0] ? Math.min(1, Math.max(0, (xb - a[0]) / (b[0] - a[0]))) : 1;
+      prof = [
+        [fh, vm],
+        [fh, vf],
+        [half(a) + (half(b) - half(a)) * f, vf],
+      ];
+      for (let k = i - 1; k >= 0; k--) prof.push([half(S[k]), vThroat + S[k][0]]);
+    } else {
+      prof = [
+        [fh, vm],
+        [fh, vf],
+        [ch, vf],
+      ];
+      for (let i = 1; i <= 8; i++) {
+        const a = i / 8;
+        prof.push([rc + (ch - rc) * Math.pow(1 - a, 1.8), vf + (vB - vf) * a]);
+      } // the body narrowing to the collar
+      prof.push([rc, vThroat]);
+    }
     // inside: the flare from the throat to the mouth (its profile: exponential, or a waveguide), in the side view's plane
     const vF = vm - hn.L;
     inner = [];
-    for (let i = 0; i <= 12; i++) {
-      const x = (hn.L * i) / 12,
+    const nk = hn.bore ? 32 : 12; // (a measured bore: finer, so its bends show)
+    for (let i = 0; i <= nk; i++) {
+      const x = (hn.L * i) / nk,
         p = HG.hornProfile(hn, x);
       inner.push([d.hrot ? p.w : p.h, vF + x]);
     }
@@ -1149,7 +1250,7 @@ function cdLocal(d, dm) {
         }
       return rc;
     };
-    for (const q of inner) if (q[1] < t / 2) q[0] = Math.min(q[0], outAt(q[1]) - 2); // behind the board the flare stays inside the body (the lip in the flange opens it to the mouth)
+    for (const q of inner) if (q[1] < vf) q[0] = Math.min(q[0], outAt(q[1]) - 2); // behind the board the flare stays inside the body (the lip in the flange opens it to the mouth)
   } else {
     vm = t / 2;
     vThroat = t / 2 - nose;
@@ -1158,9 +1259,17 @@ function cdLocal(d, dm) {
       [ex + 6, vThroat],
     ];
   } // bare: its threaded nose through the board
-  const vb = vThroat - body,
-    ch2 = Math.min(10, body * 0.2);
-  prof.push([Rd, vThroat], [Rd, vb + ch2], [Rd - ch2, vb], [0, vb]); // the driver: its body behind the collar
+  const drv0 = prof.length; // (where the driver's own outline starts: the 3-D view turns it about its axis)
+  let vb = vThroat - body;
+  if (dd.profile && dd.profile.length > 1) {
+    // its outline from the maker's drawing ([radius, mm back from its front face], ...)
+    for (const [r, z] of dd.profile) prof.push([r, vThroat - z]);
+    vb = Math.min(...dd.profile.map((q) => vThroat - q[1]));
+    if (prof[prof.length - 1][0] > 0) prof.push([0, vb]);
+  } else {
+    const ch2 = Math.min(10, body * 0.2);
+    prof.push([Rd, vThroat], [Rd, vb + ch2], [Rd - ch2, vb], [0, vb]); // the driver: its body behind the collar
+  }
   const outline = prof
     .map(([u, v]) => [u, v])
     .concat(
@@ -1177,7 +1286,9 @@ function cdLocal(d, dm) {
     horn: hn,
     inner,
     prof,
+    drv0,
     vm,
+    vf,
     vThroat,
     Rd,
     body,
@@ -1198,6 +1309,41 @@ function cdLocal(d, dm) {
     basket: [[0, 0]],
     magnet: [[0, 0]],
   };
+}
+/** how far behind its board's face placed driver d sounds from (mm): its cone's acoustic centre, taken as the
+ *  frontmost surface (cone or dust cap) at each radius, weighted by the area it moves (as the side view draws it, for
+ *  its mounting: flush, front, rear). A compression driver's sound leaves at its horn's mouth: 0 (the horn's own
+ *  length is in the model already). */
+function driverSetback(d) {
+  const s = specOf(d.key);
+  if (!s || isCD(s)) return 0;
+  let loc;
+  try {
+    loc = driverLocal(d);
+  } catch (e) {
+    return 0;
+  }
+  const pr = loc && loc.cc && loc.cc.prof;
+  if (!pr || pr.length < 2) return 0;
+  const rmax = Math.max(...pr.map((q) => q[0])),
+    N = 48;
+  if (!(rmax > 0)) return 0;
+  let sw = 0,
+    sv = 0;
+  for (let i = 0; i < N; i++) {
+    const r = ((i + 0.5) / N) * rmax;
+    let v = -Infinity;
+    for (let k = 0; k < pr.length - 1; k++) {
+      const [r1, v1] = pr[k],
+        [r2, v2] = pr[k + 1];
+      if (r < Math.min(r1, r2) || r > Math.max(r1, r2) || r1 === r2) continue;
+      v = Math.max(v, v1 + ((v2 - v1) * (r - r1)) / (r2 - r1));
+    }
+    if (!isFinite(v)) continue;
+    sw += r;
+    sv += r * v;
+  }
+  return sw ? Math.max(0, design.t / 2 - sv / sw) : 0;
 }
 /** Driver body in local coordinates. Front mount: flange on the baffle face the cone fires from, basket through
  *  the cutout. Rear mount: driver fitted from the inside, flange against the opposite face, firing out through
@@ -1748,6 +1894,8 @@ function drawDriver(d, ghost, labelOnly) {
   const P = (u, v) => w2s(d.x + ux * u + nx * v, d.y + uy * u + ny * v);
   // (the drawing's own drivers are wireframes outside the slice: the true section, 32-flat-views.js, fills what it
   // cuts in their colours; another cabinet's, drawn faded, keep their fills)
+  // (System mode: every driver and horn its outline only, in the ink colour: no fills, no colour)
+  const outl = appMode() !== 'cabinet';
   const poly = (arr, fill, stroke, lw = 1.2) => {
     ctx.beginPath();
     arr.forEach(([u, v], i) => {
@@ -1755,6 +1903,13 @@ function drawDriver(d, ghost, labelOnly) {
       i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
     });
     ctx.closePath();
+    if (outl) {
+      if (!stroke && fill === null) return;
+      ctx.strokeStyle = rgba(C.ink, 0.75);
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      return;
+    }
     if (!ghost) {
       ctx.strokeStyle = stroke || (hitBoard ? C.bad : rgba(C.ink, 0.6));
       ctx.lineWidth = stroke ? lw : 1;
@@ -1798,8 +1953,8 @@ function drawDriver(d, ghost, labelOnly) {
           const [x, y] = P(u, v);
           i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
         });
-        ctx.strokeStyle = col;
-        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = outl ? rgba(C.ink, 0.75) : col;
+        ctx.lineWidth = outl ? 1.2 : 1.4;
         ctx.stroke();
       }
     }
@@ -1827,25 +1982,27 @@ function drawDriver(d, ghost, labelOnly) {
     poly(loc.basket, null, hitBoard ? C.bad : rgba(C.ink, 0.55), 1); // basket
     poly(loc.magnet, hitBoard ? rgba(C.bad, 0.85) : rgba(C.ink, 0.8), null); // magnet
   }
-  // facing arrow, from the board face the cone fires out of
-  const [ax, ay] = P(0, t / 2 + 14),
-    [bx, by] = P(0, t / 2 + 50);
-  ctx.strokeStyle = col;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(ax, ay);
-  ctx.lineTo(bx, by);
-  ctx.stroke();
-  const ang = Math.atan2(by - ay, bx - ax);
-  ctx.fillStyle = col;
-  ctx.beginPath();
-  ctx.moveTo(bx + 7 * Math.cos(ang), by + 7 * Math.sin(ang));
-  ctx.lineTo(bx + 6 * Math.cos(ang + 2.4), by + 6 * Math.sin(ang + 2.4));
-  ctx.lineTo(bx + 6 * Math.cos(ang - 2.4), by + 6 * Math.sin(ang - 2.4));
-  ctx.fill();
+  // facing arrow, from the board face the cone fires out of (Cabinet mode: an editing aid)
+  if (appMode() === 'cabinet') {
+    const [ax, ay] = P(0, t / 2 + 14),
+      [bx, by] = P(0, t / 2 + 50);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(bx, by);
+    ctx.stroke();
+    const ang = Math.atan2(by - ay, bx - ax);
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(bx + 7 * Math.cos(ang), by + 7 * Math.sin(ang));
+    ctx.lineTo(bx + 6 * Math.cos(ang + 2.4), by + 6 * Math.sin(ang + 2.4));
+    ctx.lineTo(bx + 6 * Math.cos(ang - 2.4), by + 6 * Math.sin(ang - 2.4));
+    ctx.fill();
+  }
   // anchors
   // (side view only: in a flat view the anchors' points are the side view's, not this view's)
-  const di = !ghost && d._h == null && A && A.driverInfo && A.driverInfo.find((q) => q.d.id === d.id);
+  const di = !ghost && !outl && d._h == null && A && A.driverInfo && A.driverInfo.find((q) => q.d.id === d.id);
   if (di) {
     for (const [sd, dash] of [
       [di.front, []],
@@ -2072,7 +2229,8 @@ function renderStatus() {
   if (!el) return;
   if (el.contains(document.activeElement)) return; // (not while the size is being set)
   const chips = [];
-  if (A && A.quads && A.quads.length) {
+  // (the sizes and their slider: Cabinet mode's, where the cabinet is built)
+  if (A && A.quads && A.quads.length && appMode() === 'cabinet') {
     const s = HG.summary(design, A);
     // the size into the screen (not in the drawing): a slider right after the other two sizes, the outside size beside
     // it, which can be typed too. The width in the side view, the height from above or below, the depth from the front

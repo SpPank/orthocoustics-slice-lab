@@ -44,7 +44,9 @@ function scrubApply(v) {
   const sc = scrub;
   if (!sc) return;
   scrubEl();
-  const d = Math.min(6, Math.max(sc.dec, decOf(sc.step)));
+  const d = Math.min(6, Math.max(sc.dec, decOf(sc.step))),
+    mn = parseFloat(sc.el.dataset.min); // (a field with a floor: dragged down, it stops there)
+  if (isFinite(mn) && v < mn) v = mn;
   sc.v = v;
   sc.el.value = String(+v.toFixed(d));
   if (ladderEl) ladderEl.querySelector('.lval').textContent = sc.el.value;
@@ -117,7 +119,13 @@ document.addEventListener(
     const v0 = parseFloat(el.value),
       dec = ((el.value.split('.')[1] || '').match(/\d*/) || [''])[0].length;
     const whole = el.id === 'dN' || el.id === 'cabCopies'; // counts stay whole numbers
-    const step = dec > 0 ? Math.pow(10, -dec) : !whole && Math.abs(v0) < 10 && !el.dataset.deg ? 0.1 : 1; // small whole numbers (Q 3, 0 dB) still slide finely
+    const step = +el.dataset.step
+      ? +el.dataset.step // (a field with its own step: a cabinet's place moves an inch at a time)
+      : dec > 0
+        ? Math.pow(10, -dec)
+        : !whole && Math.abs(v0) < 10 && !el.dataset.deg
+          ? 0.1
+          : 1; // small whole numbers (Q 3, 0 dB) still slide finely
     scrub = {
       lad: ladderFor(el),
       el,

@@ -203,10 +203,7 @@ function renderTools() {
   );
   el.querySelectorAll('[data-tool]').forEach((b) => (b.onclick = () => pickTool(b.dataset.tool)));
   markTool();
-  el.querySelector('[data-act=fit]').onclick = () => {
-    fit();
-    draw();
-  };
+  el.querySelector('[data-act=fit]').onclick = () => fitActive();
   el.querySelector('[data-act=autopath]').onclick = () => {
     commit();
     design.autoPaths = !design.autoPaths;

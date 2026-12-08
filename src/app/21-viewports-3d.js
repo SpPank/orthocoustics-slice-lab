@@ -439,22 +439,38 @@ const col01 = (hex) => rgbArr(hex).map((q) => q / 255);
 /** the boards' outlines as the Top and Front views lay them out (their round-overs and joint styles), back in the
  *  model: per axis (x: Top, y: Front) a Map board id (-1, -2: the side panels) -> [[z, a], ...], a along that axis */
 function flatOutlines() {
-  const out = { x: new Map(), y: new Map(), pieces: [] };
+  const out = { x: new Map(), y: new Map(), pieces: [], dados: [] };
   for (const [ax, fv] of [
     ['x', 'Top'],
     ['y', 'Front'],
   ]) {
     HG.computeJoints(design); // (a view is laid out from the model's joints, not the last view's)
+    const keepSO = SLICE_OFF; // (as it was: this can run inside a section's own build)
     SLICE_OFF = true; // (the 3-D model is the views' middle, not a slice)
     let vd;
     try {
       vd = viewDesign(fv);
     } finally {
-      SLICE_OFF = false;
+      SLICE_OFF = keepSO;
     }
-    HG.computeJoints(vd);
+    // (a board set in a dado in a side panel: the side panel is grooved for it in 3-D)
+    for (const j of HG.computeJoints(vd) || [])
+      if (j.resolved === 'dado' && j.b && j.b.id < 0 && j.a && j.a.id > 0) out.dados.push({ side: j.b.id, id: j.a.id });
     // (in the straight model: warpScene bends the boards after)
     // (a sloped board is in the view only where it crosses the slice: the 3-D board keeps its own shape)
+    // (the Top view's outside, when a corner of it is bevelled: the boards it doesn't show, the top and bottom, are cut
+    // to it too, so a rounded corner runs through them)
+    if (ax === 'x' && vd.panels.some((q) => q.bev && Object.values(q.bev).some((b) => b && b.mm > 0))) {
+      const pts = vd.panels
+        .filter((r) => !r._sloped)
+        .flatMap((q) =>
+          HG.withRabbets(q.id, HG.panelOutline(q, vd.t)).map((p) => {
+            const m = viewStraight(fv, q.id, viewInv(fv, p.x, p.y));
+            return [m.z, m.a];
+          }),
+        );
+      if (pts.length > 2) out.plan = window.Horn3D.hull(pts);
+    }
     for (const q of vd.panels.filter((r) => !r._sloped))
       out[ax].set(
         q.id,
@@ -546,20 +562,34 @@ function solid3d(base, cons, z0, z1, hs, zlim) {
   /** the board's section at z as the views cut it there: {full, ring} */
   const sect = (z, zr) => {
     const box = [
-      [-Infinity, Infinity],
-      [-Infinity, Infinity],
-    ];
+        [-Infinity, Infinity],
+        [-Infinity, Infinity],
+      ],
+      fit = [null, null]; // (the cabinet's outside, a rounded corner of it: the board's profile scaled into it, not cut)
     for (const c of cons) {
       let r = sliceAt(c.F, z) || [0, 0];
+      if (c.fit) {
+        fit[c.k] = [Math.max(lo[c.k], r[0]), Math.min(hi[c.k], r[1])];
+        continue;
+      }
       // (relax: [lo, hi], that end of the view's cut not taken here: no board sits in it at this height)
       if (c.relax) r = [c.relax[0] ? -Infinity : r[0], c.relax[1] ? Infinity : r[1]];
       box[c.k] = [Math.max(box[c.k][0], r[0]), Math.min(box[c.k][1], r[1])];
     }
     return {
-      full: [0, 1].every((k) => box[k][0] <= lo[k] + 0.01 && box[k][1] >= hi[k] - 0.01),
+      full: [0, 1].every(
+        (k) =>
+          box[k][0] <= lo[k] + 0.01 &&
+          box[k][1] >= hi[k] - 0.01 &&
+          (!fit[k] || (fit[k][0] <= lo[k] + 0.01 && fit[k][1] >= hi[k] - 0.01)),
+      ),
       ring: base.map((v) => [
         zr,
-        ...[0, 1].map((k) => Math.min(Math.max(v[k], box[k][0]), Math.max(box[k][0], box[k][1]))),
+        ...[0, 1].map((k) => {
+          let q = v[k];
+          if (fit[k] && hi[k] - lo[k] > 1e-6) q = fit[k][0] + ((q - lo[k]) * (fit[k][1] - fit[k][0])) / (hi[k] - lo[k]);
+          return Math.min(Math.max(q, box[k][0]), Math.max(box[k][0], box[k][1]));
+        }),
       ]),
     };
   };
@@ -610,7 +640,19 @@ function solid3d(base, cons, z0, z1, hs, zlim) {
   return m;
 }
 /** every board, the two side panels and the drivers as meshes for the 3-D views */
+/** the other cabinets' meshes as last built: i -> {key (what they are built from), objs} */
+var otherMeshes = new Map();
 function scene3d() {
+  // (each cabinet's meshes built once, ONE_COPY; its copies placed at the end)
+  const keep = ONE_COPY;
+  ONE_COPY = true;
+  try {
+    return scene3dOnce();
+  } finally {
+    ONE_COPY = keep;
+  }
+}
+function scene3dOnce() {
   const H3 = window.Horn3D,
     W = design.W,
     t = design.t,
@@ -638,7 +680,8 @@ function scene3d() {
       ['y', 1],
     ]
       .filter(([ax]) => flat[ax].has(id))
-      .map(([ax, k]) => ({ F: flat[ax].get(id), k }));
+      .map(([ax, k]) => ({ F: flat[ax].get(id), k }))
+      .concat(flat.plan && id > 0 && !flat.x.has(id) ? [{ F: flat.plan, k: 0, fit: true }] : []);
   // d.n drivers sit side by side across the width when they fit, otherwise one is drawn in the middle
   const across = (d) => {
     const n = Math.max(1, Math.round(d.n || 1)),
@@ -651,15 +694,28 @@ function scene3d() {
     const hn = hornFor(d);
     if (isCD(specOf(d.key)))
       return hn
-        ? {
-            x: d.x,
-            y: d.y,
-            cx,
-            r: Math.max(hn.cutW, hn.cutH) / 2,
-            rect: true,
-            rs: (d.hrot ? hn.cutW : hn.cutH) / 2,
-            rx: (d.hrot ? hn.cutH : hn.cutW) / 2,
-          }
+        ? // (flush: the flange's size right through, the wood behind it put back as a frame, below)
+          d.mountStyle === 'flush'
+          ? {
+              x: d.x,
+              y: d.y,
+              cx,
+              r: Math.max(hn.flangeW, hn.flangeH) / 2,
+              rect: true,
+              rs: (d.hrot ? hn.flangeW : hn.flangeH) / 2 + 0.3,
+              rx: (d.hrot ? hn.flangeH : hn.flangeW) / 2 + 0.3,
+              rr: hn.flangeR ? hn.flangeR + 0.3 : 0,
+            }
+          : {
+              x: d.x,
+              y: d.y,
+              cx,
+              r: Math.max(hn.cutW, hn.cutH) / 2,
+              rect: true,
+              rs: (d.hrot ? hn.cutW : hn.cutH) / 2,
+              rx: (d.hrot ? hn.cutH : hn.cutW) / 2,
+              rr: hn.cutR || 0, // (rounded corners)
+            }
         : { x: d.x, y: d.y, cx, r: ((specOf(d.key) || {}).Exit || 25) / 2 + 6 };
     // its wall as the drawing cuts it: the flares, a flush mount's rebate
     const p = design.panels.find((q) => q.id === d.mount.pid);
@@ -708,17 +764,71 @@ function scene3d() {
       // under or into a side panel it stays square
       bev = !(hs && hs.length) && p.bev && Object.values(p.bev).some((b) => b && b.mm > 0),
       sq = bev && HG.withRabbets(p.id, HG.panelOutline({ ...p, bev: null }, t)).map((v) => [v.x, v.y]);
-    pts.push(...(sq || q)); // (the side panels cover a bevelled corner square: the bevel is between them)
+    // (the side panels cover a free end's bevel square, a port's mouth: the bevel is between them; a bevel on the box's
+    // outside corner, an end joined to another board, rounds them too)
+    const joined = (e) => Object.keys(design.joints || {}).some((k) => k.split('|').includes(p.id + ':' + e)),
+      outer = bev && Object.keys(p.bev).every((k) => !(p.bev[k] && p.bev[k].mm > 0) || joined(k[0]));
+    pts.push(...(sq && !outer ? sq : q));
+    // a sloped board the Front view shows (a bottom running down to the back, say): the view has it level, at its
+    // first end's height, so it is built level there (the view's profile fits it all along) and turned to its slope
+    const sl = !p.arc && !(hs && hs.length) && cons.some((c) => c.k === 1) && Math.abs(p.y2 - p.y1) > 0.5,
+      th = sl ? Math.atan2(p.y2 - p.y1, p.x2 - p.x1) : 0,
+      turnTo = (P, a) =>
+        P.map(([x, y]) => [
+          p.x1 + (x - p.x1) * Math.cos(a) - (y - p.y1) * Math.sin(a),
+          p.y1 + (x - p.x1) * Math.sin(a) + (y - p.y1) * Math.cos(a),
+        ]),
+      qL = sl ? turnTo(q, -th) : q,
+      sqL = sl && sq ? turnTo(sq, -th) : sq,
+      // (and then, as it stands, the plan's rounded corners: its depth at each point across fitted into the plan's
+      // there, as a level board's is)
+      planF = sl && cons.find((c) => c.fit),
+      bx0 = Math.min(...q.map((v) => v[0])),
+      bx1 = Math.max(...q.map((v) => v[0])),
+      turnMesh = (m, o = 0) => {
+        if (!sl) return m;
+        const c = Math.cos(th),
+          sn = Math.sin(th);
+        for (const [arr, st, nrm] of [
+          [m.t, 6, true],
+          [m.l, 3, false],
+        ])
+          for (let i = 0; i < arr.length; i += st) {
+            const x = arr[i + 1] - p.x1,
+              y = arr[i + 2] - p.y1;
+            arr[i + 1] = p.x1 + x * c - y * sn;
+            arr[i + 2] = p.y1 + x * sn + y * c;
+            if (nrm) {
+              const nx = arr[i + 4],
+                ny = arr[i + 5];
+              arr[i + 4] = nx * c - ny * sn;
+              arr[i + 5] = nx * sn + ny * c;
+            }
+            if (planF && bx1 - bx0 > 1e-6) {
+              const r = sliceAt(planF.F, arr[i] - o);
+              if (r) {
+                const lo = Math.max(bx0, r[0]),
+                  hi = Math.min(bx1, r[1]);
+                arr[i + 1] = lo + ((arr[i + 1] - bx0) * (hi - lo)) / (bx1 - bx0);
+              }
+            }
+          }
+        return m;
+      };
     for (const o of copyOffsets3(design)) {
-      const C = cons.map((c) => ({ ...c, F: c.F.map(([z, a]) => [z + o, a]) })),
-        z0 = zRange(p)[0] + o, // (a board stopped short of a side panel: p.zr)
-        z1 = zRange(p)[1] + o;
+      // (built level, its length is not the plan's depth: the plan's rounded corners are left to the side panels)
+      const C = cons.filter((c) => !(sl && c.fit)).map((c) => ({ ...c, F: c.F.map(([z, a]) => [z + o, a]) })),
+        // (a board in a dado in a side panel runs into its groove, half the side panel's thickness)
+        dd = (side) => ((flat.dados || []).some((q) => q.id === p.id && q.side === side) && !C.length ? t / 2 : 0),
+        z0 = zRange(p)[0] + o - dd(-1), // (a board stopped short of a side panel: p.zr)
+        z1 = zRange(p)[1] + o + dd(-2);
       let mesh;
-      if (bev) {
-        mesh = solid3d(q, C, z0, z1, null, [o, W + o]);
-        mesh.add(solid3d(sq, C, z0, z1, null, [-Infinity, o]));
-        mesh.add(solid3d(sq, C, z0, z1, null, [W + o, Infinity]));
-      } else mesh = solid3d(q, C, z0, z1, hs && hs.map((h) => ({ ...h, cx: h.cx + o })));
+      if (bev && !outer) {
+        mesh = solid3d(qL, C, z0, z1, null, [o, W + o]);
+        mesh.add(solid3d(sqL, C, z0, z1, null, [-Infinity, o]));
+        mesh.add(solid3d(sqL, C, z0, z1, null, [W + o, Infinity]));
+      } else mesh = solid3d(qL, C, z0, z1, hs && hs.map((h) => ({ ...h, cx: h.cx + o })));
+      mesh = turnMesh(mesh, o);
       objs.push({
         key: p.arc ? 'arc:' + p.arc : 'panel:' + p.id,
         mesh,
@@ -795,7 +905,7 @@ function scene3d() {
         }
         return out;
       },
-      sideSolid = (base, cons, x0, x1) => {
+      sideSolid = (base, cons, x0, x1, zl) => {
         const xs = base.map((v) => v[0]),
           ys = base.map((v) => v[1]),
           X0 = Math.min(...xs),
@@ -820,7 +930,8 @@ function scene3d() {
           if (b && b.rl[0] === rl[0] && b.rl[1] === rl[1]) b.y1 = cuts[i + 1];
           else bands.push({ y0: cuts[i], y1: cuts[i + 1], rl });
         }
-        if (bands.length <= 1 && !(bands[0] && (bands[0].rl[0] || bands[0].rl[1]))) return solid3d(base, cons, x0, x1);
+        if (bands.length <= 1 && !(bands[0] && (bands[0].rl[0] || bands[0].rl[1])))
+          return solid3d(base, cons, x0, x1, null, zl);
         const m = new H3.Mesh(),
           inner = bands.slice(1).map((b) => b.y0);
         for (const b of bands) {
@@ -829,6 +940,8 @@ function scene3d() {
             cons.map((c) => (c.k === 0 ? { ...c, relax: b.rl } : c)),
             x0,
             x1,
+            null,
+            zl,
           );
           for (let i = 0; i < part.t.length; i += 18) {
             const y3 = [part.t[i + 2], part.t[i + 8], part.t[i + 14]];
@@ -839,6 +952,69 @@ function scene3d() {
         m.l = H3.featureEdges(m.t);
         return m;
       };
+    // a side panel with dados (Front / Top view joints): its outer part whole, and the layer the grooves are cut in
+    // (half its thickness, as deep as the boards go) its outline less each board's, so the groove shows
+    const keep = (P, a, b, r) => {
+        // (the part of P on the side of line a-b away from point r)
+        const sd = (v) => (b[0] - a[0]) * (v[1] - a[1]) - (b[1] - a[1]) * (v[0] - a[0]),
+          sg = -Math.sign(sd(r)) || 1,
+          out = [];
+        P.forEach((v, i) => {
+          const u = P[(i + P.length - 1) % P.length],
+            iv = sg * sd(v) > 1e-9,
+            iu = sg * sd(u) > 1e-9;
+          if (iv !== iu) {
+            const f = sd(u) / (sd(u) - sd(v));
+            out.push([u[0] + (v[0] - u[0]) * f, u[1] + (v[1] - u[1]) * f]);
+          }
+          if (iv) out.push(v);
+        });
+        return out;
+      },
+      dadoSide = (id, base, cons, x0, x1) => {
+        const ds = (flat.dados || []).filter((q) => q.side === id),
+          qs = ds
+            .map((q) => design.panels.find((p) => p.id === q.id))
+            .filter(Boolean)
+            .map((p) => HG.panelQuad(p, t).map((v) => [v.x, v.y]));
+        if (!qs.length) return sideSolid(base, cons, x0, x1);
+        const d = t / 2,
+          inside = id === -1 ? [x1 - d, x1] : [x0, x0 + d],
+          outer = id === -1 ? [x0, x1 - d] : [x0 + d, x1],
+          m = sideSolid(base, cons, x0, x1, outer);
+        // (the inner layer: the outline less each board's quad, in convex pieces: beyond each face and each end)
+        let pieces = [base];
+        for (const q of qs) {
+          const next = [];
+          for (const P of pieces) {
+            const ins = (Q) =>
+              keep(
+                keep(
+                  Q,
+                  q[0],
+                  q[1],
+                  q[3].map((v, k) => 2 * q[0][k] - v),
+                ),
+                q[3],
+                q[2],
+                q[0].map((v, k) => 2 * q[3][k] - v),
+              );
+            next.push(keep(P, q[0], q[1], q[3]), keep(P, q[3], q[2], q[0]));
+            const mid = ins(P);
+            next.push(keep(mid, q[0], q[3], q[1]), keep(mid, q[1], q[2], q[0]));
+          }
+          pieces = next.filter((P) => P.length >= 3);
+        }
+        for (const P of pieces) m.add(solid3d(P, cons, inside[0], inside[1], null, inside));
+        m.l = H3.featureEdges(m.t);
+        return m;
+      };
+    // the cabinet's bottom and top boards (the lowest and highest of those running front to back): sloped or not
+    const level = design.panels.filter((p) => !p.arc && Math.abs(p.x2 - p.x1) > Math.abs(p.y2 - p.y1)),
+      midY = (p) => (p.y1 + p.y2) / 2,
+      bot = level.reduce((a, p) => (!a || midY(p) < midY(a) ? p : a), null),
+      top = level.reduce((a, p) => (!a || midY(p) > midY(a) ? p : a), null),
+      slopedEnds = [!!bot && Math.abs(bot.y2 - bot.y1) > 0.5, !!top && Math.abs(top.y2 - top.y1) > 0.5];
     if (hl.length >= 3)
       for (const o of copyOffsets3(design))
         for (const [k, x0, x1, id] of [
@@ -847,9 +1023,16 @@ function scene3d() {
         ])
           objs.push({
             key: k,
-            mesh: sideSolid(
+            mesh: dadoSide(
+              id,
               grown(id),
-              consOf(id).map((c) => ({ ...c, F: c.F.map(([z, a]) => [z + o, a]) })),
+              consOf(id).map((c) => ({
+                ...c,
+                F: c.F.map(([z, a]) => [z + o, a]),
+                // (a sloped bottom or top board: the Front view has it at one height, so the side panel takes its
+                // bottom or top from the side view's outline instead, following the slope)
+                ...(c.k === 1 && (slopedEnds[0] || slopedEnds[1]) ? { relax: slopedEnds } : {}),
+              })),
               x0 + o,
               x1 + o,
             ),
@@ -861,8 +1044,10 @@ function scene3d() {
           });
   }
   /** a compression driver on its horn in 3-D: the flange, the body lofted from the cutout to the collar, the flare inside
-   *  lofted from the round throat to the mouth, the collar and the driver behind (sections: superellipses, round to square) */
-  const cdMesh = (d, loc, cx, body, cone) => {
+   *  lofted from the round throat to the mouth, the collar and the driver behind (sections: superellipses, round to square;
+   *  a measured horn's may have bevelled corners). The horn (flange, body, collar) goes in `horn`, one material with its
+   *  inside; the driver in `body` */
+  const cdMesh = (d, loc, cx, body, cone, wood3, horn) => {
     const hn = loc.horn,
       L = Math.hypot(d.nx, d.ny) || 1,
       nx = d.nx / L,
@@ -872,7 +1057,9 @@ function scene3d() {
       t = design.t;
     const P = (a, u, v) => [cx + a, d.x + ux * u + nx * v, d.y + uy * u + ny * v]; // a across the width, u up the board, v out of its face
     const drvProf = [[0, loc.vThroat]].concat(
-      loc.prof.slice(loc.prof.findIndex((q) => q[1] <= loc.vThroat && q[0] >= loc.Rd - 1e-6)),
+      loc.prof.slice(
+        loc.drv0 != null ? loc.drv0 : loc.prof.findIndex((q) => q[1] <= loc.vThroat && q[0] >= loc.Rd - 1e-6),
+      ),
     );
     body.add(H3.revolve(drvProf, [d.x, d.y], [d.nx, d.ny], cx)); // the driver
     if (!hn) {
@@ -905,6 +1092,60 @@ function scene3d() {
             v,
           );
         });
+    // a rounded rectangle (half-sizes a, u, corner radius r) as the same N points, each where the ring's point at that
+    // angle points (so the two loft into each other)
+    const rrAt = (a, u, r, q, v) => {
+      const ang = Math.atan2(q[3], q[2]),
+        c = Math.abs(Math.cos(ang)),
+        s = Math.abs(Math.sin(ang)),
+        t0 = Math.min(c > 1e-9 ? a / c : Infinity, s > 1e-9 ? u / s : Infinity),
+        rr = Math.min(r || 0, a, u);
+      let t = t0;
+      if (rr > 0 && t0 * c > a - rr && t0 * s > u - rr) {
+        const b = c * (a - rr) + s * (u - rr);
+        t = b + Math.sqrt(Math.max(0, b * b - ((a - rr) ** 2 + (u - rr) ** 2 - rr * rr)));
+      }
+      return P(t * Math.cos(ang), t * Math.sin(ang), v);
+    };
+    const ringXY = (a, u, p) =>
+      Array.from({ length: N }, (_, i) => {
+        const th = (i / N) * 2 * Math.PI,
+          c0 = Math.cos(th),
+          s0 = Math.sin(th),
+          x = a * Math.sign(c0) * Math.pow(Math.abs(c0), 2 / p),
+          y = u * Math.sign(s0) * Math.pow(Math.abs(s0), 2 / p);
+        return [0, 0, x, y];
+      });
+    // a section with bevelled corners (half-sizes a, u; superellipse exponent p; c the legs of a 45 deg chamfer across
+    // each corner) as N points, 8 a quadrant, two of them where the bevel starts and ends so its edges stay sharp; each
+    // point where a ray from the centre meets the superellipse or the bevel, whichever is nearer
+    const secXY = (a, u, p, c) => {
+      const cc = Math.max(0, Math.min(c || 0, 0.9 * a, 0.9 * u)),
+        h2 = Math.PI / 2;
+      let ps = Math.atan2(u - cc, a),
+        pe = Math.atan2(u, a - cc);
+      if (pe - ps < 0.02) {
+        const m = (ps + pe) / 2;
+        ps = m - 0.01;
+        pe = m + 0.01;
+      }
+      const A = [0, ps / 3, (2 * ps) / 3, ps, pe, pe + (h2 - pe) / 4, pe + (h2 - pe) / 2, pe + (3 * (h2 - pe)) / 4],
+        R = A.slice(1).reverse(),
+        angs = [...A, h2, ...R.map((x) => Math.PI - x), ...A.map((x) => Math.PI + x), 3 * h2, ...R.map((x) => 2 * Math.PI - x)];
+      return angs.map((f) => {
+        const cs = Math.abs(Math.cos(f)),
+          sn = Math.abs(Math.sin(f)),
+          X = cs / a,
+          Y = sn / u,
+          M = Math.max(X, Y, 1e-12),
+          m = Math.min(X, Y);
+        let r = 1 / (M * Math.pow(1 + Math.pow(m / M, p), 1 / p));
+        if (cc > 0) r = Math.min(r, (a + u - cc) / (cs + sn));
+        return [0, 0, r * Math.cos(f), r * Math.sin(f)];
+      });
+    };
+    const bev = [...(hn.shell || []), ...(hn.bore || [])].some((q) => q[4] > 0), // (a measured horn with bevelled corners)
+      ringB = (a, u, p, c, v) => secXY(a, u, p, c).map((q) => P(q[2], q[3], v));
     const loft = (m, rings, rims) => {
       for (let k = 0; k < rings.length - 1; k++)
         for (let i = 0; i < N; i++) {
@@ -913,51 +1154,100 @@ function scene3d() {
         }
       for (const k of rims) for (let i = 0; i < N; i++) m.line(rings[k][i], rings[k][(i + 1) % N]);
     };
-    // flange: a frame from the board face to the mouth plane
-    const fr = [P(-fa, -fu, 0), P(fa, -fu, 0), P(fa, fu, 0), P(-fa, fu, 0)],
-      fo = (q, v) => [q[0], q[1] + nx * v, q[2] + ny * v];
-    const ff = fr.map((q) => fo(q, loc.vm)),
-      fb = fr.map((q) => fo(q, t / 2)),
-      mi = [P(-ma, -mu, loc.vm), P(ma, -mu, loc.vm), P(ma, mu, loc.vm), P(-ma, mu, loc.vm)];
-    for (let i = 0; i < 4; i++) {
-      const j = (i + 1) % 4;
-      body.quad(ff[i], ff[j], mi[j], mi[i]);
-      body.quad(fb[i], fb[j], ff[j], ff[i]);
-      body.line(ff[i], ff[j]);
-      body.line(fb[i], fb[j]);
-      body.line(ff[i], fb[i]);
-      body.line(mi[i], mi[j]);
+    // the mouth's shape: the flare's own last section (a measured bore's roundness and bevel, else nearly square)
+    const bL = hn.bore && hn.bore[hn.bore.length - 1],
+      mouthP = bL ? boreP(bL, 1) : 10,
+      mXY = bev ? secXY(ma, mu, mouthP, bL[4]) : ringXY(ma, mu, mouthP);
+    // flange: a frame from the board face to the mouth plane, its outline a rectangle (hn.flangeR: rounded corners),
+    // its opening the mouth's own shape (no line where it meets the flare: one piece with it)
+    const vfb = loc.vf != null ? loc.vf : t / 2,
+      ff = mXY.map((q) => rrAt(fa, fu, hn.flangeR, q, loc.vm)),
+      fb = mXY.map((q) => rrAt(fa, fu, hn.flangeR, q, vfb)),
+      mi = mXY.map((q) => P(q[2], q[3], loc.vm));
+    for (let i = 0; i < N; i++) {
+      const j = (i + 1) % N;
+      horn.quad(ff[i], ff[j], mi[j], mi[i]);
+      horn.quad(fb[i], fb[j], ff[j], ff[i]);
+      horn.line(ff[i], ff[j]);
+      horn.line(fb[i], fb[j]);
     }
-    // the body behind the board, from the cutout to the collar
+    // flush: the baffle's wood behind the rebate, a frame from the body's cutout out to the flange's size
+    if (loc.vf != null && loc.vf < t / 2 - 1e-6) {
+      const v0 = -t / 2,
+        v1 = loc.vf,
+        box = (a0, a1, u0, u1) => {
+          const c = [
+            [a0, u0],
+            [a1, u0],
+            [a1, u1],
+            [a0, u1],
+          ];
+          const lo = c.map(([a, u]) => P(a, u, v0)),
+            hi = c.map(([a, u]) => P(a, u, v1));
+          for (let i = 0; i < 4; i++) {
+            const j = (i + 1) % 4;
+            wood3.quad(lo[i], lo[j], hi[j], hi[i]);
+            wood3.line(hi[i], hi[j]);
+          }
+          wood3.quad(hi[0], hi[1], hi[2], hi[3]);
+          wood3.quad(lo[3], lo[2], lo[1], lo[0]);
+        };
+      box(-fa, -ca, -fu, fu);
+      box(ca, fa, -fu, fu);
+      box(-ca, ca, -fu, -cu);
+      box(-ca, ca, cu, fu);
+    }
+    // the body behind the board, from the cutout to the collar (or the horn's measured outside, down to its throat
+    // plate, closed round the throat)
     const rc = (hn.collar || 50) / 2,
       vB = loc.vThroat + (hn.collarL || 40),
       outer = [];
-    for (let k = 0; k <= 8; k++) {
-      const a = k / 8,
-        s = Math.pow(1 - a, 1.8);
-      outer.push(ring(rc + (ca - rc) * s, rc + (cu - rc) * s, 2 + 8 * s, t / 2 + (vB - t / 2) * a));
+    if (hn.shell && hn.shell.length > 1) {
+      const xb = (loc.vf != null ? loc.vf : t / 2) - loc.vThroat;
+      for (let k = hn.shell.length - 1; k >= 0; k--) {
+        const [x, w, h, p, c] = hn.shell[k];
+        if (x > xb + 1e-6) continue;
+        const [a, u] = sw([w, h]);
+        outer.push(bev ? ringB(a, u, p || 2, c, loc.vThroat + x) : ring(a, u, p || 2, loc.vThroat + x));
+      }
+      outer.push(bev ? ringB(loc.rc, loc.rc, 2, 0, loc.vThroat) : ring(loc.rc, loc.rc, 2, loc.vThroat));
+      loft(horn, outer, [0, outer.length - 2]);
+    } else {
+      for (let k = 0; k <= 8; k++) {
+        const a = k / 8,
+          s = Math.pow(1 - a, 1.8);
+        const v0 = loc.vf != null ? loc.vf : t / 2;
+        outer.push(ring(rc + (ca - rc) * s, rc + (cu - rc) * s, 2 + 8 * s, v0 + (vB - v0) * a));
+      }
+      loft(horn, outer, [0, 8]);
     }
-    loft(body, outer, [0, 8]);
-    body.add(
-      H3.revolve(
-        [
-          [rc, vB],
-          [rc, loc.vThroat],
-          [loc.rc, loc.vThroat],
-        ],
-        [d.x, d.y],
-        [d.nx, d.ny],
-        cx,
-      ),
-    ); // collar
+    if (!(hn.shell && hn.shell.length > 1))
+      horn.add(
+        H3.revolve(
+          [
+            [rc, vB],
+            [rc, loc.vThroat],
+            [loc.rc, loc.vThroat],
+          ],
+          [d.x, d.y],
+          [d.nx, d.ny],
+          cx,
+        ),
+      ); // collar
     // the flare inside: area exponential, round at the throat, the mouth's shape at the mouth
     const vF = loc.vm - hn.L,
-      inner = [];
-    for (let k = 0; k <= 12; k++) {
-      const a = k / 12,
+      inner = [],
+      nk = hn.bore ? 32 : 12; // (a measured bore: finer, so its bends show)
+    for (let k = 0; k <= nk; k++) {
+      const a = k / nk,
         p = HG.hornProfile(hn, hn.L * a),
         [aa, u] = sw([p.w, p.h]);
-      inner.push(ring(aa, u, 2 + 8 * Math.pow(a, 0.7), vF + hn.L * a));
+      // (a measured bore: its own roundness (and bevel) at that point; else round at the throat to nearly square at the mouth)
+      inner.push(
+        bev
+          ? ringB(aa, u, boreP([0, p.w, p.h, p.sq], 1), p.c, vF + hn.L * a)
+          : ring(aa, u, hn.bore ? boreP(p, 0) : 2 + 8 * Math.pow(a, 0.7), vF + hn.L * a),
+      );
     }
     loft(cone, inner, [0]);
   };
@@ -967,11 +1257,12 @@ function scene3d() {
       body = new H3.Mesh(),
       cone = new H3.Mesh(),
       plug = new H3.Mesh(),
+      wood3 = new H3.Mesh(), // (wood a flush horn's rebate leaves behind it)
       c = [d.x, d.y],
       n = [d.nx, d.ny];
     if (loc.prof) {
-      for (const cx of xs) cdMesh(d, loc, cx, body, cone);
-      return { body, cone, plug };
+      for (const cx of xs) cdMesh(d, loc, cx, body, cone, wood3);
+      return { body, cone, plug, wood: wood3 };
     }
     const cz0 = loc.cone[0][1],
       r0 = loc.cc.prof[0][0], // (the surround's outer edge: a flat lip from the cutout's edge out to it)
@@ -1039,8 +1330,17 @@ function scene3d() {
     return { body, cone, plug };
   };
   for (const o of otherCabs()) {
-    // the project's other cabinets, see-through, centred on the same middle plane, with their drivers
-    const off = (W - (o.d.W || W)) / 2 + ((room && room.side) || 1) * (cabZ(o.d) - cabZ(design)),
+    // the project's other cabinets, centred on the same middle plane, with their drivers: built once and kept
+    // (otherMeshes) as long as nothing of its own changes; where it stands across the room and its copies are added
+    // after, by moving them (place, below)
+    const ck = JSON.stringify([o.d.panels, o.d.drivers, o.d.tubes, o.d.W, o.d.t, o.d.material, W, wood, edge]),
+      kept = otherMeshes.get(o.i);
+    if (kept && kept.key === ck) {
+      objs.push(...kept.objs.map((x) => ({ ...x })));
+      continue;
+    }
+    const n0 = objs.length;
+    const off = (W - (o.d.W || W)) / 2,
       w2 = o.d.W || W,
       t2 = o.d.t || t,
       all = [],
@@ -1080,7 +1380,7 @@ function scene3d() {
           mesh: H3.board(q, off + oc, off + w2 + oc, hs && hs.filter((h) => h.cx > off + oc && h.cx < off + oc + w2)),
           color: wood,
           edge,
-          alpha: 0.35,
+          alpha: 1,
           nopick: true,
         });
     });
@@ -1097,23 +1397,33 @@ function scene3d() {
               mesh: H3.prism(hl, x0 + oc, x1 + oc),
               color: wood,
               edge,
-              alpha: 0.18,
+              alpha: 1,
               nopick: true,
+              side: true, // (a side panel: ghosted in the System-mode side view)
             });
     }
     for (const g of meshes) {
-      objs.push({ key: 'other:' + o.i, mesh: g.body, color: drvBody, edge: drvEdge, alpha: 0.5, nopick: true });
-      objs.push({ key: 'other:' + o.i, mesh: g.cone, color: drvCone, edge: drvEdge, alpha: 0.5, nopick: true });
+      if (g.wood && g.wood.t.length)
+        objs.push({ key: 'other:' + o.i, mesh: g.wood, color: wood, edge, alpha: 1, nopick: true });
+      objs.push({ key: 'other:' + o.i, mesh: g.body, color: drvBody, edge: drvEdge, alpha: 1, nopick: true });
+      objs.push({ key: 'other:' + o.i, mesh: g.cone, color: drvCone, edge: drvEdge, alpha: 1, nopick: true });
       if (g.plug.t.length)
-        objs.push({ key: 'other:' + o.i, mesh: g.plug, color: drvBody, edge: drvEdge, alpha: 0.5, nopick: true });
+        objs.push({ key: 'other:' + o.i, mesh: g.plug, color: drvBody, edge: drvEdge, alpha: 1, nopick: true });
     }
+    otherMeshes.set(o.i, { key: ck, objs: objs.slice(n0).map((x) => ({ ...x })) });
   }
   for (const d of design.drivers) {
-    const { body, cone, plug } = drvMesh(
+    const {
+      body,
+      cone,
+      plug,
+      wood: rebate,
+    } = drvMesh(
       d,
       copyOffsets3(design).flatMap((o) => across(d).map((x) => x + o)),
     );
     const s = isSel('driver', d.id);
+    if (rebate && rebate.t.length) objs.push({ key: 'driver:' + d.id, mesh: rebate, color: wood, edge, sel: s });
     objs.push({ key: 'driver:' + d.id, mesh: body, color: drvBody, edge: drvEdge, sel: s });
     objs.push({ key: 'driver:' + d.id, mesh: cone, color: drvCone, edge: drvEdge, sel: s, part: 'cone' });
     // (a phase plug after the cone: in a slice it sits over the cone's cut)
@@ -1186,20 +1496,64 @@ function scene3d() {
       f(mesh.t, 6, true);
       f(mesh.l, 3, false);
     };
-    const Ra = copyOffsets(design).map((_, k) => cabRot(design, k)),
-      ca = copyOffsets3(design).map((o) => o + W / 2);
-    if (Ra.some(Boolean)) for (const ob of objs) if (/^(panel|arc|side|driver):/.test(ob.key)) rot3(ob.mesh, Ra, ca);
+    // each cabinet built once (ONE_COPY): its copies made here, each a copy of its meshes turned about the
+    // cabinet's centre and moved to its place (across, deeper, up); a copy not yet added (design.pendingPlace) as a
+    // wireframe
+    const place = (re, d, cx, dz0 = 0) => {
+      // (Cabinet mode, and the 2-D drawings' section of the model: the cabinet alone)
+      const sys = appMode() !== 'cabinet' && !SLICE_OFF,
+        // (a copy waiting for OK: the row as it will be, the new one a wireframe on the right)
+        // (Cabinet mode: upright and straight on, its tilt and pan are where it stands in the system)
+        list = sys ? placesShown(d) : [{ x: 0, y: 0, z: 0, pan: 0 }],
+        base = objs.filter((ob) => re.test(ob.key)),
+        out = [];
+      if (!base.length) return;
+      // (one copy, where the cabinet is, not turned: its meshes as built, nothing copied)
+      if (
+        !dz0 &&
+        list.length === 1 &&
+        !list[0].pending &&
+        !(+list[0].x || +list[0].y || +list[0].z) &&
+        !cabRot({ ...d, places: [{ ...list[0] }], tilt: sys ? d.tilt : 0 }, 0)
+      )
+        return;
+      list.forEach((q, k) => {
+        const R = cabRot({ ...d, places: [{ ...q }], tilt: sys ? d.tilt : 0 }, 0),
+          dz = dz0 + sd3 * (+q.z || 0),
+          dx = +q.x || 0,
+          dy = +q.y || 0;
+        for (const ob of base) {
+          const m = new H3.Mesh();
+          m.t = ob.mesh.t.slice();
+          m.l = ob.mesh.l.slice();
+          if (R) rot3(m, [R], [cx]);
+          if (dz || dx || dy)
+            for (const [arr, st] of [
+              [m.t, 6],
+              [m.l, 3],
+            ])
+              for (let i = 0; i < arr.length; i += st) {
+                arr[i] += dz;
+                arr[i + 1] += dx;
+                arr[i + 2] += dy;
+              }
+          out.push(
+            q.pending
+              ? { ...ob, mesh: m, alpha: 0.01, edge: col01(C.accent), place: k, pending: true, nopick: true }
+              : { ...ob, mesh: m, place: k },
+          );
+        }
+      });
+      for (let i = objs.length - 1; i >= 0; i--) if (re.test(objs[i].key)) objs.splice(i, 1);
+      objs.push(...out);
+    };
+    place(/^(panel|arc|side|driver|tube|slat):/, design, W / 2);
     if (design.hidden)
       for (const ob of objs)
         if (/^(panel|arc|side|driver):/.test(ob.key)) ob.alpha = Math.min(ob.alpha == null ? 1 : ob.alpha, 0.15);
     proj.cabs.forEach((d, i) => {
       if (i === proj.active || !d) return;
-      const Rs = copyOffsets(d).map((_, k) => cabRot(d, k));
-      if (!Rs.some(Boolean)) return;
-      const w2 = d.W || W,
-        off = (W - w2) / 2 + sd3 * (cabZ(d) - cabZ(design)),
-        cs = copyOffsets3(d).map((oc) => off + oc + w2 / 2);
-      for (const ob of objs) if (ob.key === 'other:' + i) rot3(ob.mesh, Rs, cs);
+      place(new RegExp('^other:' + i + '$'), d, W / 2, sd3 * (cabZ(d) - cabZ(design)));
     });
   }
   // the room the mic hears: floor, ceiling, back wall and side walls as faint slabs (open at the front, 1.5 m past
@@ -1475,6 +1829,30 @@ function scene3d() {
       objs.push({ key: 'mic', mesh: m, color: micCol, edge: micCol, nopick: true, nofit: true });
     }
   }
+  // System mode: one frame for every cabinet, whichever is picked: across the room from its centre line (the scene is
+  // built about the picked cabinet's middle plane; moved here so picking another moves nothing, the camera neither).
+  // New arrays: the meshes may be the ones kept for next time (otherMeshes)
+  // (Cabinet mode: the cabinet's middle across at 0, the 3-D view's origin)
+  if (!SLICE_OFF) {
+    const G = appMode() !== 'cabinet' ? ((room && room.side) || 1) * cabZ(design) - W / 2 : -W / 2;
+    if (Math.abs(G) > 1e-9)
+      for (const o of objs) {
+        const m = new H3.Mesh();
+        m.t = o.mesh.t.slice();
+        m.l = o.mesh.l.slice();
+        for (let i = 0; i < m.t.length; i += 6) m.t[i] += G;
+        for (let i = 0; i < m.l.length; i += 3) m.l[i] += G;
+        o.mesh = m;
+      }
+  }
+  // System mode: the cabinet picked (the one being looked at) outlined; the others picked by a click
+  if (appMode() !== 'cabinet')
+    for (const o of objs) {
+      if (/^(panel|arc|side|driver|tube|slat):/.test(o.key)) {
+        o.hl = true;
+        o.sel = false;
+      } else if (o.key.startsWith('other:')) o.nopick = false;
+    }
   return objs;
 }
 let sig3 = '',
@@ -1493,16 +1871,19 @@ function sync3dNow() {
   const shown = shownVps().filter((id) => is3d(vpRec(id)));
   if (!design || !shown.length) return;
   const sig = JSON.stringify([
+    appMode(), // (Cabinet mode: the cabinet alone; System: its copies too)
     proj.npcs || 0,
     micOn() ? [proj.mic, room] : 0,
     proj.cabs.map((d, i) =>
       i === proj.active
         ? 0
-        : [d.panels, d.W, d.t, d.drivers, d.copies, d.copyGap, d.off, d.tilt, d.turn, d.pans, d.hidden],
+        : [d.panels, d.W, d.t, d.drivers, d.places, d.copies, d.copyGap, d.off, d.tilt, d.turn, d.pans, d.hidden],
     ),
     design.hidden,
     design.panels,
     design.drivers,
+    design.places,
+    design.pendingPlace,
     design.copies,
     design.copyGap,
     design.off,
@@ -1564,7 +1945,27 @@ const refit3d = () =>
   ALL_VPS.forEach((v) => {
     v.fresh = true;
   });
+/** Zoom to fit (H): the viewport in use, 2-D or 3-D, framed on everything in it */
+function fitActive() {
+  const v = vpRec(activeVp) || VP_MAIN;
+  if (is3d(v)) {
+    const g = ensure3d(v);
+    if (g) {
+      g.fit();
+      g.render();
+    }
+    return;
+  }
+  if (v === VP_MAIN) fit();
+  else withPane(v, () => fit());
+  draw();
+}
 function pick3d(key, q) {
+  // System mode: a click on a cabinet picks that cabinet (nothing in it is edited here)
+  if (appMode() !== 'cabinet') {
+    if (key && key.startsWith('other:')) switchCab(+key.slice(6));
+    return;
+  }
   const picking = RH() && !!(cmd && cmd.step && cmd.step.select);
   if (!key) {
     if (!q.add && !q.sub && !picking && sel.length) {
@@ -1606,8 +2007,9 @@ function attach3d(v) {
       ctrl = e.ctrlKey || e.metaKey;
     let mode = 'pick';
     if (e.button === 1) {
-      // the middle button: the cut-away, as the O slider (up cuts more away, to the left thickens it)
+      // the middle button: the cut-away, as the O slider (up cuts more away, to the left thickens it); Cabinet mode's
       e.preventDefault();
+      if (appMode() !== 'cabinet') return;
       d = { x, y, x0: x, y0: y, mode: 'cut', c0: g.cam.cut || 0, w0: g.cam.cutW || 0, button: 1, moved: false };
       return;
     } else if (e.button === 2 || !RH())
@@ -1888,3 +2290,31 @@ for (const v of VPS)
       },
       type === 'wheel' ? { passive: false } : undefined,
     );
+/** a superellipse's exponent with the area a bore section's squareness gives it (sq 0 round, 1 square: its area is
+ *  (pi + (4 - pi) sq) w h, a superellipse's 4 w h G(1+1/p)^2 / G(1+2/p)); q is a bore point [x, w, h, sq], or with k = 0
+ *  hornProfile's {w, h, S} */
+function boreP(q, k) {
+  const share = k ? (Math.PI + (4 - Math.PI) * (q[3] || 0)) / 4 : q.S / (4 * q.w * q.h);
+  const lg = (z) => {
+    // log-gamma (Lanczos)
+    const g = [
+      676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905,
+      -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7,
+    ];
+    z -= 1;
+    let x = 0.99999999999980993;
+    g.forEach((v, i) => (x += v / (z + i + 1)));
+    const tt = z + 7.5;
+    return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(tt) - tt + Math.log(x);
+  };
+  const f = (p) => Math.exp(2 * lg(1 + 1 / p) - lg(1 + 2 / p));
+  if (!(share > Math.PI / 4 + 1e-4)) return 2;
+  let lo = 2,
+    hi = 60;
+  for (let i = 0; i < 40; i++) {
+    const m = (lo + hi) / 2;
+    if (f(m) < share) lo = m;
+    else hi = m;
+  }
+  return (lo + hi) / 2;
+}

@@ -369,11 +369,13 @@ function seriesFor() {
     );
     [base.ymin, base.ymax] = dbLimits();
     void m; // the Range slider's bottom and top
-    if (dspActive() && showDspCurve) {
-      const xs = HC.logFreqs(Math.max(5, f0), f1, 240);
+    if (chainActive(dspEdit()) && showDspCurve) {
+      // (the chain the DSP card is editing: the input, or in bi-amp one way's own)
+      const xs = HC.logFreqs(Math.max(5, f0), f1, 240),
+        ch = dspEdit();
       base.series2 = {
         x: xs,
-        y: xs.map((x) => 20 * Math.log10(HC.abs(xoverH(x)) + 1e-12)),
+        y: xs.map((x) => 20 * Math.log10(HC.abs(HC.dspH(ch, x)) + 1e-12)),
         color: C.ok,
         label: 'DSP filter',
         unit: ' dB',
@@ -434,10 +436,18 @@ function seriesFor() {
   } else if (tab === 'gd') {
     base.yLabel = 'ms';
     base.series.push({ x: f, y: R.gd, color: C.accent, width: 2, label: 'Group delay' });
+    // a stack (System): each other cabinet's, and the system's as a whole
+    const stk = stackGdSeries();
+    if (stk.length) {
+      base.series[0].label = design.name || 'This cabinet';
+      base.series.push(...stk);
+    }
     overlays().forEach(
       (p) => p.gd && base.series.unshift({ x: p.f, y: p.gd, color: p.col, dash: p.dash, width: 1.2, label: p.name }),
     );
-    const vals = R.gd.filter((_, i) => f[i] >= Math.max(f0, 15) && f[i] <= f1);
+    const vals = [R.gd, ...stk.map((q) => q.y)].flatMap((y) =>
+      y.filter((v, i) => f[i] >= Math.max(f0, 15) && f[i] <= f1 && isFinite(v)),
+    );
     base.ymin = Math.min(0, Math.floor(Math.min(...vals) / 5) * 5);
     base.ymax = Math.max(10, Math.ceil(Math.max(...vals) / 5) * 5);
   } else if (tab === 'vel') {

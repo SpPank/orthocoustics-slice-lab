@@ -19,6 +19,36 @@ const PXO_DEF = () => ({
   zobel: false,
   trap: false,
 });
+// ---- bi-amp (design.pxo.mode 'biamp'): no passive network; each way on its own amp channel through its own DSP chain,
+// design.ways = { lf, hf }, each a chain like design.dsp (hp, lp, peq, gain, delay, inv). design.dsp stays the input:
+// it feeds both ways (applied to their sum, as before).
+const biamp = (d) => !!(d && d.pxo && d.pxo.mode === 'biamp');
+/** way k's ('lf' or 'hf') DSP chain, made on first use: the woofer low-passed and the HF high-passed at the crossover */
+function wayDsp(d, k) {
+  d.ways = d.ways || {};
+  if (!d.ways[k]) {
+    const x = Object.assign(PXO_DEF(), d.pxo || {}),
+      fl = (on) => ({ on, type: x.type, order: x.order, f: x.f });
+    d.ways[k] = {
+      hp: k === 'hf' ? fl(true) : { on: false, type: 'LR', order: 4, f: 25 },
+      lp: k === 'lf' ? fl(true) : { on: false, type: 'LR', order: 4, f: 20000 },
+      peq: [],
+      gain: k === 'hf' ? +x.hfDb || 0 : 0,
+      inv: k === 'hf' && !!x.hfInv,
+      v: 2,
+    };
+  }
+  return d.ways[k];
+}
+/** the chain the DSP card edits: in bi-amp, the way picked on the crossover card (dspWay); else, and for Input, the
+ *  cabinet's own */
+let dspWay = 'in';
+function dspEdit() {
+  return biamp(design) && (dspWay === 'lf' || dspWay === 'hf') ? wayDsp(design, dspWay) : dspOf(design);
+}
+/** is a chain doing anything */
+const chainActive = (d) =>
+  !!(d && (d.hp.on || d.lp.on || d.peq.some((b) => b.on && b.g) || !!d.gain || !!d.inv || d.delay > 0));
 /** the two ways of a list of net drivers: indices of the low (woofer) way and the high way, and their names; null unless
  *  there are exactly two different drivers (the high one: a compression driver, else the one with the higher Fs) */
 function pxoWays(raws, des) {
@@ -37,7 +67,11 @@ function pxoWays(raws, des) {
   let [a, b] = [...g.values()];
   const hi = (q) => (q.cd || isCD(q.s) ? 1e9 : +q.s.Fs || 0);
   if (hi(a) > hi(b)) [a, b] = [b, a];
-  const nm = (q) => String(q.key).replace(/^[^:]*:/, '');
+  // (a compression driver's key names its horn too, "driver + horn": the driver alone)
+  const nm = (q) =>
+    String(q.key)
+      .replace(/^[^:]*:/, '')
+      .split(' + ')[0];
   return { lf: a.idx, hf: b.idx, lfName: nm(a), hfName: nm(b) };
 }
 /** one way alone at f: the other way's drivers not driven (their coils shorted by the amp) */
@@ -391,8 +425,50 @@ function sheetOn(s, t, f) {
 /** cabinet d at f, through its passive crossover when it has one on (else the plain solve), each driver's output through
  *  its spec sheet's correction */
 function solveCab(P, f, d, o) {
-  const N = pxoNet(P, d),
+  const N = biamp(d) ? null : pxoNet(P, d),
     G = sheetGroups(P, d);
+  const BW =
+    !N &&
+    biamp(d) &&
+    !P.net.series &&
+    pxoWays(
+      P.drivers.map((q) => q.raw),
+      d,
+    );
+  if (BW) {
+    // bi-amp: each way on its own, through its own chain, added (the model is linear)
+    const tOf = (idx) => (G.find((g) => g.idx.includes(idx[0])) || {}).t,
+      a = sheetOn(pxoSolveWay(P, f, BW.lf, o), tOf(BW.lf), f),
+      b = sheetOn(pxoSolveWay(P, f, BW.hf, o), tOf(BW.hf), f),
+      // (each way on its own amp channel, its level design.pxo.ampDb {lf, hf}: 0 dB or less)
+      pad = (k) => Math.pow(10, Math.min(0, +((d.pxo.ampDb || {})[k] || 0)) / 20),
+      Ha = HC.mul(HC.dspH(wayDsp(d, 'lf'), f), HC.cx(pad('lf'))),
+      Hb = HC.mul(HC.dspH(wayDsp(d, 'hf'), f), HC.cx(pad('hf'))),
+      eg = P.net.eg != null ? P.net.eg : 2.83,
+      mix = (p, q) => HC.add(HC.mul(p, Ha), HC.mul(q, Hb)),
+      Zin = pxoZ(a, BW.lf, eg); // (what the woofer's amp sees; the HF amp sees ZinHF)
+    return {
+      f,
+      p: a.p.map((v, i) => mix(v, b.p[i])),
+      Utot: mix(a.Utot, b.Utot),
+      pff: mix(a.pff, b.pff),
+      pff0: mix(a.pff0 || a.pff, b.pff0 || b.pff),
+      Zin,
+      ZinHF: pxoZ(b, BW.hf, eg),
+      Itot: HC.div(HC.cx(eg), Zin),
+      drv: a.drv.map((q, k) => {
+        const r = b.drv[k];
+        return { u: mix(q.u, r.u), i: mix(q.i, r.i), x: mix(q.x, r.x), pf: mix(q.pf, r.pf), pr: mix(q.pr, r.pr) };
+      }),
+      rad: a.rad.map((q, i) => {
+        const r = b.rad[i],
+          U = mix(q.U, r.U),
+          ra = HC.abs(q.U) > 0 ? q.W / HC.abs(q.U) ** 2 : HC.abs(r.U) > 0 ? r.W / HC.abs(r.U) ** 2 : 0;
+        return Object.assign({}, q, { U, p1: mix(q.p1, r.p1), W: HC.abs(U) ** 2 * ra });
+      }),
+      biamp: { Ha, Hb },
+    };
+  }
   if (!N) {
     if (G.length < 2 || !G.some((g) => g.t) || P.net.series)
       return sheetOn(HC.solveAt(P, f, o), G.length === 1 ? G[0].t : null, f);
@@ -520,7 +596,7 @@ function boxModesHtml() {
   return `<div class="tunebar"><span class="tunettl" title="Standing waves inside each chamber, from its inside size (c / 2d along one wall pair, and across two or three for the diagonal modes). In band: inside the band the box plays (below its low-pass; every one when there is no low-pass). Fiberglass, bracing and where the driver sits damp or shift them.">Box modes</span>${rows.join('')}</div>`;
 }
 function dspBarHtml() {
-  const d = dspOf(design);
+  const d = dspEdit(); // (in bi-amp, the way picked on the crossover card)
   const opt = (list, v) =>
     list.map(([k, l]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${l}</option>`).join('');
   const pass = (id, lab, fl) => `<div class="dspc ${fl.on ? 'on' : ''}" data-k="${id}">
@@ -541,26 +617,72 @@ function dspBarHtml() {
   return `<div class="dspbar" data-bar="dsp"><div class="dsphead"><span class="tunettl">DSP</span><button id="dspFlat" title="Set every PEQ band to 0 dB (the bands stay)">Flat EQ</button><button id="dspOff" title="Bypass every filter">Bypass all</button><label class="row note"><input type="checkbox" id="dspCurve" ${showDspCurve ? 'checked' : ''}> curve</label></div>
       <div class="dspgrid">${pxoCardHtml()}${pass('hp', 'HPF', d.hp)}${pass('lp', 'LPF', d.lp)}${align}${d.peq.map(band).join('')}${d.peq.length < 12 ? '<button class="peqadd" id="peqAdd" title="Add a parametric EQ band">+ Add PEQ</button>' : ''}</div></div>`;
 }
+/** bi-amp: the power way k gets, from the Power setting through its amp level and its chain (and the input's), pink
+ *  noise 20 Hz-20 kHz (equal power per octave: the mean of |H|^2 over log-spaced points) */
+function wayWatts(k) {
+  const x = design.pxo || {},
+    g = Math.pow(10, Math.min(0, +((x.ampDb || {})[k] || 0)) / 10),
+    F = FREQS.filter((f) => f >= 20 && f <= 20000),
+    ch = wayDsp(design, k),
+    inp = dspOf(design);
+  let s = 0;
+  for (const f of F) s += HC.abs(HC.mul(HC.dspH(ch, f), HC.dspH(inp, f))) ** 2;
+  const w = pw() * g * (F.length ? s / F.length : 1);
+  return w >= 100 ? w.toFixed(0) + ' W' : w >= 10 ? w.toFixed(1) + ' W' : w.toFixed(2) + ' W';
+}
 /** the passive crossover card: only for a cabinet with two different drivers */
 function pxoCardHtml() {
   const W = A && A.net ? pxoWays(A.net.drivers, design) : null;
   if (!W) return '';
   const x = Object.assign(PXO_DEF(), design.pxo || {}),
-    N = x.on && curP ? pxoNet(curP, design) : null,
+    bi = x.mode === 'biamp',
+    N = !bi && x.on && curP ? pxoNet(curP, design) : null,
     P = N ? pxoParts(N) : null;
+  const sw = `<span class="micseg pxomode" title="Passive: one amp channel into coils and capacitors. Bi-amp: each driver on its own amp channel, with its own DSP filters, EQ, delay and polarity.">${[
+    ['passive', 'Passive'],
+    ['biamp', 'Bi-amp'],
+  ]
+    .map(
+      ([k, l]) =>
+        `<button type="button" class="${(bi ? 'biamp' : 'passive') === k ? 'on' : ''}" data-xm="${k}">${l}</button>`,
+    )
+    .join('')}</span>`;
+  const best = `<button class="pxobest" data-x="best" title="Search the crossover frequency, HF level and polarity for the flattest sum on axis${bi ? ": sets the two ways' filters" : ''} (keeps the type and slope)">Find best</button>`;
+  if (bi) {
+    const way = (k, l) =>
+      `<button type="button" class="${dspWay === k ? 'on' : ''}" data-way="${k}" title="${k === 'in' ? 'The input: EQ for both ways together' : 'Its own amp channel'}">${esc(l)}</button>`;
+    return `<div class="dspc pxo on" data-k="pxo">
+      <div class="pxorow">${sw}${best}</div>
+      <div class="pxorow"><span class="micseg pxoway">${way('in', 'Input')}${way('lf', W.lfName)}${way('hf', W.hfName)}</span></div>
+      <div class="pxorow" title="Each driver's own amp channel: its level (0 dB or less)">Amp${[
+        ['lf', W.lfName],
+        ['hf', W.hfName],
+      ]
+        .map(
+          ([k, l]) =>
+            `<span class="dspf">${esc(l)}<input type="text" data-amp="${k}" value="${+(+((x.ampDb || {})[k] || 0)).toFixed(2)}">dB<span class="note" title="What this driver gets from the Power setting through its level, filters and EQ (and the input's), as the average over 20 Hz-20 kHz of pink noise">≈ ${wayWatts(k)}</span></span>`,
+        )
+        .join('')}</div></div>`;
+  }
   const pv = (q) => `${q.what} ${q.value < 10 ? q.value.toFixed(2) : q.value.toFixed(1)} ${q.unit} ${q.where}`;
   const opt = (list, v) =>
     list.map(([k, l]) => `<option value="${k}" ${String(k) === String(v) ? 'selected' : ''}>${l}</option>`).join('');
+  // the parts (one line per driver, then what is across them): on hover, not in the card
+  const parts = P
+    ? [
+        `${W.lfName}: ${P.lf.map(pv).join(' → ')}${N.zob ? ` · Zobel ${N.zob.R.toFixed(2)} Ω + ${(N.zob.C * 1e6).toFixed(2)} µF` : ''}`,
+        `${W.hfName}: ${P.hf.map(pv).join(' → ')}${N.Rs ? ` → L-pad ${N.Rs.toFixed(2)} Ω series, ${N.Rp.toFixed(2)} Ω shunt` : ''}${N.inv ? ' · wired inverted' : ''}${N.trap ? ` · trap (${N.trap.f0.toFixed(0)} Hz) ${N.trap.R.toFixed(2)} Ω + ${(N.trap.L * 1000).toFixed(2)} mH + ${(N.trap.C * 1e6).toFixed(1)} µF` : ''}${N.trapNone ? ` · no impedance peak below ${(2 * x.f).toFixed(0)} Hz for a trap` : ''}`,
+      ].join('\n')
+    : '';
   return `<div class="dspc pxo ${x.on ? 'on' : ''}" data-k="pxo" title="A passive crossover built from real coils and capacitors: one amp input feeding both drivers, each through a network fitted to its own impedance. Off: both drivers get the whole signal.">
-      <label class="row"><input type="checkbox" data-x="on" ${x.on ? 'checked' : ''}><b>Passive crossover</b></label>
-      <select data-x="type">${opt(
+      <div class="pxorow">${sw}<label class="row" title="${esc(parts || 'Coils and capacitors fitted to each driver: on hover once it is on')}"><input type="checkbox" data-x="on" ${x.on ? 'checked' : ''}><b>Passive crossover</b></label>${best}</div>
+      <div class="pxorow"><select data-x="type">${opt(
         [
           ['LR', 'Linkwitz-Riley'],
           ['BW', 'Butterworth'],
         ],
         x.type,
-      )}</select>
-      <select data-x="order">${opt(
+      )}</select><select data-x="order">${opt(
         [
           [2, '12 dB/oct'],
           [4, '24 dB/oct'],
@@ -568,14 +690,9 @@ function pxoCardHtml() {
           [8, '48 dB/oct'],
         ],
         x.order,
-      )}</select>
-      <span class="dspf"><input type="text" data-x="f" value="${x.f}">Hz</span>
-      <span class="dspf" title="The HF driver's level: an L-pad (0 dB or less; a passive network can't add level)">HF<input type="text" data-x="hfDb" value="${+(+x.hfDb).toFixed(2)}">dB</span>
-      <label class="row" title="Swap the HF driver's wires"><input type="checkbox" data-x="hfInv" ${x.hfInv ? 'checked' : ''}>HF inverted</label>
-      <label class="row" title="A Zobel (series resistor and capacitor) across the woofer, cancelling its voice coil's rising impedance so its low-pass sees a near-plain resistor"><input type="checkbox" data-x="zobel" ${x.zobel ? 'checked' : ''}>Zobel</label>
-      <label class="row" title="A resonance trap (series resistor, coil and capacitor) across the HF driver, flattening its impedance peak at resonance (a compression driver's, below about twice the crossover) so its high-pass sees a near-plain resistor"><input type="checkbox" data-x="trap" ${x.trap ? 'checked' : ''}>Resonance trap</label>
-      <button data-x="best" title="Search the crossover frequency, HF level and polarity for the flattest sum on axis (keeps the type and slope)">Find best</button>
-      <div class="note pxoparts">${P ? `<b>${esc(W.lfName)}</b> ${P.lf.map(pv).join(' → ')} &nbsp;·&nbsp; <b>${esc(W.hfName)}</b> ${P.hf.map(pv).join(' → ')}${N.Rs ? ` → L-pad ${N.Rs.toFixed(2)} Ω series, ${N.Rp.toFixed(2)} Ω shunt` : ''}${N.inv ? ' · HF wired inverted' : ''}${N.zob ? ` · Zobel across ${esc(W.lfName)}: ${N.zob.R.toFixed(2)} Ω + ${(N.zob.C * 1e6).toFixed(2)} µF` : ''}${N.trap ? ` · trap across ${esc(W.hfName)} (${N.trap.f0.toFixed(0)} Hz): ${N.trap.R.toFixed(2)} Ω + ${(N.trap.L * 1000).toFixed(2)} mH + ${(N.trap.C * 1e6).toFixed(1)} µF` : ''}${N.trapNone ? ` · no impedance peak below ${(2 * x.f).toFixed(0)} Hz for a trap` : ''}` : `${esc(W.lfName)} + ${esc(W.hfName)} in this cabinet: ${x.on ? 'fitting…' : 'off, both get the whole signal.'}`}</div></div>`;
+      )}</select><span class="dspf"><input type="text" data-x="f" value="${x.f}">Hz</span><span class="dspf" title="The HF driver's level: an L-pad (0 dB or less; a passive network can't add level)">HF<input type="text" data-x="hfDb" value="${+(+x.hfDb).toFixed(2)}">dB</span></div>
+      <div class="pxorow"><label class="row" title="Swap the HF driver's wires"><input type="checkbox" data-x="hfInv" ${x.hfInv ? 'checked' : ''}>HF inverted</label><label class="row" title="A Zobel (series resistor and capacitor) across the woofer, cancelling its voice coil's rising impedance so its low-pass sees a near-plain resistor"><input type="checkbox" data-x="zobel" ${x.zobel ? 'checked' : ''}>Zobel</label><label class="row" title="A resonance trap (series resistor, coil and capacitor) across the HF driver, flattening its impedance peak at resonance (a compression driver's, below about twice the crossover) so its high-pass sees a near-plain resistor"><input type="checkbox" data-x="trap" ${x.trap ? 'checked' : ''}>Resonance trap</label></div>
+      ${x.on && !P ? '<div class="note pxoparts">Fitting…</div>' : ''}</div>`;
 }
 /** Find best: the flattest on-axis sum (1/6-octave smoothed, 2.5 octaves around the crossover), searching the crossover
  *  frequency (1/6 then 1/24 octave), the HF level (0 to -24 dB) and polarity, keeping the type and slope */
@@ -588,6 +705,10 @@ function pxoFindBest() {
   if (!W) return;
   const x0 = Object.assign(PXO_DEF(), design.pxo || {}),
     F = FREQS.filter((f) => f >= 100 && f <= 20000);
+  // (no lower than the HF driver's horn plays: its cutoff, for a compression driver)
+  const hfD = design.drivers.find((q) => q.id === (curP.drivers[W.hf[0]] || {}).raw?.id),
+    hn = hfD && hornFor(hfD),
+    fMin = Math.max(200, (hn && hn.fLow) || 0);
   const La = F.map((f) => pxoSolveWay(curP, f, W.lf).pff),
     Hb = F.map((f) => pxoSolveWay(curP, f, W.hf).pff);
   let fx = 1600,
@@ -610,8 +731,13 @@ function pxoFindBest() {
       p2 = [];
     F.forEach((f, i) => {
       if (f < a0 / 1.06 || f > a1 * 1.06) return;
-      const a = HC.mul(La[i], HC.dspH({ lp: { on: true, type: x.type, order: n, f: x.f } }, f)),
-        b = HC.scl(HC.mul(Hb[i], HC.dspH({ hp: { on: true, type: x.type, order: n, f: x.f } }, f)), sg * gl),
+      // (x.tau, bi-amp: ms of delay on the woofer's channel, or on the HF's when negative)
+      const tau = x.tau || 0,
+        a = HC.mul(La[i], HC.dspH({ lp: { on: true, type: x.type, order: n, f: x.f }, delay: tau > 0 ? tau : 0 }, f)),
+        b = HC.scl(
+          HC.mul(Hb[i], HC.dspH({ hp: { on: true, type: x.type, order: n, f: x.f }, delay: tau < 0 ? -tau : 0 }, f)),
+          sg * gl,
+        ),
         m = HC.abs(HC.add(a, b));
       ii.push(f);
       p2.push(m * m);
@@ -637,7 +763,7 @@ function pxoFindBest() {
   let out = null;
   for (let k = -12; k <= 12; k++) {
     const f = Math.round(fx * Math.pow(2, k / 6));
-    if (f < 200 || f > 10000) continue;
+    if (f < fMin || f > 10000) continue;
     for (const inv of [false, true])
       for (let g = -24; g <= 0; g += 1) {
         const x = Object.assign({}, x0, { f, hfDb: g, hfInv: inv }),
@@ -652,18 +778,84 @@ function pxoFindBest() {
   const x1 = out.x;
   for (let k = -4; k <= 4; k++)
     for (let g = -1; g <= 1; g += 0.25) {
-      const y = Object.assign({}, x1, { f: Math.round(x1.f * Math.pow(2, k / 24)), hfDb: Math.min(0, x1.hfDb + g) }),
+      const y = Object.assign({}, x1, {
+          f: Math.max(fMin, Math.round(x1.f * Math.pow(2, k / 24))),
+          hfDb: Math.min(0, x1.hfDb + g),
+        }),
         c = cost(y);
       if (c < out.c) out = { c, x: y };
     }
+  if (biamp(design)) {
+    // bi-amp: a delay on one channel too, to line the two ways up in time (the HF's horn and the woofer's setback),
+    // then the frequency and level again around it
+    // (under half a cycle at the crossover either way: a whole cycle later only looks lined up)
+    const lim = (f) => Math.min(1, 450 / f);
+    let o2 = out;
+    for (let tau = -lim(out.x.f); tau <= lim(out.x.f) + 1e-4; tau += 0.01)
+      for (const inv of [false, true]) {
+        const y = Object.assign({}, out.x, { tau: +tau.toFixed(2), hfInv: inv }),
+          c = cost(y);
+        if (c < o2.c) o2 = { c, x: y };
+      }
+    out = o2;
+    for (let k = -4; k <= 4; k++)
+      for (let g = -1; g <= 1; g += 0.25)
+        for (let dt = -0.04; dt <= 0.0401; dt += 0.01) {
+          const y = Object.assign({}, out.x, {
+              f: Math.max(fMin, Math.round(out.x.f * Math.pow(2, k / 24))),
+              hfDb: Math.min(0, out.x.hfDb + g),
+              tau: +((out.x.tau || 0) + dt).toFixed(2),
+            }),
+            c = Math.abs(y.tau) > lim(y.f) ? Infinity : cost(y);
+          if (c < out.c) out = { c, x: y };
+        }
+  }
   commit();
-  design.pxo = Object.assign(out.x, { on: true, hfDb: Math.round(out.x.hfDb * 4) / 4 });
+  if (biamp(design)) {
+    // bi-amp: the woofer's low-pass and the HF's high-pass there, the HF's level and polarity on its own channel
+    const x = out.x,
+      fl = { on: true, type: x.type, order: x.order, f: x.f },
+      lf = wayDsp(design, 'lf'),
+      hf = wayDsp(design, 'hf');
+    lf.lp = { ...fl };
+    hf.hp = { ...fl };
+    hf.gain = Math.round(x.hfDb * 4) / 4;
+    hf.inv = !!x.hfInv;
+    lf.delay = x.tau > 0 ? +x.tau.toFixed(2) : 0;
+    hf.delay = x.tau < 0 ? +(-x.tau).toFixed(2) : 0;
+    design.pxo = Object.assign(design.pxo || PXO_DEF(), { f: x.f, hfDb: hf.gain, hfInv: hf.inv });
+  } else design.pxo = Object.assign(out.x, { on: true, hfDb: Math.round(out.x.hfDb * 4) / 4 });
   changed();
   flash(
-    `Crossover: ${out.x.type === 'LR' ? 'Linkwitz-Riley' : 'Butterworth'} ${out.x.order * 6} dB/oct at ${out.x.f} Hz, HF ${out.x.hfDb} dB${out.x.hfInv ? ', HF inverted' : ''} (flattest on axis: ${out.c.toFixed(2)} dB rms spread).`,
+    `Crossover: ${out.x.type === 'LR' ? 'Linkwitz-Riley' : 'Butterworth'} ${out.x.order * 6} dB/oct at ${out.x.f} Hz, HF ${out.x.hfDb} dB${out.x.hfInv ? ', HF inverted' : ''}${out.x.tau ? `, ${out.x.tau > 0 ? 'woofer' : 'HF'} delayed ${Math.abs(out.x.tau).toFixed(2)} ms` : ''} (flattest on axis: ${out.c.toFixed(2)} dB rms spread).`,
   );
 }
 function bindPxo() {
+  document.querySelectorAll('.dspc.pxo [data-xm]').forEach((b) => {
+    b.onclick = () => {
+      commit();
+      const x = design.pxo || (design.pxo = PXO_DEF());
+      x.mode = b.dataset.xm;
+      if (x.mode !== 'biamp') dspWay = 'in';
+      changed();
+    };
+  });
+  document.querySelectorAll('.dspc.pxo [data-amp]').forEach((el) => {
+    el.onchange = () => {
+      const v = parseFloat(el.value);
+      if (!isFinite(v)) return refreshLegend();
+      commit();
+      const x = design.pxo || (design.pxo = PXO_DEF());
+      x.ampDb = Object.assign({}, x.ampDb, { [el.dataset.amp]: +clamp(v, -60, 0).toFixed(2) });
+      changed();
+    };
+  });
+  document.querySelectorAll('.dspc.pxo [data-way]').forEach((b) => {
+    b.onclick = () => {
+      dspWay = b.dataset.way;
+      refreshSide();
+    };
+  });
   document.querySelectorAll('.dspc.pxo [data-x]').forEach((el) => {
     const k = el.dataset.x;
     if (k === 'best') {
@@ -699,6 +891,8 @@ function bindPxo() {
   });
 }
 function dspChanged() {
+  // (a bi-amped way's own chain is inside the solve: solved again; the input is applied after it)
+  if (biamp(design) && dspWay !== 'in') return changed();
   applyDsp();
   refreshSide();
   clearTimeout(saveTimer);
@@ -712,7 +906,7 @@ function bindDspBar() {
   document.querySelectorAll('.dspc').forEach((card) =>
     card.querySelectorAll('[data-f]').forEach((el) => {
       el.onchange = () => {
-        const d = dspOf(design),
+        const d = dspEdit(),
           k = card.dataset.k,
           o = k === 'peq' ? d.peq[+card.dataset.i] : d[k],
           f = el.dataset.f;
@@ -782,7 +976,7 @@ function bindDspBar() {
     $('peqAdd').onclick = () => {
       // a new band, at a frequency no other band uses yet
       commit();
-      const d = dspOf(design),
+      const d = dspEdit(),
         used = new Set(d.peq.map((b) => b.f)),
         f = [50, 40, 63, 32, 80, 25, 100, 125].find((q) => !used.has(q)) || 50;
       d.peq.push({ on: true, type: 'pk', f, g: 0, q: 2 });
@@ -791,14 +985,14 @@ function bindDspBar() {
   document.querySelectorAll('.dspc .peqdel').forEach((b) => {
     b.onclick = () => {
       commit();
-      dspOf(design).peq.splice(+b.dataset.del, 1);
+      dspEdit().peq.splice(+b.dataset.del, 1);
       dspChanged();
     };
   });
   if ($('dspFlat'))
     $('dspFlat').onclick = () => {
       commit();
-      dspOf(design).peq.forEach((b) => {
+      dspEdit().peq.forEach((b) => {
         b.g = 0;
       });
       dspChanged();
@@ -806,7 +1000,7 @@ function bindDspBar() {
   if ($('dspOff'))
     $('dspOff').onclick = () => {
       commit();
-      const d = dspOf(design);
+      const d = dspEdit();
       d.hp.on = d.lp.on = false;
       d.peq.forEach((b) => {
         b.on = false;
@@ -960,16 +1154,16 @@ function refreshLegend() {
       parts[pi] = parts[pi].replace('<span class="pwrslot"></span>', `<span class="pwrtools">${moved.join('')}</span>`);
     }
   }
-  if (tab === 'spl' && appMode() === 'room')
-    // listening (Play, the source, the curve, the volume, the output): Room mode only
+  if (tab === 'spl' && appMode() !== 'cabinet')
+    // listening (Play, the source, the curve, the volume, the output): System mode only
     parts.push(
-      `<span class="row noise" title="Play through one of the curves, on your sound card. Pink noise: a flat response sounds like plain pink noise. Tab audio: share a browser tab with its sound (Chrome or Edge mute the tab itself). In: an audio input, such as a virtual cable carrying everything this computer plays. An NPC's &quot;both ears (stereo)&quot; plays its left ear in your left channel and its right ear in your right (use headphones). Only the curve's shape is applied; Volume sets the level. It follows the curve as it changes."><button id="noiseBtn" class="${NZ && NZ.on ? 'on' : ''}" aria-pressed="${!!(NZ && NZ.on)}">${NZ && NZ.on ? '■ Stop' : '▶ Play'}</button><select id="noiseSrc" aria-label="What to play">${NZ ? noiseSrcHtml() : ''}</select>${appMode() === 'room' ? `<label class="row" title="Room reverb: play through the room's own impulse response (every reflection at its own time, each ear's own arrival times, the left speakers playing the left channel, and the reverberant tail), not just the curve's tone. A curve with no room (a cabinet, the stack) plays through the system's full response, its timing included. It takes a moment to work out (the GPU does the room); the curve's plain filter plays until then."><input type="checkbox" id="noiseAcc" ${NZ && NZ.acc ? 'checked' : ''}>Room</label>` : ''}<span class="note" id="noiseStat">${NZ && NZ.stat ? NZ.stat : ''}</span><select id="noiseSel" aria-label="Curve it plays through"></select><span class="sl noisesl"><span class="rw"><input type="range" id="noiseVol" min="-48" max="${NZ && NZ.mode !== 'noise' ? 12 : 0}" step="1" value="${NZ ? (NZ.mode !== 'noise' ? NZ.lvol : NZ.vol) : -18}" aria-label="Volume (dB)"></span></span>${NZ ? noiseOutHtml() : ''}</span>`,
+      `<span class="row noise" title="Play through one of the curves, on your sound card. Pink noise: a flat response sounds like plain pink noise. Tab audio: share a browser tab with its sound (Chrome or Edge mute the tab itself). In: an audio input, such as a virtual cable carrying everything this computer plays. An NPC's &quot;both ears (stereo)&quot; plays its left ear in your left channel and its right ear in your right (use headphones). Only the curve's shape is applied; Volume sets the level. It follows the curve as it changes."><button id="noiseBtn" class="${NZ && NZ.on ? 'on' : ''}" aria-pressed="${!!(NZ && NZ.on)}">${NZ && NZ.on ? '■ Stop' : '▶ Play'}</button><select id="noiseSrc" aria-label="What to play">${NZ ? noiseSrcHtml() : ''}</select>${appMode() !== 'cabinet' ? `<label class="row" title="Room reverb: play through the room's own impulse response (every reflection at its own time, each ear's own arrival times, the left speakers playing the left channel, and the reverberant tail), not just the curve's tone. A curve with no room (a cabinet, the stack) plays through the system's full response, its timing included. It takes a moment to work out (the GPU does the room); the curve's plain filter plays until then."><input type="checkbox" id="noiseAcc" ${NZ && NZ.acc ? 'checked' : ''}>Room</label>` : ''}<span class="note" id="noiseStat">${NZ && NZ.stat ? NZ.stat : ''}</span><select id="noiseSel" aria-label="Curve it plays through"></select><span class="sl noisesl"><span class="rw"><input type="range" id="noiseVol" min="-48" max="${NZ && NZ.mode !== 'noise' ? 12 : 0}" step="1" value="${NZ ? (NZ.mode !== 'noise' ? NZ.lvol : NZ.vol) : -18}" aria-label="Volume (dB)"></span></span>${NZ ? noiseOutHtml() : ''}</span>`,
     );
   const dspTabs = ['spl', 'exc', 'gd', 'step', 'decay', 'vel'];
   const lower = []; // DSP bar and target live at the top of the scrolling part of the panel
   {
     // the Mic and DSP panels (each only while ticked in the View menu; each has its own tab in the Properties editor)
-    const mic = UI.showMic && (R || proj.cabs.length > 1) && tab === 'spl' ? micBarHtml() : '',
+    const mic = UI.showMic && (R || proj.cabs.length > 1) ? micBarHtml() : '',
       dsp = UI.showDsp && R && dspTabs.includes(tab) ? dspBarHtml() : '';
     if (mic) lower.push(mic);
     if (dsp) lower.push(dsp);
@@ -1005,11 +1199,14 @@ function refreshLegend() {
       drawChart();
     };
   });
-  const shown = npcSel() ? [npcBarHtml()] : panSel() ? [panelPropsHtml(), posBarHtml()] : lower;
+  // (a room panel or NPC picked: its own sections, marked, go to the Properties tab; the DSP and Mic stay in theirs)
+  const pick = npcSel() ? [npcBarHtml()] : panSel() ? [panelPropsHtml(), posBarHtml()] : [];
   if (!roomHold) {
     // the copies of these sections shown in the Properties editor are the old ones now: they go, the new ones go there
     document.querySelectorAll('#propsEd [data-home="legend2"]').forEach((e) => e.remove());
-    $('legend2').innerHTML = shown.join('');
+    $('legend2').innerHTML = pick.join('');
+    for (const e of $('legend2').children) e.dataset.pick = '1';
+    $('legend2').insertAdjacentHTML('beforeend', lower.join(''));
   } // a room slider in the hand: leave the bar as it is
   if ($('tgCur'))
     $('tgCur').onclick = () => {

@@ -425,7 +425,7 @@ try {
   }
   let n = 0;
   for (const d of lib) {
-    if (d.type === 'cd') continue;
+    if (d.type === 'cd' || d.type === 'coax') continue;
     const c =
       exact.get(`${d.b}|${base(d.m)}`) ||
       fuzzy.get(`${bnorm(d.b)}|${mnorm(d.b, d.m)}`) ||

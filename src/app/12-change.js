@@ -248,13 +248,36 @@ function saveProject() {
     }),
   );
 }
+/** Cabinet mode: the cabinet's lowest point at 0, its middle front to back at 0 (and across, in 3-D: scene3d). Its boards moved up or down to it, and its copies' Up the other
+ *  way, so it stands where it did in System mode. */
+function floorCab(d) {
+  const b = boxOf(d);
+  if (!b) return;
+  // (and its middle, front to back, at 0)
+  const y0 = b.y0,
+    x0 = Math.round(((b.x0 + b.x1) / 2) * 100) / 100;
+  if (Math.abs(y0) < 0.05 && Math.abs(x0) < 0.05) return;
+  shiftDesign(d, -x0, -y0);
+  for (const q of ownPlaces(d)) {
+    q.y = Math.round(((+q.y || 0) + y0) * 100) / 100;
+    q.x = Math.round(((+q.x || 0) + x0) * 100) / 100;
+  }
+  if (d.pendingPlace) {
+    d.pendingPlace.y = (+d.pendingPlace.y || 0) + y0;
+    d.pendingPlace.x = (+d.pendingPlace.x || 0) + x0;
+  }
+}
 function changed() {
   if (VIEW) return void (VIEW.want.changed = true); // (a flat view's boards: after they are written back)
   sliding = false;
   syncArcsIn(design);
   syncDrivers();
+  if (appMode() === 'cabinet') floorCab(design);
   try {
     carryFlatJoints(); // (a side panel run on past a rabbeted board: that corner a dado now)
+  } catch (e) {}
+  try {
+    carryFills(); // (a fill goes with its cabinet when that is moved)
   } catch (e) {}
   regenAutoPaths();
   analyse();

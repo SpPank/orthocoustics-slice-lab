@@ -299,7 +299,27 @@
         Pmax: t.Pmax || 0,
         adv: t.adv,
       };
-      if (t.type === 'cd') o.cd = { Vtc: t.Vtc || 0, exit: t.Exit || 25, exitL: t.ExitL || 0 };
+      if (t.type === 'cd' || t.type === 'coax')
+        o.cd = { Vtc: t.Vtc || 0, exit: t.Exit || 25, exitL: t.ExitL || 0, exitIn: t.ExitIn || 0 };
+      // a coaxial compression driver (type 'coax'): the set above is its midrange unit; t.hf is its high-frequency
+      // unit, a second diaphragm and coil into the same exit, and t.xo the crossover between the two
+      if (t.type === 'coax' && t.hf && t.hf.Mmd > 0 && t.hf.Cms > 0 && t.hf.Bl > 0 && t.hf.Rms > 0) {
+        const h = t.hf;
+        o.hf = {
+          Sd: h.Sd,
+          Bl: h.Bl,
+          Cms: h.Cms,
+          Rms: h.Rms,
+          Mmd: h.Mmd,
+          Le: h.Le || 0,
+          Re: h.Re,
+          Xmax: h.Xmax || 0,
+          Pmax: h.Pmax || 0,
+          adv: h.adv,
+          cd: { Vtc: h.Vtc || 0, exit: t.Exit || 25, exitL: h.ExitL || 0, exitIn: h.ExitIn || 0 },
+        };
+        o.xo = t.xo || null;
+      }
       return o;
     }
     const Sd = t.Sd / 1e4,
@@ -426,7 +446,15 @@
     for (const c of chambers) if (c.fill && c.fill.R > 0) fillR.set(c.ni, (fillR.get(c.ni) || 0) + c.fill.R);
     const radiators = (net.radiators || []).map((r) => ({ ...r, ni: idx.get(r.node) }));
     for (const o of drivers) {
-      if (o.fAir) radiators.push({ ni: o.fi, S: o.c.Sd, label: 'driver front', sign: 1, did: o.raw.id });
+      if (o.fAir)
+        radiators.push({
+          ni: o.fi,
+          S: o.c.Sd,
+          label: 'driver front',
+          sign: 1,
+          did: o.raw.id,
+          setback: o.raw.setback || 0, // (mm behind the baffle face its cone sounds from: its sound leaves later)
+        });
       if (o.rAir) radiators.push({ ni: o.ri, S: o.c.Sd, label: 'driver rear', sign: 1, did: o.raw.id });
     }
     const lumped = (net.lumped || []).map((l) => ({ ...l, ai: idx.get(l.a), bi: l.b === 'gnd' ? -1 : idx.get(l.b) }));
@@ -482,7 +510,8 @@
     const m = net.space || 1;
     // series wiring (net.series): every driven coil carries the one amp current I, an extra unknown after the
     // pressures; parallel (the default): each coil sees the amp's voltage on its own
-    const ser = !!net.series && P.drivers.filter((o) => o.raw.drive !== 0).length > 1,
+    const ser =
+        !!net.series && !P.drivers.some((o) => o.raw.xo) && P.drivers.filter((o) => o.raw.drive !== 0).length > 1,
       NS = ser ? N + 1 : N;
     const A = Array.from({ length: NS }, () => Array.from({ length: NS }, () => cx(0)));
     const b = Array.from({ length: NS }, () => cx(0));
@@ -566,8 +595,11 @@
       }
       const Ze = add(cx(net.rg || 0), voiceCoilZ(c, w));
       const Zmt = add(Zm, div(cx(c.Bl * c.Bl), Ze));
-      const eg1 = eg * (o.raw.drive != null ? o.raw.drive : 1); // drive: 0 = not driven (coil shorted by the amp), for one way of a multi-way box
-      const Is = div(cx(c.Sd * c.Bl * eg1), mul(Ze, Zmt));
+      // drive: 0 = not driven (coil shorted by the amp), for one way of a multi-way box. A coaxial's unit (raw.xo, raw.unit)
+      // gets the amp's voltage through its side of the driver's own crossover
+      const eg0 = eg * (o.raw.drive != null ? o.raw.drive : 1),
+        eg1 = o.raw.xo ? scl(coaxH(o.raw.xo, o.raw.unit, f), eg0) : cx(eg0);
+      const Is = div(scl(eg1, c.Sd * c.Bl), mul(Ze, Zmt));
       const Yd = div(cx(c.Sd * c.Sd), Zmt);
       addY(o.fi, o.fi, Yd);
       addY(o.ri, o.ri, Yd);
@@ -588,8 +620,8 @@
         const u = div(sub(scl(p[N], c.Bl), scl(dp, c.Sd)), dstate[k].Zm); // cone velocity, from the shared current
         return { u, i: p[N], x: div(u, cx(0, w)), pf: p[o.fi], pr: p[o.ri] };
       }
-      const u = div(sub(div(cx(c.Bl * eg1), Ze), scl(dp, c.Sd)), Zmt); // cone velocity
-      const i = div(sub(cx(eg1), scl(u, c.Bl)), Ze);
+      const u = div(sub(div(scl(eg1, c.Bl), Ze), scl(dp, c.Sd)), Zmt); // cone velocity
+      const i = div(sub(eg1, scl(u, c.Bl)), Ze);
       Itot = add(Itot, i);
       return { u, i, x: div(u, cx(0, w)), pf: p[o.fi], pr: p[o.ri] };
     });
@@ -603,7 +635,9 @@
       const U = div(p[r.ni], serZ[i]);
       Utot = add(Utot, U);
       // monopole pressure of this radiator (rms if eg is rms)
-      const pm = scl(mul(cx(0, w * air.rho), U), 1 / (Omega * dist));
+      let pm = scl(mul(cx(0, w * air.rho), U), 1 / (Omega * dist));
+      // (a cone set back behind the baffle face: its sound reaches the listener that much later)
+      if (r.setback > 0) pm = mul(pm, cexp(cx(0, (-w * r.setback) / 1000 / air.c)));
       pmono = add(pmono, pm);
       // Hornresp "power response": scale so |p|^2 = rho c W / (Omega r^2), W = |U|^2 Re(Zrad)
       const p1 = net.splMode === 'pressure' ? pm : scl(pm, Math.sqrt(Math.max(0, radZ[i].r) / Rlf));
@@ -762,6 +796,18 @@
     return H;
   }
 
+  /** a coaxial driver's own crossover, one unit's side of it. xo = { f, type: 'LR' | 'BW' | 'BS', order, hfDb, hfInv,
+   *  off }: the midrange unit ('mf') low-passed at f, the high-frequency unit ('hf') high-passed there with its level
+   *  and polarity. Ideal filters (what an active crossover, or a well-made passive one, gives each coil). */
+  function coaxH(xo, unit, f) {
+    if (!xo || xo.off || !(xo.f > 0)) return cx(1);
+    const fl = { type: xo.type || 'LR', order: xo.order || 4, f: xo.f };
+    if (unit !== 'hf') return passH(fl, f, false);
+    let H = passH(fl, f, true);
+    if (xo.hfDb) H = scl(H, Math.pow(10, xo.hfDb / 20));
+    return xo.hfInv ? scl(H, -1) : H;
+  }
+
   root.HornCore = {
     AIR,
     cx,
@@ -792,6 +838,7 @@
     struveH1,
     protoPoles,
     dspH,
+    coaxH,
   };
 })(
   typeof module !== 'undefined' && module.exports

@@ -11,6 +11,7 @@ function closeCtx() {
   }
 }
 function setMount(d, style) {
+  if (!mountsOf(d.key).includes(style || 'front')) style = 'front'; // (not one this kind of driver can have)
   commit();
   const prev = d.mountStyle;
   d.mountStyle = style === 'rear' || style === 'flush' || style === 'rflush' ? style : undefined;
@@ -125,16 +126,17 @@ function openDriverMenu(d, sx, sy) {
   closeCtx();
   const spec = specOf(d.key) || {},
     m = d.mountStyle || 'front';
-  const opts = [
-    ['front', 'Front mount · flange on the face the cone fires from', m === 'front'],
-    ['flush', 'Flush mount · flange set into the baffle, level with its face', m === 'flush'],
-    ['rflush', 'Rear flush mount · fitted from inside, flange set into the back face', m === 'rflush'],
-    ['rear', 'Rear mount · fitted from inside, fires through the cutout', m === 'rear'],
-    ['flip', 'Basket to the other side of the board (F)', false],
-    ['iso', 'Duplicate (isobarik)', false],
-    ['along', 'Duplicate (orthogonal)', false],
-    ['del', 'Delete', false],
-  ];
+  const can = mountsOf(d.key),
+    opts = [
+      ['front', 'Front mount · flange on the face the cone fires from', m === 'front'],
+      ['flush', 'Flush mount · flange set into the baffle, level with its face', m === 'flush'],
+      ['rflush', 'Rear flush mount · fitted from inside, flange set into the back face', m === 'rflush'],
+      ['rear', 'Rear mount · fitted from inside, fires through the cutout', m === 'rear'],
+      ['flip', 'Basket to the other side of the board (F)', false],
+      ['iso', 'Duplicate (isobarik)', false],
+      ['along', 'Duplicate (orthogonal)', false],
+      ['del', 'Delete', false],
+    ].filter(([v]) => !MOUNT_NAMES[v] || can.includes(v));
   const why = dupBlocked(d);
   ctxEl = document.createElement('div');
   ctxEl.className = 'ctxmenu';
@@ -751,6 +753,8 @@ window.addEventListener('keydown', (e) => {
     doRedo();
     return;
   }
+  // (System mode: the cabinets aren't edited here; undo / redo of a move only)
+  if (appMode() !== 'cabinet' && k !== 'Escape' && keyOf('fit') !== k.toUpperCase()) return;
   if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'd') {
     e.preventDefault();
     inActiveView(() => duplicate()); // (Delete, F, the arrows and this: on the active viewport's drawing, 32-flat-views.js)

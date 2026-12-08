@@ -674,6 +674,10 @@ function report() {
       `  Sd = ${h.Sd.toFixed(2)} cm²  Bl = ${h.Bl.toFixed(2)}  Cms = ${h.Cms.toExponential(2)}  Rms = ${h.Rms.toFixed(2)}  Mmd = ${h.Mmd.toFixed(2)} g  Le = ${h.Le.toFixed(2)} mH  Re = ${h.Re.toFixed(2)}`,
       `  front → ${d.front}   rear → ${d.rear}`,
     );
+    if (h.hf)
+      L.push(
+        `  (a coaxial: this is its midrange unit. Its HF unit, which Hornresp has no place for: Sd = ${h.hf.Sd} cm²  Bl = ${h.hf.Bl}  Cms = ${h.hf.Cms.toExponential(2)}  Rms = ${h.hf.Rms}  Mmd = ${h.hf.Mmd} g  Le = ${h.hf.Le} mH  Re = ${h.hf.Re}  Vtc = ${h.hf.cd.Vtc} cm³)`,
+      );
     if (h.cd) {
       // a compression driver: its front chamber, exit and horn, as Hornresp takes them
       const di = A.driverInfo.find((q) => q.d.id === d.id),

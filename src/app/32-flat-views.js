@@ -328,6 +328,7 @@ function flatParts(fv) {
 }
 /** frame the flat view's drawing */
 function flatFit() {
+  if (appMode() !== 'cabinet') return sysFlatFit(); // (System and Room: every cabinet, 34-system-flat.js)
   const { boards, sides } = flatParts(flatView()),
     all = boards.concat(sides);
   if (!all.length) return fitBox(-300, 300, -300, 300);
@@ -1609,7 +1610,8 @@ function viewEnd() {
     cv.addEventListener(
       type,
       (e) => {
-        if (!flatView() || VIEW || own(e)) return;
+        // (System mode: nothing is edited on the view's boards; a click picks or moves a whole cabinet)
+        if (!flatView() || VIEW || appMode() !== 'cabinet' || own(e)) return;
         if (!drag || !viewGest || viewGest.fv !== flatView()) viewGest = viewStart(flatView());
         viewBegin(viewGest);
       },
@@ -2044,6 +2046,7 @@ function meshCut(t, k, s, to) {
 function sectionCuts() {
   const fv = flatView(),
     key = JSON.stringify([
+      appMode(), // (the model as that mode shows it)
       design.panels,
       design.drivers,
       design.tubes,
@@ -2712,11 +2715,12 @@ function carryFlatJoints() {
     if (!st || !st.joints) continue;
     let vd;
     HG.computeJoints(design);
+    const keepSO = SLICE_OFF; // (as it was: this can run inside a section's own build)
     SLICE_OFF = true;
     try {
       vd = viewDesign(fv);
     } finally {
-      SLICE_OFF = false;
+      SLICE_OFF = keepSO;
     }
     const js = HG.computeJoints(vd),
       keys = new Set(js.map((j) => j.key)),

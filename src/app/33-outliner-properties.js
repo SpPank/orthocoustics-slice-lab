@@ -152,14 +152,14 @@ function outlineGroups() {
     ],
   ].filter((g) => g[3].length);
 }
-/** the project as rows: System > its cabinets > (the one being edited) its objects by kind; in Room mode the room's
+/** the project as rows: System > its cabinets > (the one being edited) its objects by kind; in System mode the room's
  *  panels and NPC mics as well */
 function outlineRows() {
   const rows = [],
-    q = olQuery.trim().toLowerCase(),
+    q = (olQuery || '').trim().toLowerCase(),
     hit = (r) => !q || (r.name + ' ' + r.note).toLowerCase().includes(q),
     shut = (k) => !q && !!(UI.olShut || {})[k],
-    room = appMode() === 'room',
+    room = appMode() !== 'cabinet',
     many = proj.cabs.length > 1 || appMode() !== 'cabinet';
   let d0 = 0;
   if (many) {
@@ -174,7 +174,63 @@ function outlineRows() {
     });
     d0 = 1;
   }
-  if (!many || !shut('sys'))
+  // System mode: every cabinet folded to start with (UI.olOpen: the ones opened); its parts below it, and picking one
+  // goes to Cabinet mode on that cabinet
+  if (room && (!many || !shut('sys'))) {
+    proj.cabs.forEach((c, i) => {
+      const cur = i === proj.active,
+        d = cur ? design : c;
+      if (!d) return;
+      const k = 'scab' + i,
+        closed = !q && !(UI.olOpen || {})[k];
+      rows.push({
+        k,
+        d: d0,
+        ic: 'cabinet',
+        name: d.name || 'Cabinet ' + (i + 1),
+        note: '',
+        fold: true,
+        open: true,
+        shut: closed,
+        cab: i,
+        cur,
+        eye: { on: !d.hidden, btn: `#cabTabs [data-eye="${i}"]` },
+      });
+      if (closed) return;
+      // its copies, each where it is (a click opens the cabinet's System panel, where they are placed)
+      const P = placesOf(d);
+      if (P.length > 1)
+        P.forEach((q, k) =>
+          rows.push({
+            k: 's' + i + 'pl' + k,
+            d: d0 + 1,
+            ic: 'cabinet',
+            name: 'Copy ' + (k + 1),
+            note: `${fmtL(+q.z || 0)} across${q.x || q.y ? `, ${fmtL(+q.y || 0)} up, ${fmtL(+q.x || 0)} back` : ''}${q.pan ? `, ${+q.pan}°` : ''}`,
+            cab: i,
+            cur,
+          }),
+        );
+      const keep = design;
+      let groups = [];
+      try {
+        design = d; // (its parts' names and lengths are its own)
+        groups = outlineGroups();
+      } catch (e) {
+      } finally {
+        design = keep;
+      }
+      for (const [gk, title, ic, items] of groups) {
+        const shown = items.filter(hit);
+        if (!shown.length) continue;
+        const kg = 's' + i + gk;
+        rows.push({ k: kg, d: d0 + 1, ic: 'group', name: title, note: String(items.length), fold: true });
+        if (!shut(kg))
+          for (const it of shown)
+            rows.push({ ...it, k: 's' + i + it.t + it.id + (it.twin ? 'b' : ''), d: d0 + 2, ic, sysCab: i });
+      }
+    });
+  } else if (!many || !shut('sys'))
     proj.cabs.forEach((c, i) => {
       const cur = i === proj.active,
         d = cur ? design : c;
@@ -208,11 +264,11 @@ function outlineRows() {
         pan: i,
         eye: { on: !p.hidden, btn: `#cabTabs [data-peye="${i}"]` },
       })),
-      npcs = (proj.npcs || []).map((n, i) => ({
+      npcs = (DANCE_OFF ? [] : proj.npcs || []).map((n, i) => ({
         k: 'npc' + i,
         ic: 'person',
-        name: n.name || 'NPC Mic',
-        note: 'NPC mic',
+        name: n.name || 'Mic',
+        note: 'Mic',
         npc: i,
         eye: { on: !n.hidden, btn: `#cabTabs [data-neye="${i}"]` },
       })),
@@ -252,7 +308,7 @@ function renderOutliner() {
   el.querySelector('.oltree').innerHTML = olRows.length
     ? olRows
         .map((r, i) => {
-          const shut = !olQuery.trim() && !!(UI.olShut || {})[r.k];
+          const shut = r.shut != null ? r.shut : !(olQuery || '').trim() && !!(UI.olShut || {})[r.k];
           return `<div class="olrow${pick(r) ? ' on' : ''}${r.cur ? ' cur' : ''}" role="treeitem" data-i="${i}" style="--d:${r.d}"${r.fold ? ` aria-expanded="${!shut}"` : ''}><span class="oltw${r.fold ? (shut ? ' shut' : '') : ' none'}"></span><span class="olname"${r.ren ? ' title="Double-click to rename"' : ''}>${esc(r.name)}</span><span class="olnote">${esc(r.note || '')}</span>${r.eye ? `<button class="oleye${r.eye.on ? '' : ' off'}" type="button" title="${r.eye.on ? 'Hide: leave it out of the sound and the picture' : 'Hidden. Click to show it again'}" aria-pressed="${!r.eye.on}">${icon(r.eye.on ? 'eye' : 'eyeoff')}</button>` : ''}</div>`;
         })
         .join('')
@@ -266,6 +322,14 @@ function bindOutliner(tree) {
     return n ? { n, r: olRows[+n.dataset.i] } : null;
   };
   const fold = (r) => {
+    if (r.open) {
+      // (a System-mode cabinet: folded unless opened)
+      UI.olOpen = { ...(UI.olOpen || {}) };
+      if (UI.olOpen[r.k]) delete UI.olOpen[r.k];
+      else UI.olOpen[r.k] = true;
+      saveUI();
+      return renderOutliner();
+    }
     UI.olShut = { ...(UI.olShut || {}) };
     if (UI.olShut[r.k]) delete UI.olShut[r.k];
     else UI.olShut[r.k] = true;
@@ -305,6 +369,17 @@ function bindOutliner(tree) {
       return renderOutliner();
     }
     if (e.target.closest('.oltw') && r.fold) return fold(r);
+    if (r.t && r.sysCab != null) {
+      // a part of a cabinet, picked in System mode: Cabinet mode, editing that cabinet, the part selected
+      if (r.sysCab !== proj.active) switchCab(r.sysCab);
+      setMode('cabinet');
+      sel = [itemOf(r)];
+      openTab('props');
+      saveUI();
+      refreshSide();
+      draw();
+      return;
+    }
     if (r.t) {
       leaveRoomPick();
       const it = itemOf(r),
@@ -419,7 +494,7 @@ function bindOutliner(tree) {
   };
   tree.onpointerover = (e) => {
     const o = rowOf(e),
-      h = o && o.r && o.r.t ? { t: o.r.t, id: o.r.id } : null;
+      h = o && o.r && o.r.t && (o.r.sysCab == null || o.r.sysCab === proj.active) ? { t: o.r.t, id: o.r.id } : null;
     if ((hover && hover.t) === (h && h.t) && (hover && hover.id) === (h && h.id)) return;
     hover = h;
     draw();
@@ -445,7 +520,7 @@ function scheduleProps() {
 }
 /** the tabs, widest scope first: [key, name, icon, group] (a line between the groups) */
 function propTabs() {
-  const room = appMode() === 'room';
+  const room = appMode() !== 'cabinet';
   return [
     ['graph', 'Graph', '', 0],
     ['outliner', 'Outliner', '', 0],
@@ -459,8 +534,7 @@ function propTabs() {
 /** what the Object tab shows, in words: the selection's kind (its panel's name) and name (in the header) */
 function objWords() {
   const pq = panSel() || npcSel();
-  if (pq)
-    return { kind: panSel() ? KIND(pq).label : 'NPC mic', name: pq.name || (panSel() ? KIND(pq).label : 'NPC Mic') };
+  if (pq) return { kind: panSel() ? KIND(pq).label : 'Mic', name: pq.name || (panSel() ? KIND(pq).label : 'Mic') };
   if (sel.length > 1) return { kind: 'Selection', name: sel.length + ' objects' };
   const h = $('insp') && $('insp').querySelector('h3'),
     name = h && h.firstChild ? h.firstChild.textContent.trim() : '',
@@ -492,7 +566,17 @@ function organizeProps() {
       pn._ph = null;
     }
   for (const el of [...ed.querySelectorAll('.pbody > [data-home="legend2"]')]) $('legend2').appendChild(el);
-  for (const id of ['sideTop', 'outliner', 'stats', 'cabInsp', 'sysInsp', 'insp'])
+  for (const id of [
+    'sideTop',
+    'outliner',
+    'stats',
+    'cabInsp',
+    'sysInsp',
+    'insp',
+    'ptabNote-dsp',
+    'ptabNote-mic',
+    'ptabNote-system',
+  ])
     if ($(id)) $('foldHome').appendChild($(id));
   // 2. each section to its tab and its panel (at: its place on the page)
   const take = (id) => {
@@ -505,7 +589,7 @@ function organizeProps() {
     el.dataset.home = 'legend2';
     const ttl = ((el.querySelector('.tunettl') || {}).textContent || '').trim(),
       bar = el.dataset.bar;
-    if (roomPick) P.push({ tab: 'props', key: 'r-' + ttl, title: ttl || 'Properties', el });
+    if (el.dataset.pick) P.push({ tab: 'props', key: 'r-' + ttl, title: ttl || 'Properties', el });
     else if (el.classList.contains('dspbar')) P.push({ tab: 'dsp', key: 'dsp', title: 'Crossover and EQ', el });
     else if (bar === 'target') {
       // the target curve's buttons go in the DSP panel's left column, under Flat EQ / Bypass all; without a DSP
@@ -538,6 +622,26 @@ function organizeProps() {
   // side), kids }, a leaf is a group of tab keys (a row of tabs with its open tab's page below; the open ones in
   // UI.ptabOpen). A tab not placed yet joins the first group that isn't the Outliner; the Outliner starts on top.
   // a tab closed with its x (or unticked under View → Side panel) is left out
+  // a tab ticked under View → Side panel always shows: with nothing to show yet, a line saying why
+  {
+    const why = {
+      dsp: UI.showDsp && 'Add a driver first.',
+      mic: UI.showMic && 'Add a driver first.',
+      system: UI.showSys !== false && appMode() !== 'cabinet' && 'Select a cabinet.',
+    };
+    for (const [k, w] of Object.entries(why)) {
+      if (!w || P.some((p) => p.tab === k)) continue;
+      let el = $('ptabNote-' + k);
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'ptabNote-' + k;
+        el.className = 'note';
+        $('foldHome').appendChild(el);
+      }
+      el.textContent = w;
+      P.push({ tab: k, el, bare: true });
+    }
+  }
   const closed = { graph: UI.showGraph === false, props: UI.showProps === false, cabinet: UI.showCab === false };
   for (let i = P.length - 1; i >= 0; i--) if (closed[P[i].tab]) P.splice(i, 1);
   const tabs = [
@@ -596,7 +700,10 @@ function organizeProps() {
   const top = ed.scrollTop,
     html = (n, path, style) =>
       Array.isArray(n)
-        ? `<div class="pgroup${(UI.ptabMin || []).some((k) => n.includes(k)) ? ' min' : ''}" data-path="${path}"${style || ''}><div class="ptabs" role="tablist">${n
+        ? `<div class="pgroup${(UI.ptabMin || []).some((k) => n.includes(k)) ? ' min' : ''}" data-path="${path}"${
+            // (a stacked row is as tall as its open tab holds; its line dragged up caps that tab lower: UI.ptabCap)
+            (UI.ptabCap || {})[openOf(n)] ? ` style="max-height: ${UI.ptabCap[openOf(n)]}px"` : style || ''
+          }><div class="ptabs" role="tablist">${n
             .map(
               (k) =>
                 `<button class="ptab${k === openOf(n) ? ' on' : ''}" type="button" role="tab" data-tab="${esc(k)}" title="Click to open. Drag: onto tabs to join them; onto any side of a page to sit on that side of it" aria-selected="${k === openOf(n)}">${esc(name.get(k))}${k === openOf(n) ? ctxHtml(k) : ''}${TAB_SWITCH[k] ? `<span class="ptabx" title="Close ${esc(name.get(k))} (View → Side panel brings it back)" aria-label="Close ${esc(name.get(k))}">×</span>` : ''}</button>`,
@@ -609,11 +716,9 @@ function organizeProps() {
                 html(
                   c,
                   path === '' ? String(i) : path + '.' + i,
-                  n.sizes && n.sizes.length === n.kids.length
-                    ? n.dir === 'row'
-                      ? ` style="flex: ${n.sizes[i]} 1 0px"`
-                      : ` style="height: ${n.sizes[i]}px"` // (a dragged height: never more than its contents)
-                    : '',
+                  n.dir === 'row' && n.sizes && n.sizes.length === n.kids.length && n.sizes[i] != null
+                    ? ` style="flex: ${n.sizes[i]} 1 0px"`
+                    : '', // (stacked rows: as tall as they hold)
                 ),
             )
             .join('')}</div>`;
@@ -744,7 +849,6 @@ function DEFAULT_TABS() {
   return {
     dir: 'col',
     kids: [['graph', 'outliner'], ['dsp'], ['cabinet', 'props']],
-    sizes: [415, 224, 574],
   };
 }
 /** each tab's switch in UI (View → Side panel), which its x turns off */
@@ -864,17 +968,42 @@ function bindProps() {
       i = +sh.dataset.i,
       size = (c) => (row ? c.getBoundingClientRect().width : c.getBoundingClientRect().height),
       px = parts.map(size),
-      p0 = row ? e.clientX : e.clientY,
+      // (a stacked row: no taller than its open tab holds)
+      grp = !row && parts[i].classList.contains('pgroup') ? parts[i] : null,
+      tabK = grp && (grp.querySelector(':scope > .ptabs .ptab.on') || {}).dataset,
+      mh = grp ? grp.style.maxHeight : '';
+    if (!row && !grp) return; // (a stack of rows above the line: each sizes itself)
+    if (grp) grp.style.maxHeight = 'none';
+    const nat = grp ? grp.getBoundingClientRect().height : 0;
+    if (grp) grp.style.maxHeight = mh;
+    const p0 = row ? e.clientX : e.clientY,
       pair = px[i] + px[i + 1];
     const start = px[i], // (every move measured from where the drag began: the line stays under the pointer)
       mv = (ev) => {
-        const a = Math.max(60, Math.min(pair - 60, start + (row ? ev.clientX : ev.clientY) - p0));
+        if (!row) {
+          // (stacked rows: the one above the line as tall as dragged, the rows below moved down or up with it; the
+          // panel scrolls)
+          px[i] = Math.max(60, Math.min(nat, start + ev.clientY - p0));
+          grp.style.maxHeight = px[i] + 'px';
+          return;
+        }
+        const a = Math.max(60, Math.min(pair - 60, start + ev.clientX - p0));
         px.splice(i, 2, a, pair - a);
-        parts.forEach((c, k) => (row ? (c.style.flex = `0 0 ${px[k]}px`) : (c.style.height = px[k] + 'px')));
+        parts.forEach((c, k) => (c.style.flex = `0 0 ${px[k]}px`));
       },
       up = () => {
         window.removeEventListener('pointermove', mv);
         window.removeEventListener('pointerup', up);
+        if (!row) {
+          const k = tabK && tabK.tab;
+          if (k) {
+            UI.ptabCap = { ...(UI.ptabCap || {}) };
+            if (px[i] >= nat - 2) delete UI.ptabCap[k];
+            else UI.ptabCap[k] = Math.round(px[i]);
+            saveUI();
+          }
+          return;
+        }
         const T = JSON.parse(JSON.stringify(treeNow)),
           path = sh.dataset.path,
           node = path === '' ? T : path.split('.').reduce((n, k) => n.kids[+k], T);
@@ -885,6 +1014,18 @@ function bindProps() {
       };
     window.addEventListener('pointermove', mv);
     window.addEventListener('pointerup', up);
+  });
+  // a double-click on the line under a stacked row: back to as tall as it holds
+  ed.addEventListener('dblclick', (e) => {
+    const sh = e.target.closest('.psash');
+    if (!sh || sh.parentElement.classList.contains('row')) return;
+    const g = [...sh.parentElement.children].filter((c) => !c.classList.contains('psash'))[+sh.dataset.i],
+      on = g && g.querySelector(':scope > .ptabs .ptab.on');
+    if (!on || !(UI.ptabCap || {})[on.dataset.tab]) return;
+    UI.ptabCap = { ...UI.ptabCap };
+    delete UI.ptabCap[on.dataset.tab];
+    saveUI();
+    organizeProps();
   });
   // a tab, or the empty strip beside a group's tabs (the whole group, every tab in it, moves together)
   ed.addEventListener('pointerdown', (e) => {

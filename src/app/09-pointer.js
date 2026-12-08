@@ -29,6 +29,26 @@ cv.addEventListener('pointerdown', (e) => {
     drag = { kind: 'pan', sx, sy, tx: view.tx, ty: view.ty, click: true, button: e.button };
     return;
   }
+  // System mode: the cabinets are built in Cabinet mode; here only where they stand. A drag on the cabinet
+  // in the side view moves it; anywhere else (and in the flat views) pans
+  if (appMode() !== 'cabinet') {
+    const m = design.t,
+      inBox = (b) => b && wx >= b.x0 - m && wx <= b.x1 + m && wy >= b.y0 - m && wy <= b.y1 + m;
+    // (every view, the side view too, as the 3-D scene draws it: the cabinet, or the copy, under the pointer)
+    let fi = e.button === 0 ? sysFlatHit(wx, wy) : null;
+    // (a click on a cabinet picks it: the one the panel shows, outlined)
+    if (fi != null && fi !== proj.active) {
+      switchCab(fi);
+      fi = proj.active;
+    }
+    if (fi != null) {
+      commit();
+      // (a cabinet with copies: the copy under the pointer moves on its own)
+      const pl = copiesOf(fi === proj.active ? design : proj.cabs[fi]) > 1 ? sysHitPlace : null;
+      drag = { kind: 'sysmove', i: fi, place: pl, wx, wy, ax: 0, ay: 0, moved: false };
+    } else drag = { kind: 'pan', sx, sy, tx: view.tx, ty: view.ty, click: false, button: e.button };
+    return;
+  }
   // the right button: a selection box (left to right a window, right to left crossing, as Rhino's; Shift: the points
   // inside it, the boards' ends and the paths' corners); a right-click without a drag opens the menu
   if (e.button === 2) {
@@ -122,6 +142,16 @@ cv.addEventListener('pointerdown', (e) => {
       sel = [{ t: 'hole', id: sh.h.id }];
       commit();
       drag = { kind: 'shole', hh: sh, pts0: sh.h.pts.map((q) => [...q]), q0: [wx, wy], moved: false };
+      refreshSide();
+      draw();
+      return;
+    }
+    if (fb && fb.t === 'fill' && !h) {
+      // a chamber's fill: dragged by its seed (into another chamber, it fills that one)
+      const f = design.fills.find((q) => q.id === fb.id);
+      sel = [fb];
+      commit();
+      drag = { kind: 'fillmove', f, x0: f.x, y0: f.y, wx, wy, moved: false };
       refreshSide();
       draw();
       return;
@@ -439,6 +469,32 @@ cv.addEventListener('pointermove', (e) => {
     [wx, wy] = s2w(sx, sy);
   mouse = { x: sx, y: sy, wx, wy };
   if (RH()) showCoords(wx, wy);
+  if (drag && drag.kind === 'sysmove') {
+    const g = gridStep(),
+      du = Math.round((wx - drag.wx) / g) * g,
+      dv = Math.round((wy - drag.wy) / g) * g;
+    if (du !== drag.ax || dv !== drag.ay) {
+      // (only its picture moves while dragging; the cabinet is moved once, when let go)
+      drag.ax = du;
+      drag.ay = dv;
+      drag.moved = true;
+      draw();
+    }
+    return;
+  }
+  if (drag && drag.kind === 'cabmove') {
+    const g = gridStep(),
+      dx = Math.round((wx - drag.wx) / g) * g,
+      dy = Math.round((wy - drag.wy) / g) * g;
+    if (dx !== drag.ax || dy !== drag.ay) {
+      // (its outline moves while dragging; the cabinet is moved once, when let go)
+      drag.ax = dx;
+      drag.ay = dy;
+      drag.moved = true;
+      draw();
+    }
+    return;
+  }
   if (drag && drag.kind === 'slice') {
     // (as the slider: half the view's height is the whole cabinet, up or to the left)
     const { r, k } = drag,
@@ -469,6 +525,13 @@ cv.addEventListener('pointermove', (e) => {
       drag.y2 = wy;
       if (hyp(sx - w2s(drag.wx, drag.wy)[0], sy - w2s(drag.wx, drag.wy)[1]) > 3) drag.click = false;
       draw();
+      return;
+    }
+    if (drag.kind === 'fillmove') {
+      drag.f.x = r1(drag.x0 + wx - drag.wx);
+      drag.f.y = r1(drag.y0 + wy - drag.wy);
+      drag.moved = true;
+      liveChanged();
       return;
     }
     if (drag.kind === 'shole' || drag.kind === 'slatmove') {
@@ -919,6 +982,31 @@ cv.addEventListener('pointerleave', () => {
   draw();
 });
 cv.addEventListener('pointerup', (e) => {
+  if (drag && drag.kind === 'sysmove') {
+    const w = drag;
+    drag = null;
+    if (w.moved && (w.ax || w.ay)) {
+      sysFlatMove(w.i, w.ax, w.ay, w.place);
+      saveProject();
+      changed();
+    } else {
+      undo.pop();
+      draw();
+    }
+    return;
+  }
+  if (drag && drag.kind === 'cabmove') {
+    const w = drag;
+    drag = null;
+    if (w.moved && (w.ax || w.ay)) {
+      shiftDesign(design, w.ax, w.ay);
+      changed();
+    } else {
+      undo.pop();
+      draw();
+    }
+    return;
+  }
   if (drag && drag.kind === 'slice') {
     drag = null;
     renderStatus(); // (the O lit, its slider where the slice is)
@@ -971,7 +1059,7 @@ cv.addEventListener('pointerup', (e) => {
   // (a right-click that didn't drag: the menu, as from a pan)
   if (drag && drag.kind === 'marquee' && drag.button === 2 && drag.click)
     drag = { kind: 'pan', button: 2, click: true };
-  if (drag && (drag.kind === 'shole' || drag.kind === 'slatmove')) {
+  if (drag && (drag.kind === 'shole' || drag.kind === 'slatmove' || drag.kind === 'fillmove')) {
     const was = drag;
     drag = null;
     if (was.moved) changed();
@@ -1180,11 +1268,12 @@ function boxRabbets(ids) {
     ]) {
       let vd;
       HG.computeJoints(design); // (a view is laid out from the model's joints, not the last view's)
+      const keepSO = SLICE_OFF; // (as it was: this can run inside a section's own build)
       SLICE_OFF = true; // (the views' middle, where every board of the box crosses)
       try {
         vd = viewDesign(fv);
       } finally {
-        SLICE_OFF = false;
+        SLICE_OFF = keepSO;
       }
       const st = { bev: {}, ...((design.views && design.views[ax]) || {}) };
       st.joints = { ...(st.joints || {}) };
@@ -1203,6 +1292,7 @@ function boxRabbets(ids) {
   HG.computeJoints(design);
 }
 cv.addEventListener('dblclick', (e) => {
+  if (appMode() !== 'cabinet') return; // (System and Room: nothing to edit here)
   const [sx, sy] = pt(e),
     [wx, wy] = s2w(sx, sy);
   if (flatView() && !VIEW) {
@@ -1477,7 +1567,7 @@ function newDriverAt(wx, wy) {
  *  itself it stays a front mount, firing out of the cabinet's front. */
 function mountByPointer(d, wx, wy) {
   const p = d.mount && design.panels.find((q) => q.id === d.mount.pid);
-  if (!p || isCD(specOf(d.key))) return;
+  if (!p || isCD(specOf(d.key))) return; // (a horn driver goes on the face: Flush mount is picked in its menu)
   const L = hyp(p.x2 - p.x1, p.y2 - p.y1) || 1,
     nx = -(p.y2 - p.y1) / L,
     ny = (p.x2 - p.x1) / L,
@@ -1488,7 +1578,8 @@ function mountByPointer(d, wx, wy) {
   d.nx = nx * s;
   d.ny = ny * s;
   d.mount.side = s;
-  const style = ['front', 'flush', 'rflush', 'rear'][Math.min(3, Math.floor(out / (16 / view.k)))];
+  const list = mountsOf(d.key),
+    style = list[Math.min(list.length - 1, Math.floor(out / (16 / view.k)))];
   if (style === 'front') delete d.mountStyle;
   else d.mountStyle = style;
 }
@@ -1856,6 +1947,12 @@ function openStackMenu(onto, moved, sx, sy) {
 // way, front, flush, rear flush and rear. Each step is a short pull (16 px) across the board, in either direction.
 const MOUNT_ORDER = ['rear', 'rflush', 'flush', 'front'];
 const MOUNT_NAMES = { front: 'Front mount', flush: 'Flush mount', rflush: 'Rear flush mount', rear: 'Rear mount' };
+/** the mountings driver `key` can have: a horn driver (compression or coaxial) and a dome tweeter go on the front of the
+ *  baffle only (front, or its flange set in flush); a cone driver can also be fitted from inside */
+function mountsOf(key) {
+  const s = specOf(key) || {};
+  return isCD(s) || s.hf ? ['front', 'flush'] : ['front', 'flush', 'rflush', 'rear'];
+}
 /** the driver's board normal (unit) and its place in the eight: 0-3 firing along the normal, 4-7 against it */
 function mountStepOf(d) {
   const p = d.mount && design.panels.find((q) => q.id === d.mount.pid);
@@ -1879,7 +1976,8 @@ function mountStepMove(d, m, wx, wy) {
     dead = 4 / view.k,
     a = (wx - m.wx) * m.n.x + (wy - m.wy) * m.n.y, // how far the pointer has pulled across the board
     k = Math.sign(a) * Math.round(Math.max(0, Math.abs(a) - dead) / step),
-    i = clamp(m.i + k, 0, 7),
+    // (a dome tweeter: front or flush only, firing either way: places 2-5 of the eight)
+    i = clamp(m.i + k, mountsOf(d.key).length < 4 ? 2 : 0, mountsOf(d.key).length < 4 ? 5 : 7),
     s = i < 4 ? 1 : -1;
   d.mountStyle = MOUNT_ORDER[i < 4 ? i : 7 - i];
   if (d.mountStyle === 'front') delete d.mountStyle;

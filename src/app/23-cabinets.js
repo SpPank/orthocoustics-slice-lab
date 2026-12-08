@@ -15,24 +15,30 @@ function renderCabTabs() {
       )
       .join('') +
     (appMode() === 'cabinet' ? '' : `<button id="cabAdd" title="Add a cabinet to this project">+ Cabinet</button>`) +
-    (appMode() !== 'room' ? [] : (proj.mic && proj.mic.panels) || [])
+    (appMode() === 'cabinet' ? [] : (proj.mic && proj.mic.panels) || [])
       .map(
         (q, i) =>
           `<button class="pan ${kindOf(q)} ${i === activePan ? 'on' : ''}" data-pe="${i}" title="Select this ${KIND(q).label.toLowerCase()}: its properties and position show under the graph">${esc(q.name || KIND(q).label + ' ' + (i + 1))}</button><button class="eye ${q.hidden ? 'off' : ''}" data-peye="${i}" title="${q.hidden ? 'Hidden: not heard and not drawn. Click to show it again' : 'Hide this panel'}" aria-label="${q.hidden ? 'Show' : 'Hide'} ${esc(q.name || 'panel')}" aria-pressed="${!!q.hidden}"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/>${q.hidden ? '<path d="M3 3l18 18" stroke="currentColor" stroke-width="2.4"/>' : ''}</svg></button><button class="x" data-px="${i}" title="Remove this panel" aria-label="Remove ${esc(q.name || 'panel')}">×</button>`,
       )
       .join('') +
-    (appMode() !== 'room'
+    (appMode() === 'cabinet'
       ? ''
       : `<button id="panAdd" title="Add an acoustic panel on a wall, the floor or the ceiling">+ Panel</button>`) +
-    (appMode() !== 'room' ? [] : proj.npcs || [])
+    // the room's mic: + Mic puts it in (SPL as it hears it, in the room); then its tab and an x to take it out
+    (appMode() === 'cabinet'
+      ? ''
+      : micOn()
+        ? `<button class="npc" id="micSel" title="The mic: its place, pickup and the room">Mic</button><button class="x" id="micOff" title="Remove the mic" aria-label="Remove the mic">×</button>`
+        : `<button id="micAdd" title="Add a mic: SPL as it hears it, in the room">+ Mic</button>`) +
+    (appMode() === 'cabinet' || DANCE_OFF ? [] : proj.npcs || [])
       .map(
         (n, i) =>
-          `<button class="npc ${i === activeNpc ? 'on' : ''}" style="--npc:${npcCol(n)}" data-ne="${i}" title="Select this dancer: its position and facing show under the graph">${esc(n.name || 'NPC Mic')}</button><button class="eye ${n.hidden ? 'off' : ''}" data-neye="${i}" title="${n.hidden ? 'Hidden. Click to show it again' : 'Hide this dancer'}" aria-label="${n.hidden ? 'Show' : 'Hide'} ${esc(n.name || 'NPC Mic')}" aria-pressed="${!!n.hidden}"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/>${n.hidden ? '<path d="M3 3l18 18" stroke="currentColor" stroke-width="2.4"/>' : ''}</svg></button><button class="x" data-nx="${i}" title="Remove this dancer" aria-label="Remove ${esc(n.name || 'NPC Mic')}">×</button>`,
+          `<button class="npc ${i === activeNpc ? 'on' : ''}" style="--npc:${npcCol(n)}" data-ne="${i}" title="Select this dancer: its position and facing show under the graph">${esc(n.name || 'Mic')}</button><button class="eye ${n.hidden ? 'off' : ''}" data-neye="${i}" title="${n.hidden ? 'Hidden. Click to show it again' : 'Hide this dancer'}" aria-label="${n.hidden ? 'Show' : 'Hide'} ${esc(n.name || 'Mic')}" aria-pressed="${!!n.hidden}"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/>${n.hidden ? '<path d="M3 3l18 18" stroke="currentColor" stroke-width="2.4"/>' : ''}</svg></button><button class="x" data-nx="${i}" title="Remove this dancer" aria-label="Remove ${esc(n.name || 'Mic')}">×</button>`,
       )
       .join('') +
-    (appMode() !== 'room'
+    (appMode() === 'cabinet' || DANCE_OFF
       ? ''
-      : `<button id="npcAdd" ${(proj.npcs || []).length >= NPC_MAX ? 'disabled title="Two NPC Mics at most for now"' : 'title="Add a person with a mic at each ear: dancing, or sitting on the couch"'}>+ NPC Mic</button>`) +
+      : `<button id="npcAdd" ${(proj.npcs || []).length >= NPC_MAX ? 'disabled title="Two mics at most for now"' : 'title="Add a person with a mic at each ear: dancing, or sitting on the couch"'}>+ Mic</button>`) +
     '<span class="grow"></span>' +
     (proj.cabs.length > 1
       ? `<label title="Draw every cabinet and their sum on the SPL graph"><input type="checkbox" id="cabStack" ${proj.stack ? 'checked' : ''}> Show the stack on SPL</label>`
@@ -72,6 +78,29 @@ function renderCabTabs() {
   );
   if ($('cabAdd')) $('cabAdd').onclick = addCab; // (each only in its mode)
   if ($('panAdd')) $('panAdd').onclick = () => panelDialog(-1);
+  const micSet = (on) => {
+    proj.mic = proj.mic || {};
+    proj.mic.on = on;
+    if (on && !isFinite(proj.mic.x)) proj.mic.auto = true;
+    if (on) UI.showMic = true;
+    saveUI();
+    simulate();
+    saveProject();
+    if (on) openTab('mic');
+    if (on && !micOn()) flash('Add a driver first: the mic goes 1 m out from it.');
+    renderCabTabs();
+    refreshLegend();
+    draw();
+  };
+  if ($('micAdd')) $('micAdd').onclick = () => micSet(true);
+  if ($('micOff')) $('micOff').onclick = () => micSet(false);
+  if ($('micSel'))
+    $('micSel').onclick = () => {
+      UI.showMic = true;
+      openTab('mic');
+      saveUI();
+      refreshLegend();
+    };
   if ($('npcAdd')) $('npcAdd').onclick = addNpc;
   el.querySelectorAll('[data-ne]').forEach((b) => {
     b.onclick = () => selectNpc(+b.dataset.ne);
@@ -104,7 +133,7 @@ function renderCabTabs() {
       (b.onclick = () => {
         const i = +b.dataset.nx,
           n = proj.npcs[i];
-        if (!n || !confirm(`Remove “${n.name || 'NPC Mic'}”?`)) return;
+        if (!n || !confirm(`Remove “${n.name || 'Mic'}”?`)) return;
         proj.npcs.splice(i, 1);
         if (activeNpc === i) activeNpc = null;
         else if (activeNpc > i) activeNpc--;
@@ -149,8 +178,12 @@ function renderCabTabs() {
 function showCab() {
   sel = [];
   if (cmd) endCmd();
-  refit3d();
-  fit();
+  // (Cabinet mode: each cabinet's own cameras, as they were when it was last on screen; framed the first time)
+  // (System mode: the views stay where they are, every cabinet is in them)
+  if (appMode() === 'cabinet' && !(design.cam && camApply(design.cam))) {
+    refit3d();
+    fit();
+  }
   changed();
   setPickerText();
   renderSnap();
@@ -168,6 +201,7 @@ function takeHist() {
 }
 function switchCab(i) {
   if (i === proj.active || !proj.cabs[i]) return;
+  if (appMode() === 'cabinet') design.cam = camSnap(); // (its cameras, for when it comes back)
   proj.cabs[proj.active] = design;
   parkHist();
   proj.active = i;
@@ -186,6 +220,8 @@ function pushCab(d) {
     ),
     me = boxOf(design),
     b = boxOf(d);
+  delete d.cam; // (a new cabinet is framed afresh)
+  if (appMode() === 'cabinet') design.cam = camSnap();
   if (top && me && b && isFinite(top.y1)) shiftDesign(d, (me.x0 + me.x1) / 2 - (b.x0 + b.x1) / 2, top.y1 - b.y0); // stacked on top, centred
   proj.cabs[proj.active] = design;
   parkHist();

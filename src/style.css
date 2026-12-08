@@ -3140,6 +3140,31 @@ input.scrubbable:not(:focus) {
 }
 .dspgrid > .dspc {
   flex: 1 1 200px;
+  align-content: flex-start; /* (a card taller than its settings: they stay at its top, not spread down it) */
+}
+/* the crossover: a row of its own, its settings in rows, the parts one line per driver */
+.dspgrid > .dspc.pxo {
+  flex-basis: 100%;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+}
+.dspc.pxo .pxorow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.dspc.pxo .pxorow label.row {
+  margin-right: 0;
+}
+.dspc.pxo .pxobest {
+  margin-left: auto;
+  padding: 2px 8px;
+  font-size: 11px;
+}
+.dspc.pxo .pxoparts {
+  line-height: 1.5;
 }
 .dspgrid > .peqadd {
   flex: none;
@@ -3885,4 +3910,46 @@ details.fold > .tunebar > .tunettl:first-child {
 /* the outliner takes the arrow keys while clicked into (33-outliner-properties.js): no focus ring */
 .oltree:focus {
   outline: none;
+}
+
+/* the Position sections: no dashed outline */
+.tunebar.posbar {
+  border: none;
+}
+
+/* every stacked row of tabs as tall as what its open tab holds, each below the one above it; the side panel scrolls
+   as a whole (a row dragged to a height keeps it: its page scrolls inside; double-click the line to undo) */
+.propsed {
+  overflow-y: auto;
+}
+.propsed > .psplit {
+  flex: none;
+}
+.psplit.col > *,
+.psplit.col > :last-child {
+  flex: none;
+  max-height: none;
+  min-height: 0;
+}
+.psplit.col > :last-child {
+  height: auto !important;
+}
+/* System mode: the 3-D cut-away (its O) is Cabinet mode's */
+body[data-mode="system"] .cut3d {
+  display: none;
+}
+/* a cabinet's copies (System mode): a row each, + Copy, the new one's OK */
+.posrow.plrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 3px 0;
+}
+.plrow .pln {
+  min-width: 2.2em;
+  font-weight: 600;
+}
+.plrow .u {
+  margin-left: -4px;
 }

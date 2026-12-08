@@ -160,7 +160,7 @@ leakage or wall losses unless they are set, so the estimate errs high.
 ## Data (`data/`)
 
 Driver tables (`pe_*.json`, `mfr_drivers.json`, `dims_overrides.json`, `profiles.json` traced outlines), horns and
-compression drivers (`horns.json`), the Start from menu's Room sim 6th order project and 18in Tapped Horn (`default_design.json`), NPC motion clips (`npc_*.json`).
+compression drivers (`horns.json`; a coaxial compression driver is type `coax`, listed under Coax in the Size menu: its set is the midrange unit, `hf` the HF unit, `xo` the crossover between them. `geom.js` gives it two diaphragms into one exit and `HornCore.coaxH` feeds each its side of the crossover), the Start from menu's Room sim 6th order project and 18in Tapped Horn (`default_design.json`), NPC motion clips (`npc_*.json`).
 `tools/` holds the Python scripts that made some of them.
 
 `driver_curves.json` holds the manufacturers' published response and impedance curves, one driver a line

@@ -149,6 +149,73 @@ function fiberAt(x, y) {
   const f = (design.fills || []).find((q) => regionAtPt(q.x, q.y) === l);
   return f ? { t: 'fill', id: f.id } : null;
 }
+/** A fill is a seed point in its chamber (the side view), not tied to any board: when the boards round it all move by
+ *  the same amount (the cabinet dragged, nudged, moved by command or in a flat view), the seed goes with them. Checked
+ *  on every change against the boards and fills as they were at the last one; a fill that moved itself (undo, typed)
+ *  stays where it is. */
+var fillMemo = new WeakMap(); // (var: read by draw(), which can run before this part has) design -> {panels: id -> [x1, y1, x2, y2], fills: id -> [x, y]}
+function carryFills() {
+  const d = design;
+  if (!d || !d.panels) return;
+  const prev = fillMemo.get(d),
+    now = {
+      panels: new Map(d.panels.map((p) => [p.id, [p.x1, p.y1, p.x2, p.y2]])),
+      fills: new Map((d.fills || []).map((f) => [f.id, [f.x, f.y]])),
+    };
+  if (prev && (d.fills || []).length) {
+    // the boards' outlines as they were, for a ray from the seed each way
+    const old = d.panels
+      .filter((p) => !p.arc && prev.panels.has(p.id))
+      .map((p) => {
+        const [x1, y1, x2, y2] = prev.panels.get(p.id);
+        return { id: p.id, q: HG.panelQuad({ ...p, x1, y1, x2, y2 }, d.t) };
+      });
+    const hit = (x, y, dx, dy) => {
+      let best = null;
+      for (const o of old)
+        o.q.forEach((a, i) => {
+          const b = o.q[(i + 1) % o.q.length],
+            ex = b.x - a.x,
+            ey = b.y - a.y,
+            den = dx * ey - dy * ex;
+          if (Math.abs(den) < 1e-12) return;
+          const t = ((a.x - x) * ey - (a.y - y) * ex) / den,
+            u = ((a.x - x) * dy - (a.y - y) * dx) / den;
+          if (t > 0 && u >= 0 && u <= 1 && (!best || t < best.t)) best = { t, id: o.id };
+        });
+      return best && best.id;
+    };
+    for (const f of d.fills) {
+      const was = prev.fills.get(f.id);
+      if (!was || was[0] !== f.x || was[1] !== f.y) continue; // (it moved itself)
+      const ids = [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ]
+        .map(([dx, dy]) => hit(f.x, f.y, dx, dy))
+        .filter((id) => id != null);
+      if (ids.length < 3) continue; // (not closed in: nothing to follow)
+      const mv = ids.map((id) => {
+        const a = prev.panels.get(id),
+          b = now.panels.get(id);
+        return b ? [b[0] - a[0], b[1] - a[1], b[2] - a[2], b[3] - a[3]] : null;
+      });
+      if (mv.some((m) => !m || Math.abs(m[0] - m[2]) > 0.01 || Math.abs(m[1] - m[3]) > 0.01)) continue; // (reshaped)
+      const [dx, dy] = mv[0];
+      if (
+        (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) ||
+        mv.some((m) => Math.abs(m[0] - dx) > 0.01 || Math.abs(m[1] - dy) > 0.01)
+      )
+        continue; // (still, or not all the same way: a change in shape, not a move)
+      f.x = +(f.x + dx).toFixed(1);
+      f.y = +(f.y + dy).toFixed(1);
+      now.fills.set(f.id, [f.x, f.y]);
+    }
+  }
+  fillMemo.set(d, now);
+}
 const fiberKg = (v) => (typeof v === 'number' && v > 0 ? v : { light: 8, std: 16, dense: 32 }[v] || 16);
 /** draw fills (dotted over the chamber) and linings (a band on the board face) */
 function drawFiber() {
@@ -182,6 +249,7 @@ function drawFiber() {
           const [px, py] = w2s(g.x0 + (i + 0.5) * g.c, g.y0 + (j + 0.5) * g.c);
           ctx.fillRect(px - 1, py - 1, 2, 2);
         }
+      if (appMode() !== 'cabinet') continue; // (its marker, to drag it by: Cabinet mode's)
       const [sx, sy] = w2s(fl.x, fl.y);
       ctx.strokeStyle = col;
       ctx.lineWidth = s ? 2.5 : 1.5;

@@ -351,9 +351,10 @@ function autoTune() {
   status();
   setTimeout(step, 30);
 }
-function groupDelay(f, H) {
+function groupDelay(f, H, tauMs) {
   // take the DSP delay out before unwrapping (a long delay wraps the phase faster than the frequency grid) and add it back
-  const tau = (dspOf(design).delay || 0) / 1000;
+  // (tauMs: the delay to take out, for a sum of cabinets; else this cabinet's own)
+  const tau = (tauMs != null ? tauMs : dspOf(design).delay || 0) / 1000;
   const ph = H.map((h, i) => Math.atan2(h.i, h.r) + 2 * Math.PI * f[i] * tau);
   for (let i = 1; i < ph.length; i++) {
     let d = ph[i] - ph[i - 1];

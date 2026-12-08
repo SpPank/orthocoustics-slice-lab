@@ -7,8 +7,8 @@
 // open cone is a source at its real position: its 1 m pressure (same weighting as Hornresp's power response) is scaled
 // by 1/r and delayed by r/c. Time zero is sound leaving the anchor (by default the sub's front port), so a mic 1 m out
 // from it reads like the usual 1 m response. Directivity and the floor are not modelled beyond the radiation space.
-// (the room and its mic are Room mode's: with Cabinet or System picked, they are left out of the drawing and the sound)
-const micOn = () => !!(proj.mic && proj.mic.on !== false && isFinite(proj.mic.x)) && (!UI.mode || UI.mode === 'room');
+// (the room and its mic are System mode's: with Cabinet picked, they are left out of the drawing and the sound)
+const micOn = () => !!(proj.mic && proj.mic.on !== false && isFinite(proj.mic.x)) && UI.mode !== 'cabinet';
 /** the radius (m) of the sphere that stands in for a cabinet when working out how sound bends round it: the sphere of
  *  the box's outside volume, 5% bigger (fitted to a boundary-element solve of a 330 x 330 x 270 mm box, see README) */
 const boxR = (d) => {
@@ -78,12 +78,16 @@ function radGeo(d, A2, Pp, raw) {
     return null;
   });
   if (!raw) {
-    // each copy tilted and panned about its own centre: its own source position (g.cp[k])
-    const Rs = copyOffsets(d).map((_, k) => cabRot(d, k));
-    if (Rs.some(Boolean))
+    // each copy tilted and panned about its own centre, and moved: its own source position (g.cp[k])
+    const Rs = copyOffsets(d).map((_, k) => cabRot(d, k)),
+      Sh = copyOffsets(d).map((_, k) => copyShift(d, k));
+    if (Rs.some(Boolean) || Sh.some((q) => q.x || q.y))
       out.forEach((g) => {
         if (!g) return;
-        g.cp = Rs.map((R) => (R ? rotPt(R, g.x, g.y) : { x: g.x, y: g.y, z: 0 }));
+        g.cp = Rs.map((R, k) => {
+          const q = R ? rotPt(R, g.x, g.y) : { x: g.x, y: g.y, z: 0 };
+          return { ...q, x: q.x + Sh[k].x, y: q.y + Sh[k].y };
+        });
         g.cn = Rs.map((R) => (R ? rotPt({ ...R, px: 0, py: 0 }, g.nx, g.ny) : { x: g.nx, y: g.ny, z: 0 }));
         if (g.va) g.cva = Rs.map((R) => (R ? rotPt({ ...R, px: 0, py: 0 }, g.va.x, g.va.y, g.va.z) : g.va));
       }); // and a horn's narrow axis
@@ -235,7 +239,12 @@ function roomUpdate() {
   if (held) xw = far;
   const H = Math.max(300, mc.ceilH || 3657.6); // ceiling height above the floor
   // side walls: the room's width runs across the cabinets (into the screen); the cabinets' middle plane sits `off` from the room's centre
-  const cabW = Math.max(...list.map((d) => (copiesOf(d) - 1) * copyPitch(d) + (d.W || 500) + 2 * (d.t || 18))),
+  const cabW = Math.max(
+      ...list.map((d) => {
+        const zs = copyOffsets(d);
+        return Math.max(...zs) - Math.min(...zs) + (d.W || 500) + 2 * (d.t || 18);
+      }),
+    ),
     Wr = Math.max(cabW + 50, mc.roomW || 4876.8);
   const mat = Object.assign(
     { floor: 'hardwood', ceil: 'sheetrock', wall: 'sheetrock', sides: 'sheetrock' },
@@ -499,20 +508,22 @@ function absorberPanels(list, R) {
     blocks = [];
   for (const d of list) {
     if (!d || (d.drivers || []).length || !((d.fills || []).length || (d.linings || []).length)) continue;
-    const b = boxOf(d);
-    if (!b) continue;
+    const b0 = boxOf(d);
+    if (!b0) continue;
     // filled: the whole depth is fiberglass. Lined only (fabric face with fiberglass behind it): the thickest lining,
     // with the rest of the depth as an air gap between it and the surface
     const fill = (d.fills || [])[0],
       lin = (d.linings || []).reduce((a, q) => (!a || q.d > a.d ? q : a), null);
     const dens = fill ? fill.dens || 48 : lin.dens || 48,
-      half = (d.W || 500) / 2 + (d.t || 18),
-      cx = (b.x0 + b.x1) / 2,
-      cy = (b.y0 + b.y1) / 2;
-    const back = R.side > 0 ? R.xw - b.x1 : b.x0 - R.xw;
+      half = (d.W || 500) / 2 + (d.t || 18);
     let best = null;
     copyOffsets(d).forEach((o, k) => {
-      const z = cabZ(d) + o;
+      const z = cabZ(d) + o,
+        sh = copyShift(d, k),
+        b = { x0: b0.x0 + sh.x, x1: b0.x1 + sh.x, y0: b0.y0 + sh.y, y1: b0.y1 + sh.y }, // (this copy's box)
+        cx = (b.x0 + b.x1) / 2,
+        cy = (b.y0 + b.y1) / 2,
+        back = R.side > 0 ? R.xw - b.x1 : b.x0 - R.xw;
       const gaps = {
         back,
         floor: b.y0 - R.yf,
@@ -614,9 +625,9 @@ const MIC_MODES = [
   [
     'dance',
     'Dancing sim',
-    'Listens at the ears of the NPCs (+ NPC Mic: dancing or sitting): each ear hears as a point on a rigid sphere head (8.75 cm, ears 10 degrees behind square): as an open mic in the bass, the far ear shadowed by the head higher up. Every frame of the clip; the response is the energy mean over all of them, and each ear has its own curve. Without a dancer it listens like omni.',
+    'Listens at the ears of the NPCs (+ Mic: dancing or sitting): each ear hears as a point on a rigid sphere head (8.75 cm, ears 10 degrees behind square): as an open mic in the bass, the far ear shadowed by the head higher up. Every frame of the clip; the response is the energy mean over all of them, and each ear has its own curve. Without a dancer it listens like omni.',
   ],
-];
+].filter(([k]) => k !== 'dance' || !DANCE_OFF);
 const micMode = () => {
   const mc = proj.mic || {};
   return MIC_MODES.some(([k]) => k === mc.mode) ? mc.mode : mc.vol && mc.vol.on ? 'volume' : 'omni';
@@ -905,7 +916,7 @@ function earSeries(P, x, dB) {
       color: col,
       width: 1.3,
       dash: g.side === 'L' ? [5, 3] : [],
-      label: `${n.name || 'NPC Mic'} · ${g.side === 'L' ? 'left' : 'right'} ear (now)`,
+      label: `${n.name || 'Mic'} · ${g.side === 'L' ? 'left' : 'right'} ear (now)`,
     };
   });
 }

@@ -14,6 +14,16 @@ function s2w(sx, sy) {
 }
 function fit() {
   if (typeof design !== 'undefined' && design && flatView()) return flatFit(); // a flat view frames its own drawing
+  // (System mode: every cabinet, as the 3-D scene has them)
+  // (start-up: not before the 3-D part has run; the side view's own framing then)
+  if (
+    typeof design !== 'undefined' &&
+    design &&
+    appMode() !== 'cabinet' &&
+    typeof otherMeshes !== 'undefined' &&
+    otherMeshes
+  )
+    return sysFlatFit();
   const xs = [],
     ys = [];
   for (const p of design.panels) {
