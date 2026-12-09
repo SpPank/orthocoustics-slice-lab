@@ -24,7 +24,7 @@ const UI_DEFAULTS = {
   sides: 'show',
   mode: '', // 'cabinet' | 'system' (the mode switch; an older 'room' is System); '' works it out from the project
   view2d: '', // the drawing pane's flat view (Top, Bottom, Front, Back), '' for the side view
-  showMic: false, // the side panel's Mic and DSP tabs (View menu): the Mic off, the DSP on to start
+  showMic: true, // the side panel's Mic tab (View menu): on to start (its SPL at the mic puts the mic in)
   showDsp: true,
 };
 const UI = Object.assign(

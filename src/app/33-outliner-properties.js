@@ -266,7 +266,16 @@ function outlineRows() {
         name: n.name || 'Mic',
         note: 'Mic',
         npc: i,
-        eye: { on: !n.hidden, btn: `#cabTabs [data-neye="${i}"]` },
+        eye: {
+          on: !n.hidden,
+          fn: () => {
+            n.hidden = !n.hidden || undefined;
+            saveProject();
+            draw();
+            npcKick();
+            npcMoved();
+          },
+        },
       })),
       kids = [...pans, ...npcs].filter(hit);
     rows.push({ k: 'room', d: 0, ic: 'room', name: 'Room', note: '', fold: true, tab: 'mic' });
@@ -366,8 +375,11 @@ function bindOutliner(tree) {
     if (!o || !o.r) return;
     const r = o.r;
     if (e.target.closest('.oleye')) {
-      const b = document.querySelector(r.eye.btn); // (the cabinet bar's own eye does the hiding)
-      if (b) b.click();
+      if (r.eye.fn) r.eye.fn();
+      else {
+        const b = document.querySelector(r.eye.btn); // (the cabinet bar's own eye does the hiding)
+        if (b) b.click();
+      }
       return renderOutliner();
     }
     if (e.target.closest('.oltw') && r.fold) return fold(r);

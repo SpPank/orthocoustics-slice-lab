@@ -121,6 +121,23 @@ const MICC = '#9b5de5'; // the microphone (and its volume, aim and pickup), in t
 function rgba(hex, a) {
   return `rgba(${rgbArr(hex).join(',')},${a})`;
 }
+/** a cabinet's colours: its own (d.color) or its material's. { f: the faces, e: the edges, a shade darker } */
+function woodOf(d = design) {
+  if (d && d.color)
+    return {
+      f: d.color,
+      e:
+        '#' +
+        rgbArr(d.color)
+          .map((v) =>
+            Math.round(v * 0.7)
+              .toString(16)
+              .padStart(2, '0'),
+          )
+          .join(''),
+    };
+  return d && d.material === 'mdf' ? { f: C.mdf, e: C['mdf-edge'] } : { f: C.birch, e: C['birch-edge'] };
+}
 /** a colour '#rgb' or '#rrggbb' as [r, g, b], 0 to 255 */
 function rgbArr(hex) {
   let h = hex.replace('#', '');
@@ -144,6 +161,8 @@ const SNAPS = {
 const snapMode = () => SNAPS[design.snap] || SNAPS.in01;
 const unit = () => snapMode().unit;
 const gridStep = () => snapMode().step;
+/** the step drags and drawn points round to: the grid, or (Snap off) a tenth of a mm */
+const snapStep = () => (UI.gsnap ? gridStep() : 0.1);
 const isIn = () => unit() === 'in';
 /** a volume in litres, shown in ft³ while the grid is in inches (1 ft³ = 28.3168 L); d = decimals in litres */
 const fmtV = (litres, d = 1) => (isIn() ? `${(litres / 28.3168).toFixed(d + 1)} ft³` : `${litres.toFixed(d)} L`);

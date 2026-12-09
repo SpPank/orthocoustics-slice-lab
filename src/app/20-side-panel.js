@@ -95,7 +95,10 @@ function renderViewSide() {
   markVps();
 }
 function renderSnap() {
-  const el = $('snapSeg');
+  const el = $('snapSeg'),
+    ck = $('snapChk');
+  ck.checked = !!UI.gsnap; // Snap off: drags and drawn points go where the pointer is (the same switch as Grid Snap, F9)
+  ck.onchange = () => UI.gsnap !== ck.checked && toggleAid('gsnap');
   el.innerHTML = Object.entries(SNAPS)
     .map(
       ([k, v]) =>

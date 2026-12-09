@@ -13,7 +13,7 @@ function sysFv() {
 }
 /** what changes the picture: every cabinet, where it stands, and the side it is seen from */
 function sysSceneKey() {
-  const cab = (d) => d && [d.panels, d.drivers, d.tubes, d.W, d.t, placeKey(d), d.hidden, d.views, d.material];
+  const cab = (d) => d && [d.panels, d.drivers, d.tubes, d.W, d.t, placeKey(d), d.hidden, d.views, d.material, d.color];
   return JSON.stringify([proj.active, cab(design), proj.cabs.map(cab), room && room.side, sysMicKey()]);
 }
 /** a side seen from: each of across (U), up (V) and toward the viewer (D) as factors on a 3-D mesh point (across the
@@ -273,6 +273,7 @@ function sysMicMove(fv, du, dv) {
   } else {
     mc.x += dx;
     mc.y = Math.max(room ? room.yf : 0, mc.y + dy);
+    npcEarClamp();
     mc.z = (mc.z || 0) + dz;
     if (room && room.Wr) {
       const lim = room.Wr / 2 - 10,

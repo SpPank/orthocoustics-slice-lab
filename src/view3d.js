@@ -779,6 +779,7 @@
         place: o.place || 0, // (which copy of its cabinet)
         nopick: !!o.nopick,
         nofit: !!o.nofit,
+        mat: o.mat || '', // (what it's made of, for the photo view: '' wood, 'metal', 'cone', 'horn')
         t,
         l,
         tb,
@@ -1357,6 +1358,12 @@
       setScene,
       setLive,
       render,
+      /** what the photo view (src/app/38-photo.js) needs: the solids and the camera as last drawn */
+      snap() {
+        const M = mats(),
+          [cw, ch] = css();
+        return { objs, view: M.view, eye: M.eye, ortho: cam.ortho, scale: cam.scale, fov: FOV, asp: cw / ch };
+      },
       resize,
       fit,
       setView,

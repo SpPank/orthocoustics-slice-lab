@@ -312,9 +312,12 @@ const TOUR = [
     at: () => $('vp2d'),
     side: 'inside',
     title: 'Set the joint',
-    body:
+    // (the back run on past the bottom, a T rather than a corner: there it's a dado)
+    body: () =>
       '<p><b>Right-click</b> the corner where the back meets the new bottom to choose how the two boards join. ' +
-      'Try <b>Rabbet in Bottom</b>.</p>',
+      ((portJoint() || {}).j && portJoint().j.tee
+        ? 'Try <b>Dado in Back</b>.</p>'
+        : 'Try <b>Rabbet in Bottom</b>.</p>'),
     // (done once that corner has a joint style of its own: auto no longer)
     done: () => {
       const pj = portJoint();
@@ -1344,6 +1347,7 @@ async function tourDemoShelf() {
       return [cr.left + sx, cr.top + sy];
     };
   // 1. the new board, under the box
+  const had = new Set(design.panels.map((p) => p.id));
   if (toolNow() !== 'panel') pickTool('panel');
   await moveCursor(...at(xa, y), 750);
   if (!tourEl) return;
@@ -1379,10 +1383,12 @@ async function tourDemoShelf() {
   pickTool('select');
   const bk = design.panels.find((p) => p.id === back.id);
   if (!bk) return;
-  const footEnd = bk.y1 < bk.y2 ? 1 : 2,
+  // (the new board's top face as it now is: a board drawn under the box lifts the whole cabinet back onto the floor)
+  const nb = design.panels.find((p) => !had.has(p.id) && !p.arc),
+    footEnd = bk.y1 < bk.y2 ? 1 : 2,
     fx = footEnd === 1 ? bk.x1 : bk.x2,
     fy = Math.min(bk.y1, bk.y2),
-    top = y + design.t / 2; // the new board's top face
+    top = nb ? (nb.y1 + nb.y2) / 2 + T(nb) / 2 : y + design.t / 2;
   sel = [{ t: 'panel', id: bk.id }];
   await moveCursor(...at(fx, fy), 700);
   if (!tourEl) return;
@@ -1420,9 +1426,10 @@ function portJoint() {
       .filter((p) => !upright(p) && !p.arc)
       .sort((p, q) => (p.y1 + p.y2) / 2 - (q.y1 + q.y2) / 2)[0];
   if (!back || !bottom) return null;
-  const j = HG.computeJoints(design).find(
-    (q) => !q.tee && ((q.a.id === back.id && q.b.id === bottom.id) || (q.a.id === bottom.id && q.b.id === back.id)),
-  );
+  // (their corner; or, the back run on past the bottom, the T where they meet)
+  const both = (q) => (q.a.id === back.id && q.b.id === bottom.id) || (q.a.id === bottom.id && q.b.id === back.id),
+    J = HG.computeJoints(design),
+    j = J.find((q) => !q.tee && both(q)) || J.find((q) => q.tee && both(q));
   return j ? { j, back, bottom } : null;
 }
 /** The joint step's Show me: a right-click on the back and new bottom's corner opens its joint menu, the cursor goes
@@ -1438,7 +1445,7 @@ async function tourDemoJoint() {
   closeCtx();
   if (!openJointMenu(sx, sy) || !ctxEl) return;
   await tourWait(450);
-  const btn = ctxEl.querySelector(`[data-v="rabbet:${pj.bottom.id}"]`);
+  const btn = ctxEl.querySelector(pj.j.tee ? '[data-v="dado"]' : `[data-v="rabbet:${pj.bottom.id}"]`);
   if (!btn || !tourEl) return closeCtx();
   const q = btn.getBoundingClientRect();
   await moveCursor(q.left + Math.min(60, q.width / 2), q.top + q.height / 2, 550);

@@ -119,11 +119,26 @@ const micNpc = () => {
   micNpcI = Math.max(0, Math.min(L.length - 1, activeNpc != null ? activeNpc : micNpcI));
   return L[micNpcI];
 };
+/** a new NPC from the Mic panel: shown there (the mic stays the one picked) */
+function micAddNpc() {
+  addNpc();
+  if (activeNpc == null) return;
+  micNpcI = activeNpc;
+  activeNpc = null;
+  renderCabTabs();
+  refreshLegend();
+  draw();
+}
+/** the NPC pickup's + (another, up to NPC_MAX) and × (the one shown) */
+function npcAddDel() {
+  const L = proj.npcs || [];
+  return `<span class="row npcad">${L.length < NPC_MAX ? '<button id="mnpcAdd" title="Add an NPC: a person with a mic at each ear">+</button>' : ''}${L.length ? `<button id="mnpcDel" title="Remove ${esc((micNpc() || {}).name || 'this NPC')}">×</button>` : ''}</span>`;
+}
 function micNpcHtml() {
   const L = proj.npcs || [],
     n = micNpc();
   if (!n) return '';
-  return `${L.length > 1 ? `<span class="surf"><span>NPC</span><span class="micseg">${L.map((q, i) => `<button class="${i === micNpcI ? 'on' : ''}" style="${i === micNpcI ? `background:${npcCol(q)};color:#fff` : `color:${npcCol(q)}`}" data-mnpc="${i}" title="${q.kind === 'sit' ? 'Sitting' : 'Dancing'}${q.hidden ? ' (hidden)' : ''}">${esc(q.name || 'Mic')}</button>`).join('')}</span></span>` : `<span class="note"><b>${esc(n.name || 'Mic')}</b> · ${n.kind === 'sit' ? 'sitting' : 'dancing'}</span>`}
+  return `${npcAddDel()}${L.length > 1 ? `<span class="surf"><span>NPC</span><span class="micseg npcseg">${L.map((q, i) => `<button class="${i === micNpcI ? 'on' : ''}" style="${i === micNpcI ? `background:${npcCol(q)};color:#fff` : `color:${npcCol(q)}`}" data-mnpc="${i}" title="${q.kind === 'sit' ? 'Sitting' : 'Dancing'}${q.hidden ? ' (hidden)' : ''}">${esc(q.name || 'Mic')}</button>`).join('')}</span></span>` : `<span class="note"><b>${esc(n.name || 'Mic')}</b> · ${n.kind === 'sit' ? 'sitting' : 'dancing'}</span>`}
       ${npcControlsHtml(n)}`;
 }
 function bindNpcBar(n) {
@@ -316,8 +331,53 @@ function foldOpen(key, title, openByDefault) {
 }
 /** closes a panel opened with pnlOpen() (33-outliner-properties.js); here, as this runs at start-up */
 var PNL_END = '</div></section>';
-/** the stock board thicknesses on a board's Thickness slider: ½", ¾" and 1" (mm) */
-var BOARD_T = [12.7, 19.05, 25.4];
+/** the sheet thicknesses you can buy in the cabinet's material: [mm, name]. Baltic birch comes in metric plies (sold
+ *  as the nearest inch fraction in the US); MDF in true inches where the grid is in inches, else metric. */
+function stockT(mat = design.material) {
+  const inch = isIn();
+  if (mat === 'mdf')
+    return inch
+      ? [
+          [6.35, '¼'],
+          [9.525, '⅜'],
+          [12.7, '½'],
+          [15.875, '⅝'],
+          [19.05, '¾'],
+          [25.4, '1'],
+        ].map(([t, n]) => [t, n + '"'])
+      : [6, 9, 12, 15, 16, 18, 19, 22, 25].map((t) => [t, String(t)]);
+  return [
+    [3, '⅛'],
+    [6, '¼'],
+    [9, '⅜'],
+    [12, '½'],
+    [15, '⅝'],
+    [18, '¾'],
+    [24, '1'],
+  ].map(([t, n]) => [t, inch ? n + '"' : String(t)]);
+}
+/** the stock thickness nearest t (mm) */
+function nearT(t, S = stockT()) {
+  return S.reduce((b, v) => (Math.abs(v[0] - t) < Math.abs(b[0] - t) ? v : b))[0];
+}
+/** a Thickness slider that stops only at the stock thicknesses */
+function tSlider(id, tNow) {
+  const S = stockT(),
+    i = S.findIndex((v) => v[0] === nearT(tNow, S));
+  return `<div class="sl"><label for="${id}">Thickness</label><div class="rw"><input type="range" id="${id}" min="0" max="${S.length - 1}" step="1" value="${i}"><span class="tks">${S.map((v) => `<b>${v[1]}</b>`).join('')}</span></div><span class="tval" id="${id}_v">${fmtL(S[i][0], isIn() ? 3 : 1)}</span><span class="u"></span></div>`;
+}
+/** set(t): the thickness picked on tSlider(id) (the cabinet's own thickness: no setting of the part's own) */
+function bindT(id, set) {
+  const S = stockT(),
+    r = $(id);
+  r.oninput = () => ($(id + '_v').textContent = fmtL(S[+r.value][0], isIn() ? 3 : 1));
+  r.onchange = () => {
+    commit();
+    const v = S[+r.value][0];
+    set(Math.abs(v - design.t) < 0.05 ? undefined : v);
+    changed();
+  };
+}
 function sliderRow(id, labelTxt, val, min, max, step, isAngle) {
   const shown = isAngle ? val.toFixed(1) : toU(val);
   return `<div class="sl"><label for="${id}">${labelTxt}</label><div class="rw"><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}">${isAngle ? '' : sliderTicks(min, max)}</div><input class="num" id="${id}_t" type="text" inputmode="decimal" ${isAngle ? 'data-deg="1"' : 'data-len="1"'} value="${shown}" aria-label="${String(labelTxt || 'value').replace(/<[^>]+>/g, '')}"><span class="u">${isAngle ? '°' : USUF[unit()].trim()}</span></div>`;
@@ -1265,8 +1325,7 @@ function objectInsp() {
       pi = partInfo(p.id);
     const L = hyp(p.x2 - p.x1, p.y2 - p.y1),
       ang = (Math.atan2(p.y2 - p.y1, p.x2 - p.x1) * 180) / Math.PI,
-      tNow = p.t || design.t,
-      tIdx = BOARD_T.reduce((b, v, i) => (Math.abs(v - tNow) < Math.abs(BOARD_T[b] - tNow) ? i : b), 0);
+      tNow = p.t || design.t;
     const mx = (p.x1 + p.x2) / 2,
       my = (p.y1 + p.y2) / 2,
       span = Math.max(600, L);
@@ -1283,7 +1342,7 @@ function objectInsp() {
         ${sliderRow('slTw', 'Tilt', (Math.atan(p.tw || 0) * 180) / Math.PI, -45, 45, 0.5, true)}
         ${sliderRow('slMx', 'Move left / right', mx, mx - span, mx + span, gridStep())}
         ${sliderRow('slMy', 'Move down / up', my, my - span, my + span, gridStep())}
-        <div class="sl"><label for="pTs">Thickness</label><div class="rw"><input type="range" id="pTs" min="0" max="2" step="1" value="${tIdx}"><span class="tks"><b>½"</b><b>¾"</b><b>1"</b></span></div><span class="tval" id="pTv">${fmtL(BOARD_T[tIdx], isIn() ? 3 : 1)}</span><span class="u"></span></div>`;
+        ${tSlider('pTs', tNow)}`;
     el.innerHTML = h;
     $('pRole').value = p.role || '';
     $('growFrom').value = design.growFrom || 'start';
@@ -1328,14 +1387,7 @@ function objectInsp() {
       p.y1 = r2(p.y1 + d);
       p.y2 = r2(p.y2 + d);
     });
-    // thickness: ½", ¾" or 1" (the design's own thickness needs no setting of the board's own)
-    $('pTs').oninput = (e) => ($('pTv').textContent = fmtL(BOARD_T[+e.target.value], isIn() ? 3 : 1));
-    $('pTs').onchange = (e) => {
-      commit();
-      const v = BOARD_T[+e.target.value];
-      p.t = Math.abs(v - design.t) < 0.05 ? undefined : v;
-      changed();
-    };
+    bindT('pTs', (v) => (p.t = v));
     return;
   }
   if (one && one.t === 'hole') {
@@ -1400,13 +1452,13 @@ function objectInsp() {
     const cb = cabBounds() || { x0: 0, x1: 1000, y0: 0, y1: 1000 };
     el.innerHTML = `<h3>Slat <span class="pill">${fmtL(s.x1 - s.x0)} × ${fmtL(s.y1 - s.y0)} × ${fmtL(s.t || design.t, isIn() ? 3 : 1)}</span></h3>
       ${sliderRow('slZ', 'Across', s.z, 0, design.W, gridStep())}
-      ${sliderRow('slT', 'Thickness', s.t || design.t, 3, 40, 0.5)}
+      ${tSlider('slT', s.t || design.t)}
       ${sliderRow('slX0', 'Front', s.x0, cb.x0, cb.x1, gridStep())}
       ${sliderRow('slX1', 'Back', s.x1, cb.x0, cb.x1, gridStep())}
       ${sliderRow('slY0', 'Bottom', s.y0, cb.y0, cb.y1, gridStep())}
       ${sliderRow('slY1', 'Top', s.y1, cb.y0, cb.y1, gridStep())}`;
     bindSlider('slZ', (v) => (s.z = r1(clamp(v, 0, design.W))));
-    bindSlider('slT', (v) => (s.t = Math.abs(v - design.t) < 0.05 ? undefined : v));
+    bindT('slT', (v) => (s.t = v));
     // (a shaped one's corners on that edge go with it)
     bindSlider('slX0', (v) => slatEdge(s, 'x0', r1(Math.min(v, s.x1 - 1))));
     bindSlider('slX1', (v) => slatEdge(s, 'x1', r1(Math.max(v, s.x0 + 1))));
@@ -1912,7 +1964,18 @@ function cabinetInsp() {
         <label>Name <input type="text" id="dsName" value="${esc(design.name)}"></label>
         <label title="What the cabinet is: where it goes in the stack (then its frequency, then its size)">Type <select id="dsType"><option value="">—</option>${['sub', 'kick', 'full', 'mid', 'horn', 'infrasub'].map((k) => `<option value="${k}">${CAB_TYPES.find((t) => t[0] === k)[1]}</option>`).join('')}</select></label>
         <label>Material <select id="dsMat"><option value="birch">Baltic birch</option><option value="mdf">MDF</option></select></label>
-        <label>Board thickness ${numIn('dsT', toU(design.t))}</label>
+        <label>Color <span class="colrow"><input type="color" id="dsCol" value="${woodOf().f}">${design.color ? '<button id="dsColX" title="Back to the wood colour">×</button>' : ''}</span></label>
+        <label>Board thickness <select id="dsT">${(() => {
+          const S = stockT(),
+            off = !S.some((v) => Math.abs(v[0] - design.t) < 0.05);
+          return (off ? [[design.t]] : S)
+            .concat(off ? S : [])
+            .map(
+              (v) =>
+                `<option value="${v[0]}" ${Math.abs(v[0] - design.t) < 0.05 ? 'selected' : ''}>${fmtL(v[0], isIn() ? 3 : 1)}${v[1] && isIn() ? ` (${v[1]})` : ''}</option>`,
+            )
+            .join('');
+        })()}</select></label>
       </div>`,
   );
   // Config: the cabinet's drivers: each one's mounting and place on its board (and wiring, for two or more of the same)
@@ -1965,8 +2028,22 @@ function cabinetInsp() {
       changed();
     });
   on('dsName', (t) => (design.name = t.value || 'Untitled'));
-  on('dsT', (t) => (design.t = Math.max(3, parseL(t.value))));
-  on('dsMat', (t) => (design.material = t.value));
+  on('dsT', (t) => (design.t = +t.value));
+  on('dsCol', (t) => (design.color = t.value));
+  if ($('dsColX'))
+    $('dsColX').onclick = () => {
+      commit();
+      delete design.color;
+      changed();
+    };
+  on('dsMat', (t) => {
+    // (every thickness goes to the nearest one sold in the new material)
+    design.material = t.value;
+    const S = stockT();
+    design.t = nearT(design.t, S);
+    for (const q of [...design.panels, ...(design.slats || [])])
+      if (q.t) q.t = Math.abs(nearT(q.t, S) - design.t) < 0.05 ? undefined : nearT(q.t, S);
+  });
   $('dsType').value = design.type || '';
   on('dsType', (t) => {
     if (t.value) design.type = t.value;

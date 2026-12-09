@@ -909,9 +909,9 @@ function micBarHtml() {
           volOk = room && room.wall && room.floor;
         return MIC_MODES.map(
           ([k, v, tip]) =>
-            `<button class="${m === k ? 'on' : ''}" data-mode="${k}" title="${tip}${k === 'volume' && !volOk ? ' (turn on the floor and back wall first)' : ''}" ${k === 'volume' && !volOk ? 'disabled' : ''}>${v}</button>`,
+            `<button class="${m === k ? 'on' : ''}" data-mode="${k}" title="${tip}${k === 'volume' && !volOk ? ' (turn on the floor and back wall first)' : ''}" ${k === 'volume' && !volOk ? 'disabled' : ''} aria-label="${v}">${k === 'dance' ? '<canvas class="npcfig"></canvas>' : v}</button>`,
         ).join('');
-      })()}</span>${micMode() === 'dance' ? (danceOn() ? `<span class="note">At the NPCs' ears: ${(micPts() || []).nP} ear spots through their clips, averaged.</span>` : '<span class="note">Add one (+ NPC) to listen at its ears; until then this listens like omni.</span>') : ''}</span>
+      })()}</span>${micMode() === 'dance' ? (danceOn() ? `<span class="note">At the NPCs' ears: ${(micPts() || []).nP} ear spots through their clips, averaged.</span>` : `<span class="note">No NPC: listens like omni.</span>${npcAddDel()}`) : ''}</span>
       <div class="roomsl" title="(Every pickup.) The most reflections any one path to the mic takes (each off a wall, the floor, the ceiling or a panel); 0 is the direct sound only. More is more complete and slower (Dancing sim: about 0.7 s a cabinet at 10, 2 s at 20). In a closed-in room the bass is still settling: two more bounces change 20-100 Hz by about 1.6 dB at 10, 0.9 dB at 14 and 0.4 dB at 20; above 500 Hz it has settled by 10."><div class="sl volmult"><label for="micBnc">Bounces</label><div class="rw"><input type="range" id="micBnc" min="0" max="${BNC_MAX}" step="1" value="${micBounces()}"></div><span class="note" id="micBncV">${micBounces()}</span></div></div>
       ${
         micMode() === 'cardioid'
@@ -964,7 +964,10 @@ function micBarHtml() {
           ? (() => {
               const hv = Math.max(0, mc.y - room.yf),
                 hi = room.ceil ? Math.floor(room.H) : Math.max(3048, Math.ceil(hv));
-              return `<div class="roomsl" title="Above the floor: seated ears are about 3.5–4 ft, standing about 5–5.5 ft (the same as dragging the mic up or down).">${sliderRow('micH', 'Mic height', Math.min(hv, hi), 0, hi, snapMode().step)}</div>`;
+              // (NPC: their standing ears, 5 to 7 ft; the NPCs scaled to it)
+              return micMode() === 'dance'
+                ? `<div class="roomsl" title="The NPCs' ears, standing: 5 to 7 ft. The NPCs are scaled to it (a sitter's ears come down with the seat).">${sliderRow('micH', 'Mic height', clamp(hv, NPC_EAR[0], NPC_EAR[1]), NPC_EAR[0], NPC_EAR[1], snapMode().step)}</div>`
+                : `<div class="roomsl" title="Above the floor: seated ears are about 3.5–4 ft, standing about 5–5.5 ft (the same as dragging the mic up or down).">${sliderRow('micH', 'Mic height', Math.min(hv, hi), 0, hi, snapMode().step)}</div>`;
             })()
           : ''
       }
@@ -1129,6 +1132,7 @@ function bindMicBar() {
       else if (key === 'h' && room) {
         proj.mic.y = room.yf + Math.max(0, v);
         proj.mic.auto = false;
+        npcEarClamp();
       } // above the floor
       else if (key === 'off') design.off = v;
       else proj.mic[key] = v; // the off-centre slider belongs to the cabinet on screen
@@ -1171,11 +1175,27 @@ function bindMicBar() {
         draw();
       };
   }
-  document.querySelectorAll('#sideScroll .micseg button').forEach((b) => {
+  document.querySelectorAll('#sideScroll .micseg button[data-mode]').forEach((b) => {
     b.onclick = () => {
       if (b.dataset.mode !== micMode()) setMicMode(b.dataset.mode);
     };
   });
+  if ($('mnpcAdd')) $('mnpcAdd').onclick = micAddNpc;
+  npcFigKick();
+  if ($('mnpcDel'))
+    $('mnpcDel').onclick = async () => {
+      const n = micNpc(),
+        i = (proj.npcs || []).indexOf(n);
+      if (i < 0 || !(await askOk(`Remove “${n.name || 'Mic'}”?`))) return;
+      proj.npcs.splice(i, 1);
+      activeNpc = null;
+      micNpcI = 0;
+      saveProject();
+      renderCabTabs();
+      refreshLegend();
+      draw();
+      npcMoved();
+    };
   if ($('volMult')) {
     // the number of points: show the count while dragging, work it out on release
     const r = $('volMult'),

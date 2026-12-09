@@ -613,7 +613,7 @@ function startPerp(id, wx, wy) {
 }
 /** (exact: as typed, no snapping to the grid or to other boards' faces) */
 function applyPerp(dr, wx, wy, exact) {
-  const g = gridStep(),
+  const g = snapStep(),
     raw = (wx - dr.wx) * dr.nx + (wy - dr.wy) * dr.ny;
   let d = exact ? raw : Math.round(raw / g) * g;
   if (!exact) {
@@ -741,6 +741,12 @@ window.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'y') {
     e.preventDefault();
     doRedo();
+    return;
+  }
+  // (System mode: Delete / Backspace remove the picked cabinets)
+  if (appMode() !== 'cabinet' && (k === 'Delete' || k === 'Backspace') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault();
+    delPickedCabs();
     return;
   }
   // (System mode: the cabinets aren't edited here; undo / redo of a move only)

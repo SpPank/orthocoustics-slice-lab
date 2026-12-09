@@ -135,11 +135,22 @@ header.bar {
   align-items: center;
   gap: 6px;
 }
-.field > span {
+.field > span,
+.snapchk {
   color: var(--muted);
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
+}
+.snapchk {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 4px;
+  cursor: pointer;
+}
+.snapchk input {
+  margin: 0;
 }
 input,
 select,
@@ -3914,6 +3925,40 @@ body[data-mode="system"] .cut3d {
   width: 100%;
   box-sizing: border-box;
 }
+/* the cabinet's Color: a swatch, and × back to the wood's own colour */
+.colrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.colrow input[type="color"] {
+  width: 44px;
+  height: 24px;
+  padding: 0 2px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--raised);
+  cursor: pointer;
+}
+.colrow button {
+  padding: 2px 7px;
+}
+/* the Photo display (38-photo.js): over the 3-D view's own canvas; the pointer goes through to it */
+.vp canvas.ph3,
+.vp.is3d canvas.ph3 {
+  display: block;
+  pointer-events: none;
+}
+.vp canvas.ph3[hidden] {
+  display: none;
+}
+/* the NPC pickup's button: its dancing stick figure (24-npcs.js) */
+.micseg canvas.npcfig {
+  display: block;
+  width: 16px;
+  height: 18px;
+  margin: -2px 2px;
+}
 </style>
 
 </head>
@@ -3935,7 +3980,7 @@ body[data-mode="system"] .cut3d {
     <label class="field" style="display: none"><span>Start from</span><select id="preset">
       <option value="">— preset —</option><option value="default">Full Range Speaker on SKRAM (default)</option><option value="tutorial">Tutorial (blank, with the tour)</option><option value="studio">Studio Bass Reflex (LAB 12C)</option><option value="cornerport10">10" Ported Box, corner ports</option><option value="tapped18">18in Tapped Horn</option><option value="th18sbm">18" tapped horn (Speaker Box Maker)</option><option value="h1850">1850 folded horn (Rog Mogale)</option><option value="skram">SKRAM 21" (Josh Ricci)</option><option value="skhorn">Skhorn 2×21" (Josh Ricci)</option><option value="bc118">BC118 (All_1)</option><option value="scooper">Super Scooper 18" (Rog Mogale)</option><option value="scooper21">Super Scooper 21" (Rog Mogale)</option><option value="h186">186 Horn (Rog Mogale)</option><option value="hd15">HD 15 Horn (Rog Mogale)</option><option value="gsub">G Sub 2×18" (Rog Mogale)</option><option value="x1">X1 18" (Rog Mogale)</option><option value="s12bp">S12BP (B&amp;C Speakers)</option><option value="s21hl">S21HL (B&amp;C Speakers)</option><option value="s218bp">S218BP (B&amp;C Speakers)</option>
     </select></label>
-    <div class="field seg" role="group" aria-label="Grid and units"><span>Grid</span><div id="snapSeg"></div></div>
+    <div class="field seg" role="group" aria-label="Grid and units"><label class="snapchk" title="Snap to the grid"><input type="checkbox" id="snapChk">Snap</label><span>Grid</span><div id="snapSeg"></div></div>
     <div class="field seg" role="group" aria-label="Side view"><span>View</span><div id="viewSeg" class="segbox"></div></div>
     <div class="field seg" role="group" aria-label="Mode"><span>Mode</span><div id="modeSeg" class="segbox"></div></div>
     <div class="grow"></div>
@@ -8738,6 +8783,7 @@ body[data-mode="system"] .cut3d {
         place: o.place || 0, // (which copy of its cabinet)
         nopick: !!o.nopick,
         nofit: !!o.nofit,
+        mat: o.mat || '', // (what it's made of, for the photo view: '' wood, 'metal', 'cone', 'horn')
         t,
         l,
         tb,
@@ -9316,6 +9362,12 @@ body[data-mode="system"] .cut3d {
       setScene,
       setLive,
       render,
+      /** what the photo view (src/app/38-photo.js) needs: the solids and the camera as last drawn */
+      snap() {
+        const M = mats(),
+          [cw, ch] = css();
+        return { objs, view: M.view, eye: M.eye, ortho: cam.ortho, scale: cam.scale, fov: FOV, asp: cw / ch };
+      },
       resize,
       fit,
       setView,
@@ -10572,7 +10624,7 @@ const UI_DEFAULTS = {
   sides: 'show',
   mode: '', // 'cabinet' | 'system' (the mode switch; an older 'room' is System); '' works it out from the project
   view2d: '', // the drawing pane's flat view (Top, Bottom, Front, Back), '' for the side view
-  showMic: false, // the side panel's Mic and DSP tabs (View menu): the Mic off, the DSP on to start
+  showMic: true, // the side panel's Mic tab (View menu): on to start (its SPL at the mic puts the mic in)
   showDsp: true,
 };
 const UI = Object.assign(
@@ -13032,6 +13084,23 @@ const MICC = '#9b5de5'; // the microphone (and its volume, aim and pickup), in t
 function rgba(hex, a) {
   return `rgba(${rgbArr(hex).join(',')},${a})`;
 }
+/** a cabinet's colours: its own (d.color) or its material's. { f: the faces, e: the edges, a shade darker } */
+function woodOf(d = design) {
+  if (d && d.color)
+    return {
+      f: d.color,
+      e:
+        '#' +
+        rgbArr(d.color)
+          .map((v) =>
+            Math.round(v * 0.7)
+              .toString(16)
+              .padStart(2, '0'),
+          )
+          .join(''),
+    };
+  return d && d.material === 'mdf' ? { f: C.mdf, e: C['mdf-edge'] } : { f: C.birch, e: C['birch-edge'] };
+}
 /** a colour '#rgb' or '#rrggbb' as [r, g, b], 0 to 255 */
 function rgbArr(hex) {
   let h = hex.replace('#', '');
@@ -13055,6 +13124,8 @@ const SNAPS = {
 const snapMode = () => SNAPS[design.snap] || SNAPS.in01;
 const unit = () => snapMode().unit;
 const gridStep = () => snapMode().step;
+/** the step drags and drawn points round to: the grid, or (Snap off) a tenth of a mm */
+const snapStep = () => (UI.gsnap ? gridStep() : 0.1);
 const isIn = () => unit() === 'in';
 /** a volume in litres, shown in ft³ while the grid is in inches (1 ft³ = 28.3168 L); d = decimals in litres */
 const fmtV = (litres, d = 1) => (isIn() ? `${(litres / 28.3168).toFixed(d + 1)} ft³` : `${litres.toFixed(d)} L`);
@@ -14920,7 +14991,7 @@ function segSegPoint(a, b, c, d) {
 /** Where the pointer lands. Classic: the 0/45/90° "magnet" unless opt.free. Rhino mode: Osnap, Grid Snap and Ortho come
  *  from the status bar (Shift flips Ortho), and a typed distance or angle constrains the point relative to opt.from. */
 function snap(wx, wy, opt = {}) {
-  if (!RH()) return snap0(wx, wy, opt, gridStep(), null);
+  if (!RH()) return snap0(wx, wy, opt, snapStep(), null);
   const o = { ...opt, free: true, noObjects: opt.noObjects || !UI.osnap };
   let axis = null;
   if (o.from) {
@@ -14940,7 +15011,7 @@ function snap(wx, wy, opt = {}) {
     wx = o.from.x + axis.x * L;
     wy = o.from.y + axis.y * L;
   } // object snaps are looked for along the locked line
-  let s = snap0(wx, wy, o, UI.gsnap ? gridStep() : 0.01, axis);
+  let s = snap0(wx, wy, o, snapStep(), axis);
   if (o.from && rh.ang != null) {
     const L = (s.x - o.from.x) * axis.x + (s.y - o.from.y) * axis.y;
     s = { x: o.from.x + axis.x * L, y: o.from.y + axis.y * L, kind: s.kind };
@@ -15835,7 +15906,7 @@ cv.addEventListener('pointermove', (e) => {
   mouse = { x: sx, y: sy, wx, wy };
   if (RH()) showCoords(wx, wy);
   if (drag && drag.kind === 'sysmic') {
-    const g = gridStep();
+    const g = snapStep();
     drag.du = Math.round((wx - drag.wx) / g) * g;
     drag.dv = Math.round((wy - drag.wy) / g) * g;
     draw();
@@ -15843,7 +15914,7 @@ cv.addEventListener('pointermove', (e) => {
   }
   if (drag && drag.kind === 'sysmove') {
     cv.style.cursor = 'grabbing';
-    const g = gridStep(),
+    const g = snapStep(),
       du = Math.round((wx - drag.wx) / g) * g;
     let dv = Math.round((wy - drag.wy) / g) * g;
     // (from the front, back or side: no lower than the floor)
@@ -15879,7 +15950,7 @@ cv.addEventListener('pointermove', (e) => {
     return;
   }
   if (drag && drag.kind === 'cabmove') {
-    const g = gridStep(),
+    const g = snapStep(),
       dx = Math.round((wx - drag.wx) / g) * g,
       dy = Math.round((wy - drag.wy) / g) * g;
     if (dx !== drag.ax || dy !== drag.ay) {
@@ -15952,7 +16023,7 @@ cv.addEventListener('pointermove', (e) => {
     }
     if (drag.kind === 'pts') {
       // every selected point by the same move, to the grid
-      const g = gridStep(),
+      const g = snapStep(),
         dx = Math.round((wx - drag.wx) / g) * g,
         dy = Math.round((wy - drag.wy) / g) * g;
       selPts.pts.forEach((q, i) => setPtPos(q, drag.orig[i].x + dx, drag.orig[i].y + dy));
@@ -15976,6 +16047,7 @@ cv.addEventListener('pointermove', (e) => {
         proj.mic.x = wx;
         proj.mic.y = wy;
         proj.mic.auto = false;
+        npcEarClamp();
       }
       drag.moved = true;
       micLive();
@@ -15983,7 +16055,7 @@ cv.addEventListener('pointermove', (e) => {
     }
     if (drag.kind === 'ceil' && room) {
       let H = wy - room.yf;
-      if (snapMode().step) H = Math.round(H / snapMode().step) * snapMode().step;
+      if (snapStep()) H = Math.round(H / snapStep()) * snapStep();
       proj.mic.ceilH = Math.max(300, H);
       roomUpdate();
       micLive();
@@ -15991,7 +16063,7 @@ cv.addEventListener('pointermove', (e) => {
     }
     if (drag.kind === 'wall' && room) {
       let g = room.side * (wx - room.back);
-      if (snapMode && snapMode().step) g = Math.round(g / snapMode().step) * snapMode().step;
+      if (snapStep()) g = Math.round(g / snapStep()) * snapStep();
       proj.mic.gap = Math.max(0, g);
       roomUpdate();
       micLive();
@@ -16103,7 +16175,7 @@ cv.addEventListener('pointermove', (e) => {
     if (drag.kind === 'arcmove') {
       const g = design.arcs.find((q) => q.id === drag.id);
       if (!g) return;
-      const gs = gridStep();
+      const gs = snapStep();
       let dx = Math.round((wx - drag.wx) / gs) * gs,
         dy = Math.round((wy - drag.wy) / gs) * gs;
       if (orthoKey(e)) {
@@ -16147,7 +16219,7 @@ cv.addEventListener('pointermove', (e) => {
       const tb = (design.tubes || []).find((q) => q.id === drag.id);
       if (tb) {
         const G = tubeGeom(tb),
-          g = gridStep(),
+          g = snapStep(),
           rel = { x: wx - tb.x, y: wy - tb.y };
         if (drag.kind === 'tubelen')
           tb.L = Math.max(tubeBoardT(tb), Math.round((G.vo - (rel.x * G.nx + rel.y * G.ny)) / g) * g);
@@ -16215,7 +16287,7 @@ cv.addEventListener('pointermove', (e) => {
       return;
     }
     if (drag.kind === 'move') {
-      const g = gridStep();
+      const g = snapStep();
       let dx = Math.round((wx - drag.wx) / g) * g,
         dy = Math.round((wy - drag.wy) / g) * g;
       if (orthoKey(e)) {
@@ -16320,7 +16392,7 @@ cv.addEventListener('pointermove', (e) => {
         const L = hyp(p.x2 - p.x1, p.y2 - p.y1) || 1,
           d = ((wx - p.x1) * -(p.y2 - p.y1) + (wy - p.y1) * (p.x2 - p.x1)) / L, // how far square off the board
           face = (p.t || design.t) / 2,
-          step = gridStep(),
+          step = snapStep(),
           inside = Math.max(step, Math.round((Math.abs(d) - face - design.t) / step) * step); // the inside, on the grid
         draft.side = d < 0 ? -1 : 1;
         draft.d = inside + face + design.t;
@@ -16873,7 +16945,7 @@ function moveDriverTo(d, wx, wy, keepFacing, rel) {
   else {
     const L = hyp(p.x2 - p.x1, p.y2 - p.y1) || 1,
       s0 = (b.n.x - p.x1) * ((p.x2 - p.x1) / L) + (b.n.y - p.y1) * ((p.y2 - p.y1) / L),
-      st = Math.max(0, Math.min(L, Math.round(s0 / gridStep()) * gridStep()));
+      st = Math.max(0, Math.min(L, Math.round(s0 / snapStep()) * snapStep()));
     b = { ...b, n: { x: p.x1 + ((p.x2 - p.x1) / L) * st, y: p.y1 + ((p.y2 - p.y1) / L) * st } };
   }
   d.x = r1(b.n.x);
@@ -17447,7 +17519,7 @@ function tubeFromDrag(dr, wx, wy) {
     nx = -uy,
     ny = ux,
     T = p.t || design.t, // (never shorter than the board is thick)
-    g = gridStep(),
+    g = snapStep(),
     s0 = clamp((dr.wx - p.x1) * ux + (dr.wy - p.y1) * uy, 0, L0),
     s1 = clamp((wx - p.x1) * ux + (wy - p.y1) * uy, 0, L0),
     across = (wx - p.x1) * nx + (wy - p.y1) * ny,
@@ -18093,7 +18165,7 @@ function startPerp(id, wx, wy) {
 }
 /** (exact: as typed, no snapping to the grid or to other boards' faces) */
 function applyPerp(dr, wx, wy, exact) {
-  const g = gridStep(),
+  const g = snapStep(),
     raw = (wx - dr.wx) * dr.nx + (wy - dr.wy) * dr.ny;
   let d = exact ? raw : Math.round(raw / g) * g;
   if (!exact) {
@@ -18221,6 +18293,12 @@ window.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'y') {
     e.preventDefault();
     doRedo();
+    return;
+  }
+  // (System mode: Delete / Backspace remove the picked cabinets)
+  if (appMode() !== 'cabinet' && (k === 'Delete' || k === 'Backspace') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault();
+    delPickedCabs();
     return;
   }
   // (System mode: the cabinets aren't edited here; undo / redo of a move only)
@@ -18644,6 +18722,7 @@ function drawFiber() {
   }
 }
 function deleteSel() {
+  if (appMode() !== 'cabinet' && !sel.length) return void delPickedCabs(); // (System mode: the picked cabinets)
   if (!sel.length) return;
   commit();
   const keep = []; // (drivers still there, one fewer: they stay selected)
@@ -19172,7 +19251,7 @@ function draw() {
       if (hl.length < 3) return;
       ctx.save();
       ctx.globalAlpha = 0.22;
-      ctx.fillStyle = d.material === 'mdf' ? C.mdf : C.birch;
+      ctx.fillStyle = woodOf(d).f;
       ctx.beginPath();
       hl.forEach(([x, y], k) => (k ? ctx.lineTo(...w2s(x, y)) : ctx.moveTo(...w2s(x, y))));
       ctx.closePath();
@@ -19212,7 +19291,7 @@ function draw() {
         ly = Math.max(ly, y);
       });
       ctx.closePath();
-      ctx.fillStyle = o.d.material === 'mdf' ? C.mdf : C.birch;
+      ctx.fillStyle = woodOf(o.d).f;
       ctx.fill();
       ctx.strokeStyle = C.ink;
       ctx.lineWidth = 1;
@@ -19716,7 +19795,7 @@ function draw() {
   if (drag && drag.kind === 'cabmove' && (drag.ax || drag.ay)) {
     ctx.save();
     ctx.globalAlpha = 0.55;
-    ctx.fillStyle = design.material === 'mdf' ? C.mdf : C.birch;
+    ctx.fillStyle = woodOf().f;
     ctx.strokeStyle = C.accent;
     ctx.setLineDash([5, 4]);
     for (const p of design.panels) {
@@ -21718,7 +21797,7 @@ function drawTube(tb, drawing) {
  *  length / name labels. The side view and the flat views (on their own boards) both draw with it. */
 function drawBoards() {
   // panels
-  const mat = design.material === 'mdf' ? { f: C.mdf, e: C['mdf-edge'] } : { f: C.birch, e: C['birch-edge'] };
+  const mat = woodOf();
   // (a board set into a rabbet or dado is drawn over the one it sits in, so that one shows the step or groove)
   const inset = (p) => {
       const c = HG.cutOf(p.id);
@@ -21772,7 +21851,7 @@ function drawBoards() {
     }
     ctx.fillStyle = mat.f;
     ctx.fill();
-    if (design.material !== 'mdf' && view.k * design.t > 14) {
+    if (design.material !== 'mdf' && !design.color && view.k * design.t > 14) {
       // ply layers
       ctx.save();
       ctx.clip();
@@ -26548,11 +26627,26 @@ const micNpc = () => {
   micNpcI = Math.max(0, Math.min(L.length - 1, activeNpc != null ? activeNpc : micNpcI));
   return L[micNpcI];
 };
+/** a new NPC from the Mic panel: shown there (the mic stays the one picked) */
+function micAddNpc() {
+  addNpc();
+  if (activeNpc == null) return;
+  micNpcI = activeNpc;
+  activeNpc = null;
+  renderCabTabs();
+  refreshLegend();
+  draw();
+}
+/** the NPC pickup's + (another, up to NPC_MAX) and × (the one shown) */
+function npcAddDel() {
+  const L = proj.npcs || [];
+  return `<span class="row npcad">${L.length < NPC_MAX ? '<button id="mnpcAdd" title="Add an NPC: a person with a mic at each ear">+</button>' : ''}${L.length ? `<button id="mnpcDel" title="Remove ${esc((micNpc() || {}).name || 'this NPC')}">×</button>` : ''}</span>`;
+}
 function micNpcHtml() {
   const L = proj.npcs || [],
     n = micNpc();
   if (!n) return '';
-  return `${L.length > 1 ? `<span class="surf"><span>NPC</span><span class="micseg">${L.map((q, i) => `<button class="${i === micNpcI ? 'on' : ''}" style="${i === micNpcI ? `background:${npcCol(q)};color:#fff` : `color:${npcCol(q)}`}" data-mnpc="${i}" title="${q.kind === 'sit' ? 'Sitting' : 'Dancing'}${q.hidden ? ' (hidden)' : ''}">${esc(q.name || 'Mic')}</button>`).join('')}</span></span>` : `<span class="note"><b>${esc(n.name || 'Mic')}</b> · ${n.kind === 'sit' ? 'sitting' : 'dancing'}</span>`}
+  return `${npcAddDel()}${L.length > 1 ? `<span class="surf"><span>NPC</span><span class="micseg npcseg">${L.map((q, i) => `<button class="${i === micNpcI ? 'on' : ''}" style="${i === micNpcI ? `background:${npcCol(q)};color:#fff` : `color:${npcCol(q)}`}" data-mnpc="${i}" title="${q.kind === 'sit' ? 'Sitting' : 'Dancing'}${q.hidden ? ' (hidden)' : ''}">${esc(q.name || 'Mic')}</button>`).join('')}</span></span>` : `<span class="note"><b>${esc(n.name || 'Mic')}</b> · ${n.kind === 'sit' ? 'sitting' : 'dancing'}</span>`}
       ${npcControlsHtml(n)}`;
 }
 function bindNpcBar(n) {
@@ -26745,8 +26839,53 @@ function foldOpen(key, title, openByDefault) {
 }
 /** closes a panel opened with pnlOpen() (33-outliner-properties.js); here, as this runs at start-up */
 var PNL_END = '</div></section>';
-/** the stock board thicknesses on a board's Thickness slider: ½", ¾" and 1" (mm) */
-var BOARD_T = [12.7, 19.05, 25.4];
+/** the sheet thicknesses you can buy in the cabinet's material: [mm, name]. Baltic birch comes in metric plies (sold
+ *  as the nearest inch fraction in the US); MDF in true inches where the grid is in inches, else metric. */
+function stockT(mat = design.material) {
+  const inch = isIn();
+  if (mat === 'mdf')
+    return inch
+      ? [
+          [6.35, '¼'],
+          [9.525, '⅜'],
+          [12.7, '½'],
+          [15.875, '⅝'],
+          [19.05, '¾'],
+          [25.4, '1'],
+        ].map(([t, n]) => [t, n + '"'])
+      : [6, 9, 12, 15, 16, 18, 19, 22, 25].map((t) => [t, String(t)]);
+  return [
+    [3, '⅛'],
+    [6, '¼'],
+    [9, '⅜'],
+    [12, '½'],
+    [15, '⅝'],
+    [18, '¾'],
+    [24, '1'],
+  ].map(([t, n]) => [t, inch ? n + '"' : String(t)]);
+}
+/** the stock thickness nearest t (mm) */
+function nearT(t, S = stockT()) {
+  return S.reduce((b, v) => (Math.abs(v[0] - t) < Math.abs(b[0] - t) ? v : b))[0];
+}
+/** a Thickness slider that stops only at the stock thicknesses */
+function tSlider(id, tNow) {
+  const S = stockT(),
+    i = S.findIndex((v) => v[0] === nearT(tNow, S));
+  return `<div class="sl"><label for="${id}">Thickness</label><div class="rw"><input type="range" id="${id}" min="0" max="${S.length - 1}" step="1" value="${i}"><span class="tks">${S.map((v) => `<b>${v[1]}</b>`).join('')}</span></div><span class="tval" id="${id}_v">${fmtL(S[i][0], isIn() ? 3 : 1)}</span><span class="u"></span></div>`;
+}
+/** set(t): the thickness picked on tSlider(id) (the cabinet's own thickness: no setting of the part's own) */
+function bindT(id, set) {
+  const S = stockT(),
+    r = $(id);
+  r.oninput = () => ($(id + '_v').textContent = fmtL(S[+r.value][0], isIn() ? 3 : 1));
+  r.onchange = () => {
+    commit();
+    const v = S[+r.value][0];
+    set(Math.abs(v - design.t) < 0.05 ? undefined : v);
+    changed();
+  };
+}
 function sliderRow(id, labelTxt, val, min, max, step, isAngle) {
   const shown = isAngle ? val.toFixed(1) : toU(val);
   return `<div class="sl"><label for="${id}">${labelTxt}</label><div class="rw"><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}">${isAngle ? '' : sliderTicks(min, max)}</div><input class="num" id="${id}_t" type="text" inputmode="decimal" ${isAngle ? 'data-deg="1"' : 'data-len="1"'} value="${shown}" aria-label="${String(labelTxt || 'value').replace(/<[^>]+>/g, '')}"><span class="u">${isAngle ? '°' : USUF[unit()].trim()}</span></div>`;
@@ -27694,8 +27833,7 @@ function objectInsp() {
       pi = partInfo(p.id);
     const L = hyp(p.x2 - p.x1, p.y2 - p.y1),
       ang = (Math.atan2(p.y2 - p.y1, p.x2 - p.x1) * 180) / Math.PI,
-      tNow = p.t || design.t,
-      tIdx = BOARD_T.reduce((b, v, i) => (Math.abs(v - tNow) < Math.abs(BOARD_T[b] - tNow) ? i : b), 0);
+      tNow = p.t || design.t;
     const mx = (p.x1 + p.x2) / 2,
       my = (p.y1 + p.y2) / 2,
       span = Math.max(600, L);
@@ -27712,7 +27850,7 @@ function objectInsp() {
         ${sliderRow('slTw', 'Tilt', (Math.atan(p.tw || 0) * 180) / Math.PI, -45, 45, 0.5, true)}
         ${sliderRow('slMx', 'Move left / right', mx, mx - span, mx + span, gridStep())}
         ${sliderRow('slMy', 'Move down / up', my, my - span, my + span, gridStep())}
-        <div class="sl"><label for="pTs">Thickness</label><div class="rw"><input type="range" id="pTs" min="0" max="2" step="1" value="${tIdx}"><span class="tks"><b>½"</b><b>¾"</b><b>1"</b></span></div><span class="tval" id="pTv">${fmtL(BOARD_T[tIdx], isIn() ? 3 : 1)}</span><span class="u"></span></div>`;
+        ${tSlider('pTs', tNow)}`;
     el.innerHTML = h;
     $('pRole').value = p.role || '';
     $('growFrom').value = design.growFrom || 'start';
@@ -27757,14 +27895,7 @@ function objectInsp() {
       p.y1 = r2(p.y1 + d);
       p.y2 = r2(p.y2 + d);
     });
-    // thickness: ½", ¾" or 1" (the design's own thickness needs no setting of the board's own)
-    $('pTs').oninput = (e) => ($('pTv').textContent = fmtL(BOARD_T[+e.target.value], isIn() ? 3 : 1));
-    $('pTs').onchange = (e) => {
-      commit();
-      const v = BOARD_T[+e.target.value];
-      p.t = Math.abs(v - design.t) < 0.05 ? undefined : v;
-      changed();
-    };
+    bindT('pTs', (v) => (p.t = v));
     return;
   }
   if (one && one.t === 'hole') {
@@ -27829,13 +27960,13 @@ function objectInsp() {
     const cb = cabBounds() || { x0: 0, x1: 1000, y0: 0, y1: 1000 };
     el.innerHTML = `<h3>Slat <span class="pill">${fmtL(s.x1 - s.x0)} × ${fmtL(s.y1 - s.y0)} × ${fmtL(s.t || design.t, isIn() ? 3 : 1)}</span></h3>
       ${sliderRow('slZ', 'Across', s.z, 0, design.W, gridStep())}
-      ${sliderRow('slT', 'Thickness', s.t || design.t, 3, 40, 0.5)}
+      ${tSlider('slT', s.t || design.t)}
       ${sliderRow('slX0', 'Front', s.x0, cb.x0, cb.x1, gridStep())}
       ${sliderRow('slX1', 'Back', s.x1, cb.x0, cb.x1, gridStep())}
       ${sliderRow('slY0', 'Bottom', s.y0, cb.y0, cb.y1, gridStep())}
       ${sliderRow('slY1', 'Top', s.y1, cb.y0, cb.y1, gridStep())}`;
     bindSlider('slZ', (v) => (s.z = r1(clamp(v, 0, design.W))));
-    bindSlider('slT', (v) => (s.t = Math.abs(v - design.t) < 0.05 ? undefined : v));
+    bindT('slT', (v) => (s.t = v));
     // (a shaped one's corners on that edge go with it)
     bindSlider('slX0', (v) => slatEdge(s, 'x0', r1(Math.min(v, s.x1 - 1))));
     bindSlider('slX1', (v) => slatEdge(s, 'x1', r1(Math.max(v, s.x0 + 1))));
@@ -28341,7 +28472,18 @@ function cabinetInsp() {
         <label>Name <input type="text" id="dsName" value="${esc(design.name)}"></label>
         <label title="What the cabinet is: where it goes in the stack (then its frequency, then its size)">Type <select id="dsType"><option value="">—</option>${['sub', 'kick', 'full', 'mid', 'horn', 'infrasub'].map((k) => `<option value="${k}">${CAB_TYPES.find((t) => t[0] === k)[1]}</option>`).join('')}</select></label>
         <label>Material <select id="dsMat"><option value="birch">Baltic birch</option><option value="mdf">MDF</option></select></label>
-        <label>Board thickness ${numIn('dsT', toU(design.t))}</label>
+        <label>Color <span class="colrow"><input type="color" id="dsCol" value="${woodOf().f}">${design.color ? '<button id="dsColX" title="Back to the wood colour">×</button>' : ''}</span></label>
+        <label>Board thickness <select id="dsT">${(() => {
+          const S = stockT(),
+            off = !S.some((v) => Math.abs(v[0] - design.t) < 0.05);
+          return (off ? [[design.t]] : S)
+            .concat(off ? S : [])
+            .map(
+              (v) =>
+                `<option value="${v[0]}" ${Math.abs(v[0] - design.t) < 0.05 ? 'selected' : ''}>${fmtL(v[0], isIn() ? 3 : 1)}${v[1] && isIn() ? ` (${v[1]})` : ''}</option>`,
+            )
+            .join('');
+        })()}</select></label>
       </div>`,
   );
   // Config: the cabinet's drivers: each one's mounting and place on its board (and wiring, for two or more of the same)
@@ -28394,8 +28536,22 @@ function cabinetInsp() {
       changed();
     });
   on('dsName', (t) => (design.name = t.value || 'Untitled'));
-  on('dsT', (t) => (design.t = Math.max(3, parseL(t.value))));
-  on('dsMat', (t) => (design.material = t.value));
+  on('dsT', (t) => (design.t = +t.value));
+  on('dsCol', (t) => (design.color = t.value));
+  if ($('dsColX'))
+    $('dsColX').onclick = () => {
+      commit();
+      delete design.color;
+      changed();
+    };
+  on('dsMat', (t) => {
+    // (every thickness goes to the nearest one sold in the new material)
+    design.material = t.value;
+    const S = stockT();
+    design.t = nearT(design.t, S);
+    for (const q of [...design.panels, ...(design.slats || [])])
+      if (q.t) q.t = Math.abs(nearT(q.t, S) - design.t) < 0.05 ? undefined : nearT(q.t, S);
+  });
   $('dsType').value = design.type || '';
   on('dsType', (t) => {
     if (t.value) design.type = t.value;
@@ -29728,7 +29884,10 @@ function renderViewSide() {
   markVps();
 }
 function renderSnap() {
-  const el = $('snapSeg');
+  const el = $('snapSeg'),
+    ck = $('snapChk');
+  ck.checked = !!UI.gsnap; // Snap off: drags and drawn points go where the pointer is (the same switch as Grid Snap, F9)
+  ck.onchange = () => UI.gsnap !== ck.checked && toggleAid('gsnap');
   el.innerHTML = Object.entries(SNAPS)
     .map(
       ([k, v]) =>
@@ -30961,8 +31120,8 @@ function scene3dOnce() {
     t = design.t,
     objs = [];
   if (!C.birch) readColors(); // (a 3-D redraw can come before start-up has read the theme's colours)
-  const wood = col01(design.material === 'mdf' ? C.mdf : C.birch),
-    edge = col01(design.material === 'mdf' ? C['mdf-edge'] : C['birch-edge']);
+  const wood = col01(woodOf().f),
+    edge = col01(woodOf().e);
   const dark = rgbArr(C.bg).reduce((a, q) => a + q, 0) < 380;
   const drvBody = dark ? [0.46, 0.47, 0.5] : [0.3, 0.31, 0.33],
     drvCone = dark ? [0.2, 0.2, 0.22] : [0.13, 0.13, 0.14],
@@ -31803,9 +31962,9 @@ function scene3dOnce() {
     // (otherMeshes) as long as nothing of its own changes; where it stands across the room and its copies are added
     // after, by moving them (place, below)
     // (its own material's colours, not the selected cabinet's)
-    const owood = col01(o.d.material === 'mdf' ? C.mdf : C.birch),
-      oedge = col01(o.d.material === 'mdf' ? C['mdf-edge'] : C['birch-edge']),
-      ck = JSON.stringify([o.d.panels, o.d.drivers, o.d.tubes, o.d.W, o.d.t, o.d.material, W, owood, oedge]),
+    const owood = col01(woodOf(o.d).f),
+      oedge = col01(woodOf(o.d).e),
+      ck = JSON.stringify([o.d.panels, o.d.drivers, o.d.tubes, o.d.W, o.d.t, o.d.material, o.d.color, W, owood, oedge]),
       kept = otherMeshes.get(o.i);
     if (kept && kept.key === ck) {
       objs.push(...kept.objs.map((x) => ({ ...x })));
@@ -31877,12 +32036,44 @@ function scene3dOnce() {
     for (const g of meshes) {
       if (g.wood && g.wood.t.length)
         objs.push({ key: 'other:' + o.i, mesh: g.wood, color: owood, edge: oedge, alpha: 1, nopick: true });
-      objs.push({ key: 'other:' + o.i, mesh: g.body, color: drvBody, edge: drvEdge, alpha: 1, nopick: true });
+      objs.push({
+        key: 'other:' + o.i,
+        mesh: g.body,
+        color: drvBody,
+        edge: drvEdge,
+        alpha: 1,
+        nopick: true,
+        mat: 'frame',
+      });
       if (g.horn && g.horn.t.length)
-        objs.push({ key: 'other:' + o.i, mesh: g.horn, color: drvCone, edge: drvEdge, alpha: 1, nopick: true });
-      objs.push({ key: 'other:' + o.i, mesh: g.cone, color: drvCone, edge: drvEdge, alpha: 1, nopick: true });
+        objs.push({
+          key: 'other:' + o.i,
+          mesh: g.horn,
+          color: drvCone,
+          edge: drvEdge,
+          alpha: 1,
+          nopick: true,
+          mat: 'horn',
+        });
+      objs.push({
+        key: 'other:' + o.i,
+        mesh: g.cone,
+        color: drvCone,
+        edge: drvEdge,
+        alpha: 1,
+        nopick: true,
+        mat: 'cone',
+      });
       if (g.plug.t.length)
-        objs.push({ key: 'other:' + o.i, mesh: g.plug, color: drvBody, edge: drvEdge, alpha: 1, nopick: true });
+        objs.push({
+          key: 'other:' + o.i,
+          mesh: g.plug,
+          color: drvBody,
+          edge: drvEdge,
+          alpha: 1,
+          nopick: true,
+          mat: 'metal',
+        });
     }
     otherMeshes.set(o.i, { key: ck, objs: objs.slice(n0).map((x) => ({ ...x })) });
   }
@@ -31899,13 +32090,22 @@ function scene3dOnce() {
     );
     const s = isSel('driver', d.id);
     if (rebate && rebate.t.length) objs.push({ key: 'driver:' + d.id, mesh: rebate, color: wood, edge, sel: s });
-    objs.push({ key: 'driver:' + d.id, mesh: body, color: drvBody, edge: drvEdge, sel: s });
+    objs.push({ key: 'driver:' + d.id, mesh: body, color: drvBody, edge: drvEdge, sel: s, mat: 'frame' });
     // (the horn: the shade of its flare inside, of which it is one piece)
-    if (horn && horn.t.length) objs.push({ key: 'driver:' + d.id, mesh: horn, color: drvCone, edge: drvEdge, sel: s });
-    objs.push({ key: 'driver:' + d.id, mesh: cone, color: drvCone, edge: drvEdge, sel: s, part: 'cone' });
+    if (horn && horn.t.length)
+      objs.push({ key: 'driver:' + d.id, mesh: horn, color: drvCone, edge: drvEdge, sel: s, mat: 'horn' });
+    objs.push({ key: 'driver:' + d.id, mesh: cone, color: drvCone, edge: drvEdge, sel: s, part: 'cone', mat: 'cone' });
     // (a phase plug after the cone: in a slice it sits over the cone's cut)
     if (plug.t.length)
-      objs.push({ key: 'driver:' + d.id, mesh: plug, color: drvBody, edge: drvEdge, sel: s, part: 'plug' });
+      objs.push({
+        key: 'driver:' + d.id,
+        mesh: plug,
+        color: drvBody,
+        edge: drvEdge,
+        sel: s,
+        part: 'plug',
+        mat: 'metal',
+      });
   }
   // slats: boards parallel to the side panels (32-flat-views.js), each copy across the width
   for (const s of design.slats || [])
@@ -31933,7 +32133,7 @@ function scene3dOnce() {
       ];
     for (const o of copyOffsets3(design))
       for (const cx of tubeAcross(tb)) mesh.add(H3.revolve(prof, [tb.x, tb.y], [tb.nx, tb.ny], cx + o));
-    objs.push({ key: 'tube:' + tb.id, mesh, color: drvBody, edge: drvEdge, sel: isSel('tube', tb.id) });
+    objs.push({ key: 'tube:' + tb.id, mesh, color: drvBody, edge: drvEdge, sel: isSel('tube', tb.id), mat: 'horn' });
   }
   // turned boards and angled side panels (32-flat-views.js)
   try {
@@ -32386,6 +32586,7 @@ function sync3dNow() {
     design.W,
     design.t,
     design.material,
+    design.color,
     sel,
     UI.mode3d,
     UI.sides,
@@ -32422,6 +32623,7 @@ function sync3dNow() {
     if ((proj.npcs || []).length && g.setLive) g.setLive('npc', npcObjs(npcZX)); // the dancers at this frame
     g.render();
   }
+  photoKick(); // (the Photo display, where it's on: 38-photo.js)
 }
 const refit3d = () =>
   ALL_VPS.forEach((v) => {
@@ -32646,7 +32848,12 @@ function vpMenu(id) {
     { head },
     ...names.map((n) => ({ label: n, on: viewOf(id) === n, run: () => showView(n, id) })),
   ]);
-  popMenu(vpRec(id).el, [...views, ...lay]);
+  // (System mode: the 3-D views can be path traced, in a white studio)
+  const disp =
+    appMode() === 'system' && is3d(vpRec(id))
+      ? [{ head: 'Display' }, { label: 'Photo', on: !!(UI.photo3d || {})[id], run: () => togglePhoto(id) }]
+      : [];
+  popMenu(vpRec(id).el, [...views, ...disp, ...lay]);
 }
 function initVps() {
   for (const [id, tEl] of [
@@ -33210,6 +33417,7 @@ function toggleAid(k) {
   UI[k] = !UI[k];
   saveUI();
   renderOsbar();
+  if (k === 'gsnap') renderSnap();
   echo(`${AIDS[k]} ${UI[k] ? 'on' : 'off'}.`);
   draw();
 }
@@ -33854,21 +34062,7 @@ function renderCabTabs() {
     (appMode() === 'cabinet'
       ? ''
       : `<button id="panAdd" title="Add an acoustic panel on a wall, the floor or the ceiling">+ Panel</button>`) +
-    // the room's mic: + Mic puts it in (SPL as it hears it, in the room); then its tab and an x to take it out
-    (appMode() === 'cabinet'
-      ? ''
-      : micOn()
-        ? `<button class="npc" id="micSel" title="The mic: its place, pickup and the room">Mic</button><button class="x" id="micOff" title="Remove the mic" aria-label="Remove the mic">×</button>`
-        : `<button id="micAdd" title="Add a mic: SPL as it hears it, in the room">+ Mic</button>`) +
-    (appMode() === 'cabinet' || DANCE_OFF ? [] : proj.npcs || [])
-      .map(
-        (n, i) =>
-          `<button class="npc ${i === activeNpc ? 'on' : ''}" style="--npc:${npcCol(n)}" data-ne="${i}" title="Select this dancer: its position and facing show under the graph">${esc(n.name || 'Mic')}</button><button class="eye ${n.hidden ? 'off' : ''}" data-neye="${i}" title="${n.hidden ? 'Hidden. Click to show it again' : 'Hide this dancer'}" aria-label="${n.hidden ? 'Show' : 'Hide'} ${esc(n.name || 'Mic')}" aria-pressed="${!!n.hidden}"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/>${n.hidden ? '<path d="M3 3l18 18" stroke="currentColor" stroke-width="2.4"/>' : ''}</svg></button><button class="x" data-nx="${i}" title="Remove this dancer" aria-label="Remove ${esc(n.name || 'Mic')}">×</button>`,
-      )
-      .join('') +
-    (appMode() === 'cabinet' || DANCE_OFF
-      ? ''
-      : `<button id="npcAdd" ${(proj.npcs || []).length >= NPC_MAX ? 'disabled title="Two mics at most for now"' : 'title="Add a person with a mic at each ear: dancing, or sitting on the couch (heard with Pickup → NPC)"'}>+ NPC</button>`) +
+    // (the mic is the Mic panel's: SPL at the mic puts it in; its NPCs are its Pickup → NPC)
     '<span class="grow"></span>' +
     (proj.cabs.length > 1 && appMode() !== 'cabinet' // (the stack is System mode's)
       ? `<label title="Draw every cabinet and their sum on the SPL graph"><input type="checkbox" id="cabStack" ${proj.stack ? 'checked' : ''}> Show the stack on SPL</label>`
@@ -33922,58 +34116,6 @@ function renderCabTabs() {
     refreshLegend();
     draw();
   };
-  if ($('micAdd')) $('micAdd').onclick = () => micSet(true);
-  if ($('micOff')) $('micOff').onclick = () => micSet(false);
-  if ($('micSel'))
-    $('micSel').onclick = () => {
-      UI.showMic = true;
-      openTab('mic');
-      saveUI();
-      refreshLegend();
-    };
-  if ($('npcAdd')) $('npcAdd').onclick = addNpc;
-  el.querySelectorAll('[data-ne]').forEach((b) => {
-    b.onclick = () => selectNpc(+b.dataset.ne);
-    b.ondblclick = async () => {
-      const n = proj.npcs[+b.dataset.ne],
-        v = n && (await askText('Name', n.name || ''));
-      if (v != null && v.trim()) {
-        n.name = v.trim();
-        saveProject();
-        renderCabTabs();
-        draw();
-      }
-    };
-  });
-  el.querySelectorAll('[data-neye]').forEach(
-    (b) =>
-      (b.onclick = () => {
-        const n = proj.npcs[+b.dataset.neye];
-        if (!n) return;
-        n.hidden = !n.hidden || undefined;
-        saveProject();
-        renderCabTabs();
-        draw();
-        npcKick();
-        npcMoved();
-      }),
-  );
-  el.querySelectorAll('[data-nx]').forEach(
-    (b) =>
-      (b.onclick = async () => {
-        const i = +b.dataset.nx,
-          n = proj.npcs[i];
-        if (!n || !(await askOk(`Remove “${n.name || 'Mic'}”?`))) return;
-        proj.npcs.splice(i, 1);
-        if (activeNpc === i) activeNpc = null;
-        else if (activeNpc > i) activeNpc--;
-        saveProject();
-        renderCabTabs();
-        refreshLegend();
-        draw();
-        npcMoved();
-      }),
-  );
   el.querySelectorAll('[data-pe]').forEach((b) => (b.onclick = () => selectPanel(+b.dataset.pe)));
   el.querySelectorAll('[data-peye]').forEach(
     (b) =>
@@ -34235,6 +34377,24 @@ const npcLoopLen = (c) => {
   return c.loopN;
 };
 const npcFrameOf = (c) => Math.floor(npcTime() * c.fps) % npcLoopLen(c);
+/** NPC pickup: the mic's height is the NPCs' ears (standing), 5 to 7 ft; the NPCs are scaled to it */
+const NPC_EAR = [1524, 2133.6];
+function npcEarClamp() {
+  const mc = proj.mic;
+  if (mc && room && micMode() === 'dance') mc.y = room.yf + clamp(mc.y - room.yf, NPC_EAR[0], NPC_EAR[1]);
+}
+/** how much the NPCs are scaled: the first dance clip's ears (its head's middle, on average) at the mic's height */
+function npcScale() {
+  const c = npcClip({ clip: NPC_KINDS.dance.clips[0] }),
+    mc = proj.mic;
+  if (!c || !mc || !room) return 1;
+  if (c.earH == null) {
+    const h = c.ix.head,
+      k = c.ix.crown;
+    c.earH = c.frames.reduce((a, f) => a + (f[3 * h + 2] + f[3 * k + 2]) / 2, 0) / c.frames.length;
+  }
+  return c.earH > 0 ? clamp(mc.y - room.yf, NPC_EAR[0], NPC_EAR[1]) / c.earH : 1;
+}
 /** where the dancer's joints are at frame fi (now, by default), in the room: { joint: [x, y up, z across] } */
 function npcPose(n, fi) {
   const c = npcClip(n);
@@ -34254,13 +34414,15 @@ function npcPose(n, fi) {
     oy = room.yf,
     oz = cabZ(subCab()) + (+n.z || 0),
     P = {};
-  const lift = +n.lift || 0,
-    hz = c.hz,
+  // (scaled to the mic's height: a taller or shorter person; a sitter's hips stay on the seat)
+  const s = npcScale(),
+    hz = c.hz * s,
+    lift = n.kind === 'sit' || n.lift ? c.hz + (+n.lift || 0) - hz : 0, // (a sitter's hips where the clip has them, on the seat)
     legK = hz > 0 ? (hz + lift) / hz : 1; // sitting: hips raised (or lowered) onto the seat, legs scaled to reach the floor
   c.joints.forEach((j, i) => {
-    const lx = f[3 * i] - c.cx,
-      ly = f[3 * i + 1] - c.cy,
-      z = f[3 * i + 2],
+    const lx = (f[3 * i] - c.cx) * s,
+      ly = (f[3 * i + 1] - c.cy) * s,
+      z = f[3 * i + 2] * s,
       up = lift ? (NPC_LEGS.has(j) ? z * legK : z + lift) : z;
     P[j] = [ox + lx * Rt[0] + ly * F[0], oy + up, oz + lx * Rt[1] + ly * F[1]];
   });
@@ -34376,6 +34538,56 @@ function selectNpc(i) {
   renderCabTabs();
   refreshLegend();
   draw();
+}
+/** the NPC pickup's button: a little stick figure dancing the first dance clip, seen from the front, in the button's
+ *  own text colour (it runs while such a button is on the page) */
+var npcFigRaf = 0;
+function npcFigKick() {
+  if (!npcFigRaf) npcFigRaf = requestAnimationFrame(npcFigTick);
+}
+function npcFigTick() {
+  npcFigRaf = 0;
+  const cvs = document.querySelectorAll('canvas.npcfig'),
+    c = npcClip({ clip: NPC_KINDS.dance.clips[0] });
+  if (!cvs.length || !c) return;
+  const f = c.frames[Math.floor((performance.now() / 1000) * c.fps) % npcLoopLen(c)],
+    J = (j) => {
+      const i = c.ix[j];
+      return i == null ? null : [f[3 * i] - c.cx, f[3 * i + 2]];
+    };
+  for (const cv of cvs) {
+    const dpr = window.devicePixelRatio || 1,
+      w = cv.clientWidth,
+      h = cv.clientHeight;
+    if (!w || !h) continue;
+    if (cv.width !== Math.round(w * dpr)) cv.width = Math.round(w * dpr);
+    if (cv.height !== Math.round(h * dpr)) cv.height = Math.round(h * dpr);
+    const g = cv.getContext('2d'),
+      k = (h * dpr) / 2000, // (2 m tall fits)
+      X = (p) => (w * dpr) / 2 - p[0] * k,
+      Y = (p) => h * dpr - 40 * k - p[1] * k;
+    g.clearRect(0, 0, cv.width, cv.height);
+    g.strokeStyle = g.fillStyle = getComputedStyle(cv).color;
+    g.lineWidth = 1.3 * dpr;
+    g.lineCap = g.lineJoin = 'round';
+    g.beginPath();
+    for (const [a, b] of npcEdges(c)) {
+      const p = J(a),
+        q = J(b);
+      if (!p || !q || a === 'head') continue;
+      g.moveTo(X(p), Y(p));
+      g.lineTo(X(q), Y(q));
+    }
+    g.stroke();
+    const hd = J('head'),
+      cr = J('crown');
+    if (hd && cr) {
+      g.beginPath();
+      g.arc((X(hd) + X(cr)) / 2, (Y(hd) + Y(cr)) / 2, 110 * k, 0, 7);
+      g.fill();
+    }
+  }
+  npcFigKick();
 }
 /** the dance plays: redraw when the frame changes (30 a second), only while a dancer is shown */
 function npcKick() {
@@ -34910,6 +35122,45 @@ async function delCab(i) {
   renderCabTabs();
   drawChart();
   refreshLegend();
+}
+/** Delete / Backspace in System mode: the picked cabinets (the panel's and any Ctrl + clicked) out of the project,
+ *  asked once; a project keeps one cabinet */
+async function delPickedCabs() {
+  if (panSel() || npcSel()) return;
+  const ids = [...new Set(sysAllPicks().map((q) => q.cab))].filter((i) => proj.cabs[i]);
+  if (!ids.length) return;
+  if (ids.length >= proj.cabs.length) {
+    flash('A project keeps one cabinet.');
+    return;
+  }
+  const nm = (i) => `“${(i === proj.active ? design : proj.cabs[i]).name || 'Cabinet ' + (i + 1)}”`;
+  if (
+    !(await askOk(
+      `Remove ${ids.map(nm).join(', ')} from this project? Download the project first if you want to keep it.`,
+    ))
+  )
+    return;
+  proj.cabs[proj.active] = design;
+  const keep = proj.cabs.map((_, i) => i).filter((i) => !ids.includes(i)),
+    gone = ids.includes(proj.active),
+    act = gone ? keep[0] : proj.active;
+  proj.cabs = keep.map((i) => proj.cabs[i]);
+  proj.hist = keep.map((i) => (proj.hist || [])[i]);
+  proj.active = keep.indexOf(act);
+  design = proj.cabs[proj.active];
+  sysPicks = [];
+  if (gone) {
+    undo.length = 0;
+    redo.length = 0;
+    takeHist();
+    showCab();
+    return;
+  }
+  saveProject();
+  renderCabTabs();
+  drawChart();
+  refreshLegend();
+  sysPicksChanged();
 }
 /** the other cabinets' boards as outlines, for drawing them around the one being edited. They share its space. */
 const otherQ = new Map();
@@ -35647,7 +35898,7 @@ const MIC_MODES = [
   [
     'dance',
     'NPC',
-    'Listens at the ears of the NPCs (+ NPC: dancing or sitting): each ear hears as a point on a rigid sphere head (8.75 cm, ears 10 degrees behind square): as an open mic in the bass, the far ear shadowed by the head higher up. Every frame of the clip; the response is the energy mean over all of them, and each ear has its own curve. Without a dancer it listens like omni.',
+    'Listens at the ears of the NPCs (one is added when picked; dancing or sitting, set in this panel): each ear hears as a point on a rigid sphere head (8.75 cm, ears 10 degrees behind square): as an open mic in the bass, the far ear shadowed by the head higher up. Every frame of the clip; the response is the energy mean over all of them, and each ear has its own curve. Without a dancer it listens like omni.',
   ],
 ].filter(([k]) => k !== 'dance' || !DANCE_OFF);
 const micMode = () => {
@@ -35700,6 +35951,8 @@ function cardioidShape(aim, R) {
 function setMicMode(m) {
   const mc = proj.mic;
   mc.mode = m;
+  npcEarClamp(); // (NPC: the mic at their ears, 5 to 7 ft)
+  if (m === 'dance' && !(proj.npcs || []).length && !DANCE_OFF) micAddNpc(); // (NPC: someone to listen with)
   if (m === 'volume' && room && room.wall && room.floor) {
     // a box around where the mic is now: 4 ft across, 4 ft deep, 2 ft high
     if (!mc.vol) {
@@ -37789,9 +38042,9 @@ function micBarHtml() {
           volOk = room && room.wall && room.floor;
         return MIC_MODES.map(
           ([k, v, tip]) =>
-            `<button class="${m === k ? 'on' : ''}" data-mode="${k}" title="${tip}${k === 'volume' && !volOk ? ' (turn on the floor and back wall first)' : ''}" ${k === 'volume' && !volOk ? 'disabled' : ''}>${v}</button>`,
+            `<button class="${m === k ? 'on' : ''}" data-mode="${k}" title="${tip}${k === 'volume' && !volOk ? ' (turn on the floor and back wall first)' : ''}" ${k === 'volume' && !volOk ? 'disabled' : ''} aria-label="${v}">${k === 'dance' ? '<canvas class="npcfig"></canvas>' : v}</button>`,
         ).join('');
-      })()}</span>${micMode() === 'dance' ? (danceOn() ? `<span class="note">At the NPCs' ears: ${(micPts() || []).nP} ear spots through their clips, averaged.</span>` : '<span class="note">Add one (+ NPC) to listen at its ears; until then this listens like omni.</span>') : ''}</span>
+      })()}</span>${micMode() === 'dance' ? (danceOn() ? `<span class="note">At the NPCs' ears: ${(micPts() || []).nP} ear spots through their clips, averaged.</span>` : `<span class="note">No NPC: listens like omni.</span>${npcAddDel()}`) : ''}</span>
       <div class="roomsl" title="(Every pickup.) The most reflections any one path to the mic takes (each off a wall, the floor, the ceiling or a panel); 0 is the direct sound only. More is more complete and slower (Dancing sim: about 0.7 s a cabinet at 10, 2 s at 20). In a closed-in room the bass is still settling: two more bounces change 20-100 Hz by about 1.6 dB at 10, 0.9 dB at 14 and 0.4 dB at 20; above 500 Hz it has settled by 10."><div class="sl volmult"><label for="micBnc">Bounces</label><div class="rw"><input type="range" id="micBnc" min="0" max="${BNC_MAX}" step="1" value="${micBounces()}"></div><span class="note" id="micBncV">${micBounces()}</span></div></div>
       ${
         micMode() === 'cardioid'
@@ -37844,7 +38097,10 @@ function micBarHtml() {
           ? (() => {
               const hv = Math.max(0, mc.y - room.yf),
                 hi = room.ceil ? Math.floor(room.H) : Math.max(3048, Math.ceil(hv));
-              return `<div class="roomsl" title="Above the floor: seated ears are about 3.5–4 ft, standing about 5–5.5 ft (the same as dragging the mic up or down).">${sliderRow('micH', 'Mic height', Math.min(hv, hi), 0, hi, snapMode().step)}</div>`;
+              // (NPC: their standing ears, 5 to 7 ft; the NPCs scaled to it)
+              return micMode() === 'dance'
+                ? `<div class="roomsl" title="The NPCs' ears, standing: 5 to 7 ft. The NPCs are scaled to it (a sitter's ears come down with the seat).">${sliderRow('micH', 'Mic height', clamp(hv, NPC_EAR[0], NPC_EAR[1]), NPC_EAR[0], NPC_EAR[1], snapMode().step)}</div>`
+                : `<div class="roomsl" title="Above the floor: seated ears are about 3.5–4 ft, standing about 5–5.5 ft (the same as dragging the mic up or down).">${sliderRow('micH', 'Mic height', Math.min(hv, hi), 0, hi, snapMode().step)}</div>`;
             })()
           : ''
       }
@@ -38009,6 +38265,7 @@ function bindMicBar() {
       else if (key === 'h' && room) {
         proj.mic.y = room.yf + Math.max(0, v);
         proj.mic.auto = false;
+        npcEarClamp();
       } // above the floor
       else if (key === 'off') design.off = v;
       else proj.mic[key] = v; // the off-centre slider belongs to the cabinet on screen
@@ -38051,11 +38308,27 @@ function bindMicBar() {
         draw();
       };
   }
-  document.querySelectorAll('#sideScroll .micseg button').forEach((b) => {
+  document.querySelectorAll('#sideScroll .micseg button[data-mode]').forEach((b) => {
     b.onclick = () => {
       if (b.dataset.mode !== micMode()) setMicMode(b.dataset.mode);
     };
   });
+  if ($('mnpcAdd')) $('mnpcAdd').onclick = micAddNpc;
+  npcFigKick();
+  if ($('mnpcDel'))
+    $('mnpcDel').onclick = async () => {
+      const n = micNpc(),
+        i = (proj.npcs || []).indexOf(n);
+      if (i < 0 || !(await askOk(`Remove “${n.name || 'Mic'}”?`))) return;
+      proj.npcs.splice(i, 1);
+      activeNpc = null;
+      micNpcI = 0;
+      saveProject();
+      renderCabTabs();
+      refreshLegend();
+      draw();
+      npcMoved();
+    };
   if ($('volMult')) {
     // the number of points: show the count while dragging, work it out on release
     const r = $('volMult'),
@@ -39348,9 +39621,12 @@ const TOUR = [
     at: () => $('vp2d'),
     side: 'inside',
     title: 'Set the joint',
-    body:
+    // (the back run on past the bottom, a T rather than a corner: there it's a dado)
+    body: () =>
       '<p><b>Right-click</b> the corner where the back meets the new bottom to choose how the two boards join. ' +
-      'Try <b>Rabbet in Bottom</b>.</p>',
+      ((portJoint() || {}).j && portJoint().j.tee
+        ? 'Try <b>Dado in Back</b>.</p>'
+        : 'Try <b>Rabbet in Bottom</b>.</p>'),
     // (done once that corner has a joint style of its own: auto no longer)
     done: () => {
       const pj = portJoint();
@@ -40380,6 +40656,7 @@ async function tourDemoShelf() {
       return [cr.left + sx, cr.top + sy];
     };
   // 1. the new board, under the box
+  const had = new Set(design.panels.map((p) => p.id));
   if (toolNow() !== 'panel') pickTool('panel');
   await moveCursor(...at(xa, y), 750);
   if (!tourEl) return;
@@ -40415,10 +40692,12 @@ async function tourDemoShelf() {
   pickTool('select');
   const bk = design.panels.find((p) => p.id === back.id);
   if (!bk) return;
-  const footEnd = bk.y1 < bk.y2 ? 1 : 2,
+  // (the new board's top face as it now is: a board drawn under the box lifts the whole cabinet back onto the floor)
+  const nb = design.panels.find((p) => !had.has(p.id) && !p.arc),
+    footEnd = bk.y1 < bk.y2 ? 1 : 2,
     fx = footEnd === 1 ? bk.x1 : bk.x2,
     fy = Math.min(bk.y1, bk.y2),
-    top = y + design.t / 2; // the new board's top face
+    top = nb ? (nb.y1 + nb.y2) / 2 + T(nb) / 2 : y + design.t / 2;
   sel = [{ t: 'panel', id: bk.id }];
   await moveCursor(...at(fx, fy), 700);
   if (!tourEl) return;
@@ -40456,9 +40735,10 @@ function portJoint() {
       .filter((p) => !upright(p) && !p.arc)
       .sort((p, q) => (p.y1 + p.y2) / 2 - (q.y1 + q.y2) / 2)[0];
   if (!back || !bottom) return null;
-  const j = HG.computeJoints(design).find(
-    (q) => !q.tee && ((q.a.id === back.id && q.b.id === bottom.id) || (q.a.id === bottom.id && q.b.id === back.id)),
-  );
+  // (their corner; or, the back run on past the bottom, the T where they meet)
+  const both = (q) => (q.a.id === back.id && q.b.id === bottom.id) || (q.a.id === bottom.id && q.b.id === back.id),
+    J = HG.computeJoints(design),
+    j = J.find((q) => !q.tee && both(q)) || J.find((q) => q.tee && both(q));
   return j ? { j, back, bottom } : null;
 }
 /** The joint step's Show me: a right-click on the back and new bottom's corner opens its joint menu, the cursor goes
@@ -40474,7 +40754,7 @@ async function tourDemoJoint() {
   closeCtx();
   if (!openJointMenu(sx, sy) || !ctxEl) return;
   await tourWait(450);
-  const btn = ctxEl.querySelector(`[data-v="rabbet:${pj.bottom.id}"]`);
+  const btn = ctxEl.querySelector(pj.j.tee ? '[data-v="dado"]' : `[data-v="rabbet:${pj.bottom.id}"]`);
   if (!btn || !tourEl) return closeCtx();
   const q = btn.getBoundingClientRect();
   await moveCursor(q.left + Math.min(60, q.width / 2), q.top + q.height / 2, 550);
@@ -41642,7 +41922,7 @@ function drawFlat() {
   for (const b of boards)
     if ((!viewCrossing(fv, b.p) && !viewCrossing(across, b.p)) || (viewCrossing(fv, b.p) && !atSlice(b.p))) {
       // (and those across the view the slice misses: wireframes; what lies within the slice's thickness: drawSlab)
-      rect(b, null, design.material === 'mdf' ? C['mdf-edge'] : C['birch-edge']);
+      rect(b, null, woodOf().e);
     }
   drawSlats();
   // the air, as the side view colours it, over the boards seen flat (as the side view's air shows through its side
@@ -43081,7 +43361,7 @@ function flatTubeHit(fv, tb, u, v) {
 function flatTubeDrag(tb, H, u, v) {
   const fv = flatView(),
     { G, mode, at } = flatTube(fv, tb),
-    g = gridStep(),
+    g = snapStep(),
     zc = tubeAcross(tb)[0];
   if (mode === 'end') {
     const dist = hyp(u - H.c[0], v - H.c[1]);
@@ -43204,7 +43484,7 @@ function drawSlab() {
     flatOn = fv ? design.panels.filter((p) => !p.arc && viewCrossing(across, p)) : [],
     facing = flatOn.length ? flatOn.reduce((a, p) => (near(p) > near(a) ? p : a)) : null,
     skip = (key) => (!fv ? key.startsWith('side:') : !!facing && key === 'panel:' + facing.id),
-    wood = design.material === 'mdf' ? C.mdf : C.birch,
+    wood = woodOf().f,
     mix = (a, f) => {
       const p = rgbArr(a),
         q = rgbArr(C.bg);
@@ -43310,6 +43590,7 @@ function sectionCuts() {
       design.tilt,
       design.turn,
       design.material,
+      design.color,
     ]);
   if (!secMemo || secMemo.key !== key) {
     // (the drawing can be painted at start-up, before the 3-D part is ready: then nothing, and no memo)
@@ -43344,8 +43625,8 @@ function drawSection() {
   } catch (e) {
     return console.warn('section', e);
   }
-  const wood = design.material === 'mdf' ? C.mdf : C.birch,
-    edge = design.material === 'mdf' ? C['mdf-edge'] : C['birch-edge'],
+  const wood = woodOf().f,
+    edge = woodOf().e,
     woodEdges = [];
   ctx.save();
   for (const c of cuts) {
@@ -43476,7 +43757,7 @@ function addHole(p, s, z) {
 function dragHole(hh, d, q) {
   if (!q || !d.q0) return;
   const b = holeBounds(hh.p),
-    g = gridStep(),
+    g = snapStep(),
     ds = Math.round((q[0] - d.q0[0]) / g) * g,
     dz = Math.round((q[1] - d.q0[1]) / g) * g;
   if (hh.arc != null) {
@@ -43723,7 +44004,7 @@ function drawSlats(onlySel) {
       [a, b] = w2s(r.u0, r.v1),
       [c, d] = w2s(r.u1, r.v0);
     ctx.setLineDash(fv || onlySel ? [] : [5, 4]);
-    ctx.strokeStyle = on ? C.accent : design.material === 'mdf' ? C['mdf-edge'] : C['birch-edge'];
+    ctx.strokeStyle = on ? C.accent : woodOf().e;
     ctx.lineWidth = on ? 2 : 1.2;
     if (!fv && s.poly) {
       // (a shaped one: its outline)
@@ -43886,7 +44167,7 @@ function slatSnap(s) {
 }
 /** a slat moved by (dx, dy) in the side view, or dz across */
 function moveSlat(s, o, dx, dy, dz) {
-  const g = gridStep(),
+  const g = snapStep(),
     r = (v) => Math.round(v / g) * g;
   s.x0 = r1(o.x0 + r(dx));
   s.x1 = r1(o.x1 + r(dx));
@@ -44266,7 +44547,16 @@ function outlineRows() {
         name: n.name || 'Mic',
         note: 'Mic',
         npc: i,
-        eye: { on: !n.hidden, btn: `#cabTabs [data-neye="${i}"]` },
+        eye: {
+          on: !n.hidden,
+          fn: () => {
+            n.hidden = !n.hidden || undefined;
+            saveProject();
+            draw();
+            npcKick();
+            npcMoved();
+          },
+        },
       })),
       kids = [...pans, ...npcs].filter(hit);
     rows.push({ k: 'room', d: 0, ic: 'room', name: 'Room', note: '', fold: true, tab: 'mic' });
@@ -44366,8 +44656,11 @@ function bindOutliner(tree) {
     if (!o || !o.r) return;
     const r = o.r;
     if (e.target.closest('.oleye')) {
-      const b = document.querySelector(r.eye.btn); // (the cabinet bar's own eye does the hiding)
-      if (b) b.click();
+      if (r.eye.fn) r.eye.fn();
+      else {
+        const b = document.querySelector(r.eye.btn); // (the cabinet bar's own eye does the hiding)
+        if (b) b.click();
+      }
       return renderOutliner();
     }
     if (e.target.closest('.oltw') && r.fold) return fold(r);
@@ -45345,7 +45638,7 @@ function sysFv() {
 }
 /** what changes the picture: every cabinet, where it stands, and the side it is seen from */
 function sysSceneKey() {
-  const cab = (d) => d && [d.panels, d.drivers, d.tubes, d.W, d.t, placeKey(d), d.hidden, d.views, d.material];
+  const cab = (d) => d && [d.panels, d.drivers, d.tubes, d.W, d.t, placeKey(d), d.hidden, d.views, d.material, d.color];
   return JSON.stringify([proj.active, cab(design), proj.cabs.map(cab), room && room.side, sysMicKey()]);
 }
 /** a side seen from: each of across (U), up (V) and toward the viewer (D) as factors on a 3-D mesh point (across the
@@ -45605,6 +45898,7 @@ function sysMicMove(fv, du, dv) {
   } else {
     mc.x += dx;
     mc.y = Math.max(room ? room.yf : 0, mc.y + dy);
+    npcEarClamp();
     mc.z = (mc.z || 0) + dz;
     if (room && room.Wr) {
       const lim = room.Wr / 2 - 10,
@@ -47315,6 +47609,725 @@ function physSolve3(K, y) {
   if (Math.abs(D) < 1e-12) return [0, 0, 0];
   return [det(y, b, c) / D, det(a, y, c) / D, det(a, b, y) / D];
 }
+
+// ==== src/app/38-photo.js
+// src/app/38-photo.js: the Photo display of a 3-D view in System mode: the scene path traced on the GPU (WebGPU
+// compute), lit by an all-white sky (an environment map of one white pixel) over a white floor that only shows the
+// shadows. Each solid (view3d.js's objects) gets its own BVH, in its own frame, kept while its triangles are the same;
+// a BVH over the solids places them (their o.model: the physics moves the cabinets without rebuilding them). The
+// picture refines, one sample per pixel a frame, until PH_MAX, and starts again when the camera or the scene changes.
+// Shown on a canvas over the viewport's own (the pointer goes through to it, so orbiting works as ever).
+
+var PHD = null, // the GPU device and pipelines (false: no WebGPU)
+  phAsk = null,
+  phRaf = 0,
+  phBlasMemo = new WeakMap(); // a solid's triangles → its BVH
+const PH_MAX = 1024;
+// what the drivers and ports are made of: [linear albedo, roughness, metal]; the wood is the cabinet's own colour
+const PH_MAT = {
+  frame: [[0.03, 0.03, 0.032], 0.35, 0], // (a black powder-coated basket and magnet)
+  cone: [[0.02, 0.02, 0.022], 0.75, 0], // (paper)
+  horn: [[0.03, 0.03, 0.033], 0.45, 0], // (moulded plastic)
+  metal: [[0.62, 0.63, 0.65], 0.3, 1], // (an aluminium phase plug)
+};
+
+function photoOn(v) {
+  return appMode() === 'system' && !!(UI.photo3d || {})[v.id] && shownVps().includes(v.id) && is3d(v) && !!v.v3;
+}
+function togglePhoto(id) {
+  UI.photo3d = { ...(UI.photo3d || {}), [id]: !(UI.photo3d || {})[id] };
+  saveUI();
+  photoKick();
+}
+function photoKick() {
+  if (!phRaf) phRaf = requestAnimationFrame(photoTick);
+}
+function photoTick() {
+  phRaf = 0;
+  let any = false;
+  for (const v of ALL_VPS) {
+    const on = photoOn(v) && PHD !== false;
+    if (v.ph) v.ph.cv.hidden = !on;
+    if (!on) continue;
+    any = true;
+    if (!PHD) phDevice();
+    else
+      try {
+        phFrame(v);
+      } catch (e) {
+        console.warn('photo view', e);
+      }
+  }
+  if (any) phRaf = requestAnimationFrame(photoTick);
+}
+function phDevice() {
+  if (phAsk) return;
+  phAsk = (async () => {
+    try {
+      if (!navigator.gpu) throw new Error('no WebGPU');
+      const ad = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+      if (!ad) throw new Error('no GPU adapter');
+      const dev = await ad.requestDevice({
+        requiredLimits: {
+          maxStorageBufferBindingSize: ad.limits.maxStorageBufferBindingSize,
+          maxBufferSize: ad.limits.maxBufferSize,
+        },
+      });
+      dev.lost.then(() => {
+        PHD = null;
+        phAsk = null;
+      });
+      const fmt = navigator.gpu.getPreferredCanvasFormat(),
+        trace = dev.createComputePipeline({
+          layout: 'auto',
+          compute: { module: dev.createShaderModule({ code: PH_WGSL }), entryPoint: 'main' },
+        }),
+        sm = dev.createShaderModule({ code: PH_SHOW }),
+        show = dev.createRenderPipeline({
+          layout: 'auto',
+          vertex: { module: sm, entryPoint: 'vs' },
+          fragment: { module: sm, entryPoint: 'fs', targets: [{ format: fmt }] },
+          primitive: { topology: 'triangle-list' },
+        });
+      PHD = { dev, fmt, trace, show };
+    } catch (e) {
+      console.warn('photo view', e);
+      PHD = false;
+      flash('Photo needs WebGPU (Chrome or Edge).');
+    }
+  })();
+}
+
+/** a bounding volume hierarchy over n boxes (bmin, bmax: 3 per box), binned SAH, leaves of up to leafMax:
+ *  { F: 8 floats a node (min xyz, a, max xyz, n; a and n as u32: a leaf's first item and count, else n 0 and a its
+ *  first child, the second next to it), order: the items in leaf order, count: nodes } */
+function phBvh(n, bmin, bmax, leafMax) {
+  const order = new Uint32Array(n),
+    cen = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    order[i] = i;
+    for (let k = 0; k < 3; k++) cen[i * 3 + k] = (bmin[i * 3 + k] + bmax[i * 3 + k]) / 2;
+  }
+  const F = new Float32Array(Math.max(1, 2 * n) * 8),
+    U = new Uint32Array(F.buffer),
+    NB = 12,
+    bc = new Uint32Array(NB),
+    bb = new Float32Array(NB * 6),
+    area = (b, o) => {
+      const x = b[o + 3] - b[o],
+        y = b[o + 4] - b[o + 1],
+        z = b[o + 5] - b[o + 2];
+      return x < 0 ? 0 : x * y + y * z + z * x;
+    },
+    grow = (b, o, i) => {
+      for (let k = 0; k < 3; k++) {
+        if (bmin[i * 3 + k] < b[o + k]) b[o + k] = bmin[i * 3 + k];
+        if (bmax[i * 3 + k] > b[o + 3 + k]) b[o + 3 + k] = bmax[i * 3 + k];
+      }
+    },
+    acc = new Float32Array(6);
+  let used = 1;
+  const stack = [[0, 0, n]];
+  while (stack.length) {
+    const [ni, s, c] = stack.pop(),
+      nb = [1e30, 1e30, 1e30, -1e30, -1e30, -1e30],
+      cb = [1e30, 1e30, 1e30, -1e30, -1e30, -1e30];
+    for (let j = s; j < s + c; j++) {
+      const i = order[j];
+      grow(nb, 0, i);
+      for (let k = 0; k < 3; k++) {
+        const v = cen[i * 3 + k];
+        if (v < cb[k]) cb[k] = v;
+        if (v > cb[3 + k]) cb[3 + k] = v;
+      }
+    }
+    for (let k = 0; k < 3; k++) {
+      F[ni * 8 + k] = nb[k];
+      F[ni * 8 + 4 + k] = nb[3 + k];
+    }
+    const leaf = () => {
+      U[ni * 8 + 3] = s;
+      U[ni * 8 + 7] = c;
+    };
+    if (c <= leafMax) {
+      leaf();
+      continue;
+    }
+    // the cheapest split: over each axis, NB bins of the centres, a cut between two bins
+    let best = Infinity,
+      bAx = -1,
+      bCut = 0;
+    for (let ax = 0; ax < 3; ax++) {
+      const lo = cb[ax],
+        ext = cb[3 + ax] - lo;
+      if (ext < 1e-9) continue;
+      bc.fill(0);
+      for (let b = 0; b < NB; b++) bb.set([1e30, 1e30, 1e30, -1e30, -1e30, -1e30], b * 6);
+      for (let j = s; j < s + c; j++) {
+        const i = order[j],
+          b = Math.min(NB - 1, ((cen[i * 3 + ax] - lo) / ext) * NB) | 0;
+        bc[b]++;
+        grow(bb, b * 6, i);
+      }
+      const rA = new Float32Array(NB),
+        rN = new Uint32Array(NB);
+      acc.set([1e30, 1e30, 1e30, -1e30, -1e30, -1e30]);
+      let cnt = 0;
+      for (let b = NB - 1; b > 0; b--) {
+        cnt += bc[b];
+        for (let k = 0; k < 3; k++) {
+          acc[k] = Math.min(acc[k], bb[b * 6 + k]);
+          acc[3 + k] = Math.max(acc[3 + k], bb[b * 6 + 3 + k]);
+        }
+        rA[b] = area(acc, 0);
+        rN[b] = cnt;
+      }
+      acc.set([1e30, 1e30, 1e30, -1e30, -1e30, -1e30]);
+      cnt = 0;
+      for (let b = 0; b < NB - 1; b++) {
+        cnt += bc[b];
+        for (let k = 0; k < 3; k++) {
+          acc[k] = Math.min(acc[k], bb[b * 6 + k]);
+          acc[3 + k] = Math.max(acc[3 + k], bb[b * 6 + 3 + k]);
+        }
+        const cost = cnt * area(acc, 0) + rN[b + 1] * rA[b + 1];
+        if (cnt && rN[b + 1] && cost < best) {
+          best = cost;
+          bAx = ax;
+          bCut = b;
+        }
+      }
+    }
+    if (bAx < 0 || (best >= c * area(nb, 0) && c <= 16)) {
+      leaf();
+      continue;
+    }
+    const lo = cb[bAx],
+      ext = cb[3 + bAx] - lo;
+    let m = s;
+    for (let j = s; j < s + c; j++) {
+      const i = order[j];
+      if ((Math.min(NB - 1, ((cen[i * 3 + bAx] - lo) / ext) * NB) | 0) <= bCut) {
+        order[j] = order[m];
+        order[m++] = i;
+      }
+    }
+    const l = used;
+    used += 2;
+    U[ni * 8 + 3] = l;
+    U[ni * 8 + 7] = 0;
+    stack.push([l + 1, m, s + c - m], [l, s, m - s]);
+  }
+  return { F: F.subarray(0, used * 8), order, count: used };
+}
+/** a solid's triangles (view3d's t: 6 floats a corner, its place and normal) in BVH order, in its own frame:
+ *  { tri: v0, e1, e2 (4 floats each), nor: the corners' normals, F, count } */
+function phBlas(t) {
+  let b = phBlasMemo.get(t);
+  if (b) return b;
+  const n = (t.length / 18) | 0,
+    bmin = new Float32Array(n * 3),
+    bmax = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++)
+    for (let k = 0; k < 3; k++) {
+      const a = t[i * 18 + k],
+        p = t[i * 18 + 6 + k],
+        q = t[i * 18 + 12 + k];
+      bmin[i * 3 + k] = Math.min(a, p, q);
+      bmax[i * 3 + k] = Math.max(a, p, q);
+    }
+  const h = phBvh(n, bmin, bmax, 4),
+    tri = new Float32Array(n * 12),
+    nor = new Float32Array(n * 12);
+  for (let j = 0; j < n; j++) {
+    const o = h.order[j] * 18;
+    for (let k = 0; k < 3; k++) {
+      tri[j * 12 + k] = t[o + k];
+      tri[j * 12 + 4 + k] = t[o + 6 + k] - t[o + k];
+      tri[j * 12 + 8 + k] = t[o + 12 + k] - t[o + k];
+      nor[j * 12 + k] = t[o + 3 + k];
+      nor[j * 12 + 4 + k] = t[o + 9 + k];
+      nor[j * 12 + 8 + k] = t[o + 15 + k];
+    }
+  }
+  b = { tri, nor, F: h.F, count: h.count, n };
+  phBlasMemo.set(t, b);
+  return b;
+}
+const PH_GPU = () => GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST;
+function phBuf(P, name, data) {
+  const dev = P.dev,
+    size = Math.max(64, Math.ceil(data.byteLength / 16) * 16);
+  if (!P[name] || P[name].size !== size) {
+    if (P[name]) P[name].destroy();
+    P[name] = dev.createBuffer({ size, usage: PH_GPU() });
+    P.bg = null;
+  }
+  dev.queue.writeBuffer(P[name], 0, data);
+}
+/** the viewer's objects → the solids on the GPU (what the photo shows: no room, mic, dancers or ghosts) */
+function phScene(P, objs) {
+  P.objs = objs;
+  const list = objs.filter(
+    (o) => o.alpha >= 1 && !o.nofit && !o.pending && o.t.length >= 18 && !/^(room|mic|npc)/.test(o.key),
+  );
+  const bl = list.map((o) => phBlas(o.t)),
+    nt = bl.reduce((a, b) => a + b.n, 0),
+    nn = bl.reduce((a, b) => a + b.count, 0),
+    tri = new Float32Array(Math.max(1, nt) * 12),
+    nor = new Float32Array(Math.max(1, nt) * 12),
+    F = new Float32Array(Math.max(1, nn) * 8),
+    U = new Uint32Array(F.buffer),
+    mats = new Float32Array(Math.max(1, list.length) * 8);
+  let tb = 0,
+    nb = 0;
+  P.list = list.map((o, i) => {
+    const b = bl[i];
+    tri.set(b.tri, tb * 12);
+    nor.set(b.nor, tb * 12);
+    F.set(b.F, nb * 8);
+    for (let k = 0; k < b.count; k++) {
+      const q = (nb + k) * 8;
+      U[q + 3] += U[q + 7] ? tb : nb;
+    }
+    const pm = PH_MAT[o.mat],
+      alb = pm ? pm[0] : o.color.slice(0, 3).map((c) => Math.pow(c, 2.2));
+    mats.set([...alb, pm ? pm[1] : 0.5, pm ? pm[2] : 0, 0, 0, 0], i * 8);
+    const s = { o, root: nb, box: Array.from(b.F.subarray(0, 8)) };
+    tb += b.n;
+    nb += b.count;
+    return s;
+  });
+  phBuf(P, 'bTri', tri);
+  phBuf(P, 'bNor', nor);
+  phBuf(P, 'bNode', F);
+  phBuf(P, 'bMat', mats);
+  phInst(P);
+}
+/** the solids placed: each one's matrix (and its inverse, for the rays) and a BVH over where they stand */
+function phInst(P) {
+  const L = P.list,
+    n = L.length,
+    bmin = new Float32Array(n * 3),
+    bmax = new Float32Array(n * 3),
+    I4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+    Ms = L.map((s) => (s.o.model ? Array.from(s.o.model) : I4));
+  let zmin = Infinity;
+  L.forEach((s, i) => {
+    const M = Ms[i],
+      b = s.box,
+      lo = [1e30, 1e30, 1e30],
+      hi = [-1e30, -1e30, -1e30];
+    for (const x of [b[0], b[4]])
+      for (const y of [b[1], b[5]])
+        for (const z of [b[2], b[6]])
+          for (let k = 0; k < 3; k++) {
+            const v = M[k] * x + M[4 + k] * y + M[8 + k] * z + M[12 + k];
+            lo[k] = Math.min(lo[k], v);
+            hi[k] = Math.max(hi[k], v);
+          }
+    bmin.set(lo, i * 3);
+    bmax.set(hi, i * 3);
+    zmin = Math.min(zmin, lo[2]);
+  });
+  P.floor = isFinite(zmin) ? zmin : 0;
+  P.nInst = n;
+  const h = phBvh(n, bmin, bmax, 1),
+    inst = new Float32Array(Math.max(1, n) * 36),
+    IU = new Uint32Array(inst.buffer);
+  for (let j = 0; j < n; j++) {
+    const i = h.order[j],
+      M = Ms[i];
+    inst.set(phInv(M), j * 36);
+    inst.set(M, j * 36 + 16);
+    IU[j * 36 + 32] = L[i].root;
+    IU[j * 36 + 33] = i; // (its material: one a solid)
+  }
+  phBuf(P, 'bInst', inst);
+  phBuf(P, 'bTop', h.F.length ? h.F : new Float32Array(8));
+}
+/** a rigid 4 x 4 (column-major) turned back: its turn transposed, its move undone */
+function phInv(M) {
+  const R = [M[0], M[4], M[8], 0, M[1], M[5], M[9], 0, M[2], M[6], M[10], 0, 0, 0, 0, 1];
+  for (let k = 0; k < 3; k++) R[12 + k] = -(R[k] * M[12] + R[4 + k] * M[13] + R[8 + k] * M[14]);
+  return R;
+}
+function phFrame(v) {
+  const { dev, fmt } = PHD;
+  let P = v.ph;
+  if (!P || P.dev !== dev) {
+    if (!P) {
+      const cv = document.createElement('canvas');
+      cv.className = 'ph3';
+      v.c3.after(cv);
+      P = v.ph = { cv };
+    }
+    const ctx = P.cv.getContext('webgpu');
+    ctx.configure({ device: dev, format: fmt, alphaMode: 'opaque' });
+    for (const k of ['bTri', 'bNor', 'bNode', 'bMat', 'bInst', 'bTop', 'acc']) P[k] = null;
+    Object.assign(P, {
+      dev,
+      ctx,
+      uni: dev.createBuffer({ size: 96, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
+      W: 0,
+      H: 0,
+      objs: null,
+      msig: '',
+      csig: '',
+      n: 0,
+      frame: 0,
+      busy: false,
+      bg: null,
+    });
+  }
+  if (P.busy) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1),
+    W = Math.max(1, Math.round(P.cv.clientWidth * dpr)),
+    H = Math.max(1, Math.round(P.cv.clientHeight * dpr));
+  if (P.cv.width !== W || P.cv.height !== H) {
+    P.cv.width = W;
+    P.cv.height = H;
+  }
+  if (P.W !== W || P.H !== H) {
+    if (P.acc) P.acc.destroy();
+    P.acc = dev.createBuffer({ size: W * H * 16, usage: PH_GPU() });
+    Object.assign(P, { W, H, n: 0, bg: null });
+  }
+  const S = v.v3.snap();
+  if (S.objs !== P.objs) {
+    phScene(P, S.objs);
+    P.msig = '';
+  }
+  const ms = P.list.map((s) => (s.o.model ? s.o.model.join() : '')).join('|');
+  if (ms !== P.msig) {
+    if (P.msig) phInst(P);
+    P.msig = ms;
+    P.n = 0;
+  }
+  const cs = [...S.view, S.ortho, S.scale, S.asp].join();
+  if (cs !== P.csig) {
+    P.csig = cs;
+    P.n = 0;
+  }
+  if (P.n >= PH_MAX) return;
+  if (!P.bg) {
+    const ent = (bufs) => bufs.map((b, i) => ({ binding: i, resource: { buffer: b } }));
+    P.bg = dev.createBindGroup({
+      layout: PHD.trace.getBindGroupLayout(0),
+      entries: ent([P.uni, P.bTri, P.bNor, P.bNode, P.bInst, P.bTop, P.bMat, P.acc]),
+    });
+    P.bgShow = dev.createBindGroup({ layout: PHD.show.getBindGroupLayout(0), entries: ent([P.uni, P.acc]) });
+  }
+  const V = S.view,
+    th = Math.tan(S.fov / 2);
+  dev.queue.writeBuffer(
+    P.uni,
+    0,
+    new Float32Array([
+      ...S.eye,
+      P.nInst,
+      V[0],
+      V[4],
+      V[8],
+      0,
+      V[1],
+      V[5],
+      V[9],
+      0,
+      -V[2],
+      -V[6],
+      -V[10],
+      0,
+      W,
+      H,
+      P.frame++ % 16777216,
+      S.ortho ? 1 : 0,
+      th,
+      S.asp,
+      S.scale,
+      P.floor,
+    ]),
+  );
+  const enc = dev.createCommandEncoder();
+  if (P.n === 0) enc.clearBuffer(P.acc);
+  const cp = enc.beginComputePass();
+  cp.setPipeline(PHD.trace);
+  cp.setBindGroup(0, P.bg);
+  cp.dispatchWorkgroups(Math.ceil(W / 8), Math.ceil(H / 8));
+  cp.end();
+  const rp = enc.beginRenderPass({
+    colorAttachments: [
+      { view: P.ctx.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store', clearValue: [1, 1, 1, 1] },
+    ],
+  });
+  rp.setPipeline(PHD.show);
+  rp.setBindGroup(0, P.bgShow);
+  rp.draw(3);
+  rp.end();
+  dev.queue.submit([enc.finish()]);
+  P.n++;
+  P.busy = true;
+  dev.queue.onSubmittedWorkDone().then(
+    () => (P.busy = false),
+    () => (P.busy = false),
+  );
+}
+
+const PH_STRUCTS = `
+struct U { eye: vec4f, r: vec4f, u: vec4f, f: vec4f, p: vec4f, q: vec4f };
+`;
+const PH_WGSL =
+  PH_STRUCTS +
+  `
+struct Node { mn: vec3f, a: u32, mx: vec3f, n: u32 };
+struct Tri { v0: vec4f, e1: vec4f, e2: vec4f };
+struct Inst { inv: mat4x4f, mdl: mat4x4f, root: u32, mi: u32, p0: u32, p1: u32 };
+struct Mat { c: vec4f, k: vec4f };
+struct Hit { t: f32, tri: u32, inst: i32, b: vec2f };
+@group(0) @binding(0) var<uniform> uu: U;
+@group(0) @binding(1) var<storage, read> tris: array<Tri>;
+@group(0) @binding(2) var<storage, read> nors: array<Tri>;
+@group(0) @binding(3) var<storage, read> bn: array<Node>;
+@group(0) @binding(4) var<storage, read> insts: array<Inst>;
+@group(0) @binding(5) var<storage, read> tn: array<Node>;
+@group(0) @binding(6) var<storage, read> mats: array<Mat>;
+@group(0) @binding(7) var<storage, read_write> acc: array<vec4f>;
+
+var<private> seed: u32;
+fn hash(x: u32) -> u32 {
+  var v = x * 747796405u + 2891336453u;
+  v = ((v >> ((v >> 28u) + 4u)) ^ v) * 277803737u;
+  return (v >> 22u) ^ v;
+}
+fn rnd() -> f32 {
+  seed = hash(seed);
+  return f32(seed >> 8u) / 16777216.0;
+}
+fn safe(d: vec3f) -> vec3f {
+  return select(d, vec3f(1e-9), abs(d) < vec3f(1e-9));
+}
+fn boxT(mn: vec3f, mx: vec3f, ro: vec3f, id: vec3f, tmax: f32) -> f32 {
+  let t0 = (mn - ro) * id;
+  let t1 = (mx - ro) * id;
+  let a = min(t0, t1);
+  let b = max(t0, t1);
+  let tn0 = max(max(a.x, a.y), max(a.z, 0.0));
+  let tf = min(min(b.x, b.y), min(b.z, tmax));
+  return select(1e30, tn0, tn0 <= tf);
+}
+fn blas(root: u32, ro: vec3f, rd: vec3f, h: ptr<function, Hit>, ii: i32) {
+  let id = 1.0 / rd;
+  var st: array<u32, 32>;
+  var sp = 0u;
+  var ni = root;
+  if (boxT(bn[root].mn, bn[root].mx, ro, id, (*h).t) >= 1e29) { return; }
+  loop {
+    let nd = bn[ni];
+    if (nd.n > 0u) {
+      for (var k = 0u; k < nd.n; k++) {
+        let ti = nd.a + k;
+        let tr = tris[ti];
+        let p = cross(rd, tr.e2.xyz);
+        let det = dot(tr.e1.xyz, p);
+        if (abs(det) > 1e-14) {
+          let inv = 1.0 / det;
+          let s = ro - tr.v0.xyz;
+          let u = dot(s, p) * inv;
+          if (u >= 0.0 && u <= 1.0) {
+            let q = cross(s, tr.e1.xyz);
+            let v = dot(rd, q) * inv;
+            if (v >= 0.0 && u + v <= 1.0) {
+              let t = dot(tr.e2.xyz, q) * inv;
+              if (t > 1e-4 && t < (*h).t) {
+                (*h).t = t;
+                (*h).tri = ti;
+                (*h).inst = ii;
+                (*h).b = vec2f(u, v);
+              }
+            }
+          }
+        }
+      }
+      if (sp == 0u) { break; }
+      sp--;
+      ni = st[sp];
+      continue;
+    }
+    let l = nd.a;
+    let r = nd.a + 1u;
+    let tl = boxT(bn[l].mn, bn[l].mx, ro, id, (*h).t);
+    let tr2 = boxT(bn[r].mn, bn[r].mx, ro, id, (*h).t);
+    if (tl < 1e29 && tr2 < 1e29) {
+      if (tl <= tr2) { ni = l; st[sp] = r; } else { ni = r; st[sp] = l; }
+      sp = min(sp + 1u, 31u);
+    } else if (tl < 1e29) {
+      ni = l;
+    } else if (tr2 < 1e29) {
+      ni = r;
+    } else {
+      if (sp == 0u) { break; }
+      sp--;
+      ni = st[sp];
+    }
+  }
+}
+fn trace(ro: vec3f, rd: vec3f) -> Hit {
+  var h: Hit;
+  h.t = 1e30;
+  h.inst = -1;
+  if (uu.eye.w < 0.5) { return h; }
+  let id = 1.0 / rd;
+  var st: array<u32, 32>;
+  var sp = 0u;
+  var ni = 0u;
+  loop {
+    let nd = tn[ni];
+    var down = false;
+    if (boxT(nd.mn, nd.mx, ro, id, h.t) < 1e29) {
+      if (nd.n > 0u) {
+        for (var k = 0u; k < nd.n; k++) {
+          let ii = nd.a + k;
+          let I = insts[ii];
+          blas(I.root, (I.inv * vec4f(ro, 1.0)).xyz, safe((I.inv * vec4f(rd, 0.0)).xyz), &h, i32(ii));
+        }
+      } else {
+        st[sp] = nd.a + 1u;
+        sp = min(sp + 1u, 31u);
+        ni = nd.a;
+        down = true;
+      }
+    }
+    if (!down) {
+      if (sp == 0u) { break; }
+      sp--;
+      ni = st[sp];
+    }
+  }
+  return h;
+}
+fn onb(n: vec3f) -> mat3x3f {
+  let s = select(-1.0, 1.0, n.z >= 0.0);
+  let a = -1.0 / (s + n.z);
+  let b = n.x * n.y * a;
+  return mat3x3f(vec3f(1.0 + s * n.x * n.x * a, s * b, -s * n.x), vec3f(b, s + n.y * n.y * a, -n.y), n);
+}
+fn g1(x: f32, a: f32) -> f32 {
+  return 2.0 * x / (x + sqrt(a * a + (1.0 - a * a) * x * x));
+}
+fn lum(c: vec3f) -> f32 {
+  return dot(c, vec3f(0.2126, 0.7152, 0.0722));
+}
+@compute @workgroup_size(8, 8)
+fn main(@builtin(global_invocation_id) gid: vec3u) {
+  let W = u32(uu.p.x);
+  let H = u32(uu.p.y);
+  if (gid.x >= W || gid.y >= H) { return; }
+  let pix = gid.y * W + gid.x;
+  seed = hash(pix ^ hash(u32(uu.p.z) + 0x9e3779b9u));
+  let sx = (f32(gid.x) + rnd()) / f32(W) * 2.0 - 1.0;
+  let sy = 1.0 - (f32(gid.y) + rnd()) / f32(H) * 2.0;
+  let th = uu.q.x;
+  let asp = uu.q.y;
+  var ro = uu.eye.xyz;
+  var rd = normalize(uu.f.xyz + uu.r.xyz * (sx * th * asp) + uu.u.xyz * (sy * th));
+  if (uu.p.w > 0.5) {
+    ro = uu.eye.xyz + uu.r.xyz * (sx * uu.q.z * asp) + uu.u.xyz * (sy * uu.q.z);
+    rd = uu.f.xyz;
+  }
+  rd = safe(rd);
+  var thr = vec3f(1.0);
+  var col = vec3f(0.0);
+  for (var bounce = 0; bounce < 8; bounce++) {
+    let h = trace(ro, rd);
+    // the floor: white, so that where nothing shades it, it is the sky's white
+    var tf = 1e30;
+    if (rd.z < 0.0) { tf = (uu.q.w - ro.z) / rd.z; }
+    if (tf > 1e-4 && tf < h.t) {
+      let p = ro + rd * tf;
+      ro = p + vec3f(0.0, 0.0, 0.02);
+      let u1 = rnd();
+      let u2 = rnd();
+      let r = sqrt(u1);
+      rd = safe(onb(vec3f(0.0, 0.0, 1.0)) * vec3f(r * cos(6.2831853 * u2), r * sin(6.2831853 * u2), sqrt(1.0 - u1)));
+      continue;
+    }
+    if (h.inst < 0) {
+      col += thr; // (the sky: one white pixel, everywhere)
+      break;
+    }
+    let I = insts[u32(h.inst)];
+    let tr = tris[h.tri];
+    let nn = nors[h.tri];
+    let w = 1.0 - h.b.x - h.b.y;
+    let R3 = mat3x3f(I.mdl[0].xyz, I.mdl[1].xyz, I.mdl[2].xyz);
+    var ng = normalize(R3 * cross(tr.e1.xyz, tr.e2.xyz));
+    let nsO = nn.v0.xyz * w + nn.e1.xyz * h.b.x + nn.e2.xyz * h.b.y; // (nors: the corners' normals, in the same layout)
+    var ns = ng;
+    if (length(nsO) > 0.5) { ns = normalize(R3 * nsO); }
+    if (dot(ng, rd) > 0.0) { ng = -ng; }
+    if (dot(ns, ng) < 0.0) { ns = -ns; }
+    let m = mats[I.mi];
+    let alb = m.c.rgb;
+    let a = max(m.c.w * m.c.w, 0.002);
+    let metal = m.k.x;
+    let V = -rd;
+    let nv = max(dot(ns, V), 1e-4);
+    let F0 = mix(vec3f(0.04), alb, metal);
+    let Fv = F0 + (1.0 - F0) * pow(1.0 - nv, 5.0);
+    let ps = select(clamp(lum(Fv), 0.04, 0.9), 1.0, metal > 0.5);
+    let B = onb(ns);
+    var L: vec3f;
+    if (rnd() < ps) {
+      // a glossy bounce: a microfacet picked from GGX, the ray mirrored in it
+      let u1 = rnd();
+      let u2 = rnd();
+      let ct = sqrt((1.0 - u2) / (1.0 + (a * a - 1.0) * u2));
+      let stt = sqrt(max(0.0, 1.0 - ct * ct));
+      let Hh = B * vec3f(stt * cos(6.2831853 * u1), stt * sin(6.2831853 * u1), ct);
+      L = reflect(-V, Hh);
+      let nl = dot(ns, L);
+      if (nl <= 0.0 || dot(ng, L) <= 0.0) { break; }
+      let vh = max(dot(V, Hh), 1e-4);
+      let nh = max(dot(ns, Hh), 1e-4);
+      let F = F0 + (1.0 - F0) * pow(1.0 - vh, 5.0);
+      thr *= F * g1(nv, a) * g1(nl, a) * vh / (nh * nv) / ps;
+    } else {
+      let u1 = rnd();
+      let u2 = rnd();
+      let r = sqrt(u1);
+      L = B * vec3f(r * cos(6.2831853 * u2), r * sin(6.2831853 * u2), sqrt(1.0 - u1));
+      if (dot(ng, L) <= 0.0) { break; }
+      thr *= alb * (1.0 - metal);
+    }
+    ro = ro + rd * h.t + ng * 0.02;
+    rd = safe(normalize(L));
+    if (bounce >= 3) {
+      let pr = clamp(max(thr.x, max(thr.y, thr.z)), 0.05, 1.0);
+      if (rnd() > pr) { break; }
+      thr /= pr;
+    }
+  }
+  acc[pix] += vec4f(col, 1.0);
+}
+`;
+const PH_SHOW =
+  PH_STRUCTS +
+  `
+@group(0) @binding(0) var<uniform> uu: U;
+@group(0) @binding(1) var<storage, read> acc: array<vec4f>;
+@vertex
+fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  var p = array<vec2f, 3>(vec2f(-1.0, -1.0), vec2f(3.0, -1.0), vec2f(-1.0, 3.0));
+  return vec4f(p[i], 0.0, 1.0);
+}
+@fragment
+fn fs(@builtin(position) fp: vec4f) -> @location(0) vec4f {
+  let a = acc[u32(fp.y) * u32(uu.p.x) + u32(fp.x)];
+  let c = clamp(a.rgb / max(a.w, 1.0), vec3f(0.0), vec3f(1.0));
+  let s = select(1.055 * pow(c, vec3f(1.0 / 2.4)) - 0.055, 12.92 * c, c <= vec3f(0.0031308));
+  return vec4f(s, 1.0);
+}
+`;
 })();
 </script>
 

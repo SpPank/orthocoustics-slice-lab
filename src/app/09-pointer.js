@@ -501,7 +501,7 @@ cv.addEventListener('pointermove', (e) => {
   mouse = { x: sx, y: sy, wx, wy };
   if (RH()) showCoords(wx, wy);
   if (drag && drag.kind === 'sysmic') {
-    const g = gridStep();
+    const g = snapStep();
     drag.du = Math.round((wx - drag.wx) / g) * g;
     drag.dv = Math.round((wy - drag.wy) / g) * g;
     draw();
@@ -509,7 +509,7 @@ cv.addEventListener('pointermove', (e) => {
   }
   if (drag && drag.kind === 'sysmove') {
     cv.style.cursor = 'grabbing';
-    const g = gridStep(),
+    const g = snapStep(),
       du = Math.round((wx - drag.wx) / g) * g;
     let dv = Math.round((wy - drag.wy) / g) * g;
     // (from the front, back or side: no lower than the floor)
@@ -545,7 +545,7 @@ cv.addEventListener('pointermove', (e) => {
     return;
   }
   if (drag && drag.kind === 'cabmove') {
-    const g = gridStep(),
+    const g = snapStep(),
       dx = Math.round((wx - drag.wx) / g) * g,
       dy = Math.round((wy - drag.wy) / g) * g;
     if (dx !== drag.ax || dy !== drag.ay) {
@@ -618,7 +618,7 @@ cv.addEventListener('pointermove', (e) => {
     }
     if (drag.kind === 'pts') {
       // every selected point by the same move, to the grid
-      const g = gridStep(),
+      const g = snapStep(),
         dx = Math.round((wx - drag.wx) / g) * g,
         dy = Math.round((wy - drag.wy) / g) * g;
       selPts.pts.forEach((q, i) => setPtPos(q, drag.orig[i].x + dx, drag.orig[i].y + dy));
@@ -642,6 +642,7 @@ cv.addEventListener('pointermove', (e) => {
         proj.mic.x = wx;
         proj.mic.y = wy;
         proj.mic.auto = false;
+        npcEarClamp();
       }
       drag.moved = true;
       micLive();
@@ -649,7 +650,7 @@ cv.addEventListener('pointermove', (e) => {
     }
     if (drag.kind === 'ceil' && room) {
       let H = wy - room.yf;
-      if (snapMode().step) H = Math.round(H / snapMode().step) * snapMode().step;
+      if (snapStep()) H = Math.round(H / snapStep()) * snapStep();
       proj.mic.ceilH = Math.max(300, H);
       roomUpdate();
       micLive();
@@ -657,7 +658,7 @@ cv.addEventListener('pointermove', (e) => {
     }
     if (drag.kind === 'wall' && room) {
       let g = room.side * (wx - room.back);
-      if (snapMode && snapMode().step) g = Math.round(g / snapMode().step) * snapMode().step;
+      if (snapStep()) g = Math.round(g / snapStep()) * snapStep();
       proj.mic.gap = Math.max(0, g);
       roomUpdate();
       micLive();
@@ -769,7 +770,7 @@ cv.addEventListener('pointermove', (e) => {
     if (drag.kind === 'arcmove') {
       const g = design.arcs.find((q) => q.id === drag.id);
       if (!g) return;
-      const gs = gridStep();
+      const gs = snapStep();
       let dx = Math.round((wx - drag.wx) / gs) * gs,
         dy = Math.round((wy - drag.wy) / gs) * gs;
       if (orthoKey(e)) {
@@ -813,7 +814,7 @@ cv.addEventListener('pointermove', (e) => {
       const tb = (design.tubes || []).find((q) => q.id === drag.id);
       if (tb) {
         const G = tubeGeom(tb),
-          g = gridStep(),
+          g = snapStep(),
           rel = { x: wx - tb.x, y: wy - tb.y };
         if (drag.kind === 'tubelen')
           tb.L = Math.max(tubeBoardT(tb), Math.round((G.vo - (rel.x * G.nx + rel.y * G.ny)) / g) * g);
@@ -881,7 +882,7 @@ cv.addEventListener('pointermove', (e) => {
       return;
     }
     if (drag.kind === 'move') {
-      const g = gridStep();
+      const g = snapStep();
       let dx = Math.round((wx - drag.wx) / g) * g,
         dy = Math.round((wy - drag.wy) / g) * g;
       if (orthoKey(e)) {
@@ -986,7 +987,7 @@ cv.addEventListener('pointermove', (e) => {
         const L = hyp(p.x2 - p.x1, p.y2 - p.y1) || 1,
           d = ((wx - p.x1) * -(p.y2 - p.y1) + (wy - p.y1) * (p.x2 - p.x1)) / L, // how far square off the board
           face = (p.t || design.t) / 2,
-          step = gridStep(),
+          step = snapStep(),
           inside = Math.max(step, Math.round((Math.abs(d) - face - design.t) / step) * step); // the inside, on the grid
         draft.side = d < 0 ? -1 : 1;
         draft.d = inside + face + design.t;
@@ -1539,7 +1540,7 @@ function moveDriverTo(d, wx, wy, keepFacing, rel) {
   else {
     const L = hyp(p.x2 - p.x1, p.y2 - p.y1) || 1,
       s0 = (b.n.x - p.x1) * ((p.x2 - p.x1) / L) + (b.n.y - p.y1) * ((p.y2 - p.y1) / L),
-      st = Math.max(0, Math.min(L, Math.round(s0 / gridStep()) * gridStep()));
+      st = Math.max(0, Math.min(L, Math.round(s0 / snapStep()) * snapStep()));
     b = { ...b, n: { x: p.x1 + ((p.x2 - p.x1) / L) * st, y: p.y1 + ((p.y2 - p.y1) / L) * st } };
   }
   d.x = r1(b.n.x);
@@ -2113,7 +2114,7 @@ function tubeFromDrag(dr, wx, wy) {
     nx = -uy,
     ny = ux,
     T = p.t || design.t, // (never shorter than the board is thick)
-    g = gridStep(),
+    g = snapStep(),
     s0 = clamp((dr.wx - p.x1) * ux + (dr.wy - p.y1) * uy, 0, L0),
     s1 = clamp((wx - p.x1) * ux + (wy - p.y1) * uy, 0, L0),
     across = (wx - p.x1) * nx + (wy - p.y1) * ny,

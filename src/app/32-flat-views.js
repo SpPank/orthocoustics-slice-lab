@@ -385,7 +385,7 @@ function drawFlat() {
   for (const b of boards)
     if ((!viewCrossing(fv, b.p) && !viewCrossing(across, b.p)) || (viewCrossing(fv, b.p) && !atSlice(b.p))) {
       // (and those across the view the slice misses: wireframes; what lies within the slice's thickness: drawSlab)
-      rect(b, null, design.material === 'mdf' ? C['mdf-edge'] : C['birch-edge']);
+      rect(b, null, woodOf().e);
     }
   drawSlats();
   // the air, as the side view colours it, over the boards seen flat (as the side view's air shows through its side
@@ -1824,7 +1824,7 @@ function flatTubeHit(fv, tb, u, v) {
 function flatTubeDrag(tb, H, u, v) {
   const fv = flatView(),
     { G, mode, at } = flatTube(fv, tb),
-    g = gridStep(),
+    g = snapStep(),
     zc = tubeAcross(tb)[0];
   if (mode === 'end') {
     const dist = hyp(u - H.c[0], v - H.c[1]);
@@ -1947,7 +1947,7 @@ function drawSlab() {
     flatOn = fv ? design.panels.filter((p) => !p.arc && viewCrossing(across, p)) : [],
     facing = flatOn.length ? flatOn.reduce((a, p) => (near(p) > near(a) ? p : a)) : null,
     skip = (key) => (!fv ? key.startsWith('side:') : !!facing && key === 'panel:' + facing.id),
-    wood = design.material === 'mdf' ? C.mdf : C.birch,
+    wood = woodOf().f,
     mix = (a, f) => {
       const p = rgbArr(a),
         q = rgbArr(C.bg);
@@ -2053,6 +2053,7 @@ function sectionCuts() {
       design.tilt,
       design.turn,
       design.material,
+      design.color,
     ]);
   if (!secMemo || secMemo.key !== key) {
     // (the drawing can be painted at start-up, before the 3-D part is ready: then nothing, and no memo)
@@ -2087,8 +2088,8 @@ function drawSection() {
   } catch (e) {
     return console.warn('section', e);
   }
-  const wood = design.material === 'mdf' ? C.mdf : C.birch,
-    edge = design.material === 'mdf' ? C['mdf-edge'] : C['birch-edge'],
+  const wood = woodOf().f,
+    edge = woodOf().e,
     woodEdges = [];
   ctx.save();
   for (const c of cuts) {
@@ -2219,7 +2220,7 @@ function addHole(p, s, z) {
 function dragHole(hh, d, q) {
   if (!q || !d.q0) return;
   const b = holeBounds(hh.p),
-    g = gridStep(),
+    g = snapStep(),
     ds = Math.round((q[0] - d.q0[0]) / g) * g,
     dz = Math.round((q[1] - d.q0[1]) / g) * g;
   if (hh.arc != null) {
@@ -2466,7 +2467,7 @@ function drawSlats(onlySel) {
       [a, b] = w2s(r.u0, r.v1),
       [c, d] = w2s(r.u1, r.v0);
     ctx.setLineDash(fv || onlySel ? [] : [5, 4]);
-    ctx.strokeStyle = on ? C.accent : design.material === 'mdf' ? C['mdf-edge'] : C['birch-edge'];
+    ctx.strokeStyle = on ? C.accent : woodOf().e;
     ctx.lineWidth = on ? 2 : 1.2;
     if (!fv && s.poly) {
       // (a shaped one: its outline)
@@ -2629,7 +2630,7 @@ function slatSnap(s) {
 }
 /** a slat moved by (dx, dy) in the side view, or dz across */
 function moveSlat(s, o, dx, dy, dz) {
-  const g = gridStep(),
+  const g = snapStep(),
     r = (v) => Math.round(v / g) * g;
   s.x0 = r1(o.x0 + r(dx));
   s.x1 = r1(o.x1 + r(dx));

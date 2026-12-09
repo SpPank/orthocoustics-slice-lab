@@ -126,11 +126,22 @@ header.bar {
   align-items: center;
   gap: 6px;
 }
-.field > span {
+.field > span,
+.snapchk {
   color: var(--muted);
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
+}
+.snapchk {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 4px;
+  cursor: pointer;
+}
+.snapchk input {
+  margin: 0;
 }
 input,
 select,
@@ -3904,4 +3915,38 @@ body[data-mode="system"] .cut3d {
 .askbox .askin {
   width: 100%;
   box-sizing: border-box;
+}
+/* the cabinet's Color: a swatch, and × back to the wood's own colour */
+.colrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.colrow input[type="color"] {
+  width: 44px;
+  height: 24px;
+  padding: 0 2px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--raised);
+  cursor: pointer;
+}
+.colrow button {
+  padding: 2px 7px;
+}
+/* the Photo display (38-photo.js): over the 3-D view's own canvas; the pointer goes through to it */
+.vp canvas.ph3,
+.vp.is3d canvas.ph3 {
+  display: block;
+  pointer-events: none;
+}
+.vp canvas.ph3[hidden] {
+  display: none;
+}
+/* the NPC pickup's button: its dancing stick figure (24-npcs.js) */
+.micseg canvas.npcfig {
+  display: block;
+  width: 16px;
+  height: 18px;
+  margin: -2px 2px;
 }

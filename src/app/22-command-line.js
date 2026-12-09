@@ -389,6 +389,7 @@ function toggleAid(k) {
   UI[k] = !UI[k];
   saveUI();
   renderOsbar();
+  if (k === 'gsnap') renderSnap();
   echo(`${AIDS[k]} ${UI[k] ? 'on' : 'off'}.`);
   draw();
 }

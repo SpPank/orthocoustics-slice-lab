@@ -646,7 +646,7 @@ const MIC_MODES = [
   [
     'dance',
     'NPC',
-    'Listens at the ears of the NPCs (+ NPC: dancing or sitting): each ear hears as a point on a rigid sphere head (8.75 cm, ears 10 degrees behind square): as an open mic in the bass, the far ear shadowed by the head higher up. Every frame of the clip; the response is the energy mean over all of them, and each ear has its own curve. Without a dancer it listens like omni.',
+    'Listens at the ears of the NPCs (one is added when picked; dancing or sitting, set in this panel): each ear hears as a point on a rigid sphere head (8.75 cm, ears 10 degrees behind square): as an open mic in the bass, the far ear shadowed by the head higher up. Every frame of the clip; the response is the energy mean over all of them, and each ear has its own curve. Without a dancer it listens like omni.',
   ],
 ].filter(([k]) => k !== 'dance' || !DANCE_OFF);
 const micMode = () => {
@@ -699,6 +699,8 @@ function cardioidShape(aim, R) {
 function setMicMode(m) {
   const mc = proj.mic;
   mc.mode = m;
+  npcEarClamp(); // (NPC: the mic at their ears, 5 to 7 ft)
+  if (m === 'dance' && !(proj.npcs || []).length && !DANCE_OFF) micAddNpc(); // (NPC: someone to listen with)
   if (m === 'volume' && room && room.wall && room.floor) {
     // a box around where the mic is now: 4 ft across, 4 ft deep, 2 ft high
     if (!mc.vol) {

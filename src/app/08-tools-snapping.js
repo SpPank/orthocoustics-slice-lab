@@ -285,7 +285,7 @@ function segSegPoint(a, b, c, d) {
 /** Where the pointer lands. Classic: the 0/45/90° "magnet" unless opt.free. Rhino mode: Osnap, Grid Snap and Ortho come
  *  from the status bar (Shift flips Ortho), and a typed distance or angle constrains the point relative to opt.from. */
 function snap(wx, wy, opt = {}) {
-  if (!RH()) return snap0(wx, wy, opt, gridStep(), null);
+  if (!RH()) return snap0(wx, wy, opt, snapStep(), null);
   const o = { ...opt, free: true, noObjects: opt.noObjects || !UI.osnap };
   let axis = null;
   if (o.from) {
@@ -305,7 +305,7 @@ function snap(wx, wy, opt = {}) {
     wx = o.from.x + axis.x * L;
     wy = o.from.y + axis.y * L;
   } // object snaps are looked for along the locked line
-  let s = snap0(wx, wy, o, UI.gsnap ? gridStep() : 0.01, axis);
+  let s = snap0(wx, wy, o, snapStep(), axis);
   if (o.from && rh.ang != null) {
     const L = (s.x - o.from.x) * axis.x + (s.y - o.from.y) * axis.y;
     s = { x: o.from.x + axis.x * L, y: o.from.y + axis.y * L, kind: s.kind };

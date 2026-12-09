@@ -74,7 +74,7 @@ function draw() {
       if (hl.length < 3) return;
       ctx.save();
       ctx.globalAlpha = 0.22;
-      ctx.fillStyle = d.material === 'mdf' ? C.mdf : C.birch;
+      ctx.fillStyle = woodOf(d).f;
       ctx.beginPath();
       hl.forEach(([x, y], k) => (k ? ctx.lineTo(...w2s(x, y)) : ctx.moveTo(...w2s(x, y))));
       ctx.closePath();
@@ -114,7 +114,7 @@ function draw() {
         ly = Math.max(ly, y);
       });
       ctx.closePath();
-      ctx.fillStyle = o.d.material === 'mdf' ? C.mdf : C.birch;
+      ctx.fillStyle = woodOf(o.d).f;
       ctx.fill();
       ctx.strokeStyle = C.ink;
       ctx.lineWidth = 1;
@@ -618,7 +618,7 @@ function draw() {
   if (drag && drag.kind === 'cabmove' && (drag.ax || drag.ay)) {
     ctx.save();
     ctx.globalAlpha = 0.55;
-    ctx.fillStyle = design.material === 'mdf' ? C.mdf : C.birch;
+    ctx.fillStyle = woodOf().f;
     ctx.strokeStyle = C.accent;
     ctx.setLineDash([5, 4]);
     for (const p of design.panels) {
@@ -2620,7 +2620,7 @@ function drawTube(tb, drawing) {
  *  length / name labels. The side view and the flat views (on their own boards) both draw with it. */
 function drawBoards() {
   // panels
-  const mat = design.material === 'mdf' ? { f: C.mdf, e: C['mdf-edge'] } : { f: C.birch, e: C['birch-edge'] };
+  const mat = woodOf();
   // (a board set into a rabbet or dado is drawn over the one it sits in, so that one shows the step or groove)
   const inset = (p) => {
       const c = HG.cutOf(p.id);
@@ -2674,7 +2674,7 @@ function drawBoards() {
     }
     ctx.fillStyle = mat.f;
     ctx.fill();
-    if (design.material !== 'mdf' && view.k * design.t > 14) {
+    if (design.material !== 'mdf' && !design.color && view.k * design.t > 14) {
       // ply layers
       ctx.save();
       ctx.clip();

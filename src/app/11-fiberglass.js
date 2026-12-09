@@ -289,6 +289,7 @@ function drawFiber() {
   }
 }
 function deleteSel() {
+  if (appMode() !== 'cabinet' && !sel.length) return void delPickedCabs(); // (System mode: the picked cabinets)
   if (!sel.length) return;
   commit();
   const keep = []; // (drivers still there, one fewer: they stay selected)

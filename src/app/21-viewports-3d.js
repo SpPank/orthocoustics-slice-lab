@@ -1211,8 +1211,8 @@ function scene3dOnce() {
     t = design.t,
     objs = [];
   if (!C.birch) readColors(); // (a 3-D redraw can come before start-up has read the theme's colours)
-  const wood = col01(design.material === 'mdf' ? C.mdf : C.birch),
-    edge = col01(design.material === 'mdf' ? C['mdf-edge'] : C['birch-edge']);
+  const wood = col01(woodOf().f),
+    edge = col01(woodOf().e);
   const dark = rgbArr(C.bg).reduce((a, q) => a + q, 0) < 380;
   const drvBody = dark ? [0.46, 0.47, 0.5] : [0.3, 0.31, 0.33],
     drvCone = dark ? [0.2, 0.2, 0.22] : [0.13, 0.13, 0.14],
@@ -2053,9 +2053,9 @@ function scene3dOnce() {
     // (otherMeshes) as long as nothing of its own changes; where it stands across the room and its copies are added
     // after, by moving them (place, below)
     // (its own material's colours, not the selected cabinet's)
-    const owood = col01(o.d.material === 'mdf' ? C.mdf : C.birch),
-      oedge = col01(o.d.material === 'mdf' ? C['mdf-edge'] : C['birch-edge']),
-      ck = JSON.stringify([o.d.panels, o.d.drivers, o.d.tubes, o.d.W, o.d.t, o.d.material, W, owood, oedge]),
+    const owood = col01(woodOf(o.d).f),
+      oedge = col01(woodOf(o.d).e),
+      ck = JSON.stringify([o.d.panels, o.d.drivers, o.d.tubes, o.d.W, o.d.t, o.d.material, o.d.color, W, owood, oedge]),
       kept = otherMeshes.get(o.i);
     if (kept && kept.key === ck) {
       objs.push(...kept.objs.map((x) => ({ ...x })));
@@ -2127,12 +2127,44 @@ function scene3dOnce() {
     for (const g of meshes) {
       if (g.wood && g.wood.t.length)
         objs.push({ key: 'other:' + o.i, mesh: g.wood, color: owood, edge: oedge, alpha: 1, nopick: true });
-      objs.push({ key: 'other:' + o.i, mesh: g.body, color: drvBody, edge: drvEdge, alpha: 1, nopick: true });
+      objs.push({
+        key: 'other:' + o.i,
+        mesh: g.body,
+        color: drvBody,
+        edge: drvEdge,
+        alpha: 1,
+        nopick: true,
+        mat: 'frame',
+      });
       if (g.horn && g.horn.t.length)
-        objs.push({ key: 'other:' + o.i, mesh: g.horn, color: drvCone, edge: drvEdge, alpha: 1, nopick: true });
-      objs.push({ key: 'other:' + o.i, mesh: g.cone, color: drvCone, edge: drvEdge, alpha: 1, nopick: true });
+        objs.push({
+          key: 'other:' + o.i,
+          mesh: g.horn,
+          color: drvCone,
+          edge: drvEdge,
+          alpha: 1,
+          nopick: true,
+          mat: 'horn',
+        });
+      objs.push({
+        key: 'other:' + o.i,
+        mesh: g.cone,
+        color: drvCone,
+        edge: drvEdge,
+        alpha: 1,
+        nopick: true,
+        mat: 'cone',
+      });
       if (g.plug.t.length)
-        objs.push({ key: 'other:' + o.i, mesh: g.plug, color: drvBody, edge: drvEdge, alpha: 1, nopick: true });
+        objs.push({
+          key: 'other:' + o.i,
+          mesh: g.plug,
+          color: drvBody,
+          edge: drvEdge,
+          alpha: 1,
+          nopick: true,
+          mat: 'metal',
+        });
     }
     otherMeshes.set(o.i, { key: ck, objs: objs.slice(n0).map((x) => ({ ...x })) });
   }
@@ -2149,13 +2181,22 @@ function scene3dOnce() {
     );
     const s = isSel('driver', d.id);
     if (rebate && rebate.t.length) objs.push({ key: 'driver:' + d.id, mesh: rebate, color: wood, edge, sel: s });
-    objs.push({ key: 'driver:' + d.id, mesh: body, color: drvBody, edge: drvEdge, sel: s });
+    objs.push({ key: 'driver:' + d.id, mesh: body, color: drvBody, edge: drvEdge, sel: s, mat: 'frame' });
     // (the horn: the shade of its flare inside, of which it is one piece)
-    if (horn && horn.t.length) objs.push({ key: 'driver:' + d.id, mesh: horn, color: drvCone, edge: drvEdge, sel: s });
-    objs.push({ key: 'driver:' + d.id, mesh: cone, color: drvCone, edge: drvEdge, sel: s, part: 'cone' });
+    if (horn && horn.t.length)
+      objs.push({ key: 'driver:' + d.id, mesh: horn, color: drvCone, edge: drvEdge, sel: s, mat: 'horn' });
+    objs.push({ key: 'driver:' + d.id, mesh: cone, color: drvCone, edge: drvEdge, sel: s, part: 'cone', mat: 'cone' });
     // (a phase plug after the cone: in a slice it sits over the cone's cut)
     if (plug.t.length)
-      objs.push({ key: 'driver:' + d.id, mesh: plug, color: drvBody, edge: drvEdge, sel: s, part: 'plug' });
+      objs.push({
+        key: 'driver:' + d.id,
+        mesh: plug,
+        color: drvBody,
+        edge: drvEdge,
+        sel: s,
+        part: 'plug',
+        mat: 'metal',
+      });
   }
   // slats: boards parallel to the side panels (32-flat-views.js), each copy across the width
   for (const s of design.slats || [])
@@ -2183,7 +2224,7 @@ function scene3dOnce() {
       ];
     for (const o of copyOffsets3(design))
       for (const cx of tubeAcross(tb)) mesh.add(H3.revolve(prof, [tb.x, tb.y], [tb.nx, tb.ny], cx + o));
-    objs.push({ key: 'tube:' + tb.id, mesh, color: drvBody, edge: drvEdge, sel: isSel('tube', tb.id) });
+    objs.push({ key: 'tube:' + tb.id, mesh, color: drvBody, edge: drvEdge, sel: isSel('tube', tb.id), mat: 'horn' });
   }
   // turned boards and angled side panels (32-flat-views.js)
   try {
@@ -2636,6 +2677,7 @@ function sync3dNow() {
     design.W,
     design.t,
     design.material,
+    design.color,
     sel,
     UI.mode3d,
     UI.sides,
@@ -2672,6 +2714,7 @@ function sync3dNow() {
     if ((proj.npcs || []).length && g.setLive) g.setLive('npc', npcObjs(npcZX)); // the dancers at this frame
     g.render();
   }
+  photoKick(); // (the Photo display, where it's on: 38-photo.js)
 }
 const refit3d = () =>
   ALL_VPS.forEach((v) => {
@@ -2896,7 +2939,12 @@ function vpMenu(id) {
     { head },
     ...names.map((n) => ({ label: n, on: viewOf(id) === n, run: () => showView(n, id) })),
   ]);
-  popMenu(vpRec(id).el, [...views, ...lay]);
+  // (System mode: the 3-D views can be path traced, in a white studio)
+  const disp =
+    appMode() === 'system' && is3d(vpRec(id))
+      ? [{ head: 'Display' }, { label: 'Photo', on: !!(UI.photo3d || {})[id], run: () => togglePhoto(id) }]
+      : [];
+  popMenu(vpRec(id).el, [...views, ...disp, ...lay]);
 }
 function initVps() {
   for (const [id, tEl] of [

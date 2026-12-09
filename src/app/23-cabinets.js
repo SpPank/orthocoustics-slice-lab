@@ -24,21 +24,7 @@ function renderCabTabs() {
     (appMode() === 'cabinet'
       ? ''
       : `<button id="panAdd" title="Add an acoustic panel on a wall, the floor or the ceiling">+ Panel</button>`) +
-    // the room's mic: + Mic puts it in (SPL as it hears it, in the room); then its tab and an x to take it out
-    (appMode() === 'cabinet'
-      ? ''
-      : micOn()
-        ? `<button class="npc" id="micSel" title="The mic: its place, pickup and the room">Mic</button><button class="x" id="micOff" title="Remove the mic" aria-label="Remove the mic">×</button>`
-        : `<button id="micAdd" title="Add a mic: SPL as it hears it, in the room">+ Mic</button>`) +
-    (appMode() === 'cabinet' || DANCE_OFF ? [] : proj.npcs || [])
-      .map(
-        (n, i) =>
-          `<button class="npc ${i === activeNpc ? 'on' : ''}" style="--npc:${npcCol(n)}" data-ne="${i}" title="Select this dancer: its position and facing show under the graph">${esc(n.name || 'Mic')}</button><button class="eye ${n.hidden ? 'off' : ''}" data-neye="${i}" title="${n.hidden ? 'Hidden. Click to show it again' : 'Hide this dancer'}" aria-label="${n.hidden ? 'Show' : 'Hide'} ${esc(n.name || 'Mic')}" aria-pressed="${!!n.hidden}"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/>${n.hidden ? '<path d="M3 3l18 18" stroke="currentColor" stroke-width="2.4"/>' : ''}</svg></button><button class="x" data-nx="${i}" title="Remove this dancer" aria-label="Remove ${esc(n.name || 'Mic')}">×</button>`,
-      )
-      .join('') +
-    (appMode() === 'cabinet' || DANCE_OFF
-      ? ''
-      : `<button id="npcAdd" ${(proj.npcs || []).length >= NPC_MAX ? 'disabled title="Two mics at most for now"' : 'title="Add a person with a mic at each ear: dancing, or sitting on the couch (heard with Pickup → NPC)"'}>+ NPC</button>`) +
+    // (the mic is the Mic panel's: SPL at the mic puts it in; its NPCs are its Pickup → NPC)
     '<span class="grow"></span>' +
     (proj.cabs.length > 1 && appMode() !== 'cabinet' // (the stack is System mode's)
       ? `<label title="Draw every cabinet and their sum on the SPL graph"><input type="checkbox" id="cabStack" ${proj.stack ? 'checked' : ''}> Show the stack on SPL</label>`
@@ -92,58 +78,6 @@ function renderCabTabs() {
     refreshLegend();
     draw();
   };
-  if ($('micAdd')) $('micAdd').onclick = () => micSet(true);
-  if ($('micOff')) $('micOff').onclick = () => micSet(false);
-  if ($('micSel'))
-    $('micSel').onclick = () => {
-      UI.showMic = true;
-      openTab('mic');
-      saveUI();
-      refreshLegend();
-    };
-  if ($('npcAdd')) $('npcAdd').onclick = addNpc;
-  el.querySelectorAll('[data-ne]').forEach((b) => {
-    b.onclick = () => selectNpc(+b.dataset.ne);
-    b.ondblclick = async () => {
-      const n = proj.npcs[+b.dataset.ne],
-        v = n && (await askText('Name', n.name || ''));
-      if (v != null && v.trim()) {
-        n.name = v.trim();
-        saveProject();
-        renderCabTabs();
-        draw();
-      }
-    };
-  });
-  el.querySelectorAll('[data-neye]').forEach(
-    (b) =>
-      (b.onclick = () => {
-        const n = proj.npcs[+b.dataset.neye];
-        if (!n) return;
-        n.hidden = !n.hidden || undefined;
-        saveProject();
-        renderCabTabs();
-        draw();
-        npcKick();
-        npcMoved();
-      }),
-  );
-  el.querySelectorAll('[data-nx]').forEach(
-    (b) =>
-      (b.onclick = async () => {
-        const i = +b.dataset.nx,
-          n = proj.npcs[i];
-        if (!n || !(await askOk(`Remove “${n.name || 'Mic'}”?`))) return;
-        proj.npcs.splice(i, 1);
-        if (activeNpc === i) activeNpc = null;
-        else if (activeNpc > i) activeNpc--;
-        saveProject();
-        renderCabTabs();
-        refreshLegend();
-        draw();
-        npcMoved();
-      }),
-  );
   el.querySelectorAll('[data-pe]').forEach((b) => (b.onclick = () => selectPanel(+b.dataset.pe)));
   el.querySelectorAll('[data-peye]').forEach(
     (b) =>

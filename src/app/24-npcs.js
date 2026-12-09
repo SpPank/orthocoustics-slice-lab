@@ -137,6 +137,24 @@ const npcLoopLen = (c) => {
   return c.loopN;
 };
 const npcFrameOf = (c) => Math.floor(npcTime() * c.fps) % npcLoopLen(c);
+/** NPC pickup: the mic's height is the NPCs' ears (standing), 5 to 7 ft; the NPCs are scaled to it */
+const NPC_EAR = [1524, 2133.6];
+function npcEarClamp() {
+  const mc = proj.mic;
+  if (mc && room && micMode() === 'dance') mc.y = room.yf + clamp(mc.y - room.yf, NPC_EAR[0], NPC_EAR[1]);
+}
+/** how much the NPCs are scaled: the first dance clip's ears (its head's middle, on average) at the mic's height */
+function npcScale() {
+  const c = npcClip({ clip: NPC_KINDS.dance.clips[0] }),
+    mc = proj.mic;
+  if (!c || !mc || !room) return 1;
+  if (c.earH == null) {
+    const h = c.ix.head,
+      k = c.ix.crown;
+    c.earH = c.frames.reduce((a, f) => a + (f[3 * h + 2] + f[3 * k + 2]) / 2, 0) / c.frames.length;
+  }
+  return c.earH > 0 ? clamp(mc.y - room.yf, NPC_EAR[0], NPC_EAR[1]) / c.earH : 1;
+}
 /** where the dancer's joints are at frame fi (now, by default), in the room: { joint: [x, y up, z across] } */
 function npcPose(n, fi) {
   const c = npcClip(n);
@@ -156,13 +174,15 @@ function npcPose(n, fi) {
     oy = room.yf,
     oz = cabZ(subCab()) + (+n.z || 0),
     P = {};
-  const lift = +n.lift || 0,
-    hz = c.hz,
+  // (scaled to the mic's height: a taller or shorter person; a sitter's hips stay on the seat)
+  const s = npcScale(),
+    hz = c.hz * s,
+    lift = n.kind === 'sit' || n.lift ? c.hz + (+n.lift || 0) - hz : 0, // (a sitter's hips where the clip has them, on the seat)
     legK = hz > 0 ? (hz + lift) / hz : 1; // sitting: hips raised (or lowered) onto the seat, legs scaled to reach the floor
   c.joints.forEach((j, i) => {
-    const lx = f[3 * i] - c.cx,
-      ly = f[3 * i + 1] - c.cy,
-      z = f[3 * i + 2],
+    const lx = (f[3 * i] - c.cx) * s,
+      ly = (f[3 * i + 1] - c.cy) * s,
+      z = f[3 * i + 2] * s,
       up = lift ? (NPC_LEGS.has(j) ? z * legK : z + lift) : z;
     P[j] = [ox + lx * Rt[0] + ly * F[0], oy + up, oz + lx * Rt[1] + ly * F[1]];
   });
@@ -278,6 +298,56 @@ function selectNpc(i) {
   renderCabTabs();
   refreshLegend();
   draw();
+}
+/** the NPC pickup's button: a little stick figure dancing the first dance clip, seen from the front, in the button's
+ *  own text colour (it runs while such a button is on the page) */
+var npcFigRaf = 0;
+function npcFigKick() {
+  if (!npcFigRaf) npcFigRaf = requestAnimationFrame(npcFigTick);
+}
+function npcFigTick() {
+  npcFigRaf = 0;
+  const cvs = document.querySelectorAll('canvas.npcfig'),
+    c = npcClip({ clip: NPC_KINDS.dance.clips[0] });
+  if (!cvs.length || !c) return;
+  const f = c.frames[Math.floor((performance.now() / 1000) * c.fps) % npcLoopLen(c)],
+    J = (j) => {
+      const i = c.ix[j];
+      return i == null ? null : [f[3 * i] - c.cx, f[3 * i + 2]];
+    };
+  for (const cv of cvs) {
+    const dpr = window.devicePixelRatio || 1,
+      w = cv.clientWidth,
+      h = cv.clientHeight;
+    if (!w || !h) continue;
+    if (cv.width !== Math.round(w * dpr)) cv.width = Math.round(w * dpr);
+    if (cv.height !== Math.round(h * dpr)) cv.height = Math.round(h * dpr);
+    const g = cv.getContext('2d'),
+      k = (h * dpr) / 2000, // (2 m tall fits)
+      X = (p) => (w * dpr) / 2 - p[0] * k,
+      Y = (p) => h * dpr - 40 * k - p[1] * k;
+    g.clearRect(0, 0, cv.width, cv.height);
+    g.strokeStyle = g.fillStyle = getComputedStyle(cv).color;
+    g.lineWidth = 1.3 * dpr;
+    g.lineCap = g.lineJoin = 'round';
+    g.beginPath();
+    for (const [a, b] of npcEdges(c)) {
+      const p = J(a),
+        q = J(b);
+      if (!p || !q || a === 'head') continue;
+      g.moveTo(X(p), Y(p));
+      g.lineTo(X(q), Y(q));
+    }
+    g.stroke();
+    const hd = J('head'),
+      cr = J('crown');
+    if (hd && cr) {
+      g.beginPath();
+      g.arc((X(hd) + X(cr)) / 2, (Y(hd) + Y(cr)) / 2, 110 * k, 0, 7);
+      g.fill();
+    }
+  }
+  npcFigKick();
 }
 /** the dance plays: redraw when the frame changes (30 a second), only while a dancer is shown */
 function npcKick() {
@@ -812,6 +882,45 @@ async function delCab(i) {
   renderCabTabs();
   drawChart();
   refreshLegend();
+}
+/** Delete / Backspace in System mode: the picked cabinets (the panel's and any Ctrl + clicked) out of the project,
+ *  asked once; a project keeps one cabinet */
+async function delPickedCabs() {
+  if (panSel() || npcSel()) return;
+  const ids = [...new Set(sysAllPicks().map((q) => q.cab))].filter((i) => proj.cabs[i]);
+  if (!ids.length) return;
+  if (ids.length >= proj.cabs.length) {
+    flash('A project keeps one cabinet.');
+    return;
+  }
+  const nm = (i) => `“${(i === proj.active ? design : proj.cabs[i]).name || 'Cabinet ' + (i + 1)}”`;
+  if (
+    !(await askOk(
+      `Remove ${ids.map(nm).join(', ')} from this project? Download the project first if you want to keep it.`,
+    ))
+  )
+    return;
+  proj.cabs[proj.active] = design;
+  const keep = proj.cabs.map((_, i) => i).filter((i) => !ids.includes(i)),
+    gone = ids.includes(proj.active),
+    act = gone ? keep[0] : proj.active;
+  proj.cabs = keep.map((i) => proj.cabs[i]);
+  proj.hist = keep.map((i) => (proj.hist || [])[i]);
+  proj.active = keep.indexOf(act);
+  design = proj.cabs[proj.active];
+  sysPicks = [];
+  if (gone) {
+    undo.length = 0;
+    redo.length = 0;
+    takeHist();
+    showCab();
+    return;
+  }
+  saveProject();
+  renderCabTabs();
+  drawChart();
+  refreshLegend();
+  sysPicksChanged();
 }
 /** the other cabinets' boards as outlines, for drawing them around the one being edited. They share its space. */
 const otherQ = new Map();
