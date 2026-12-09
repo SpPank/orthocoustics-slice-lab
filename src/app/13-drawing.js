@@ -74,7 +74,7 @@ function draw() {
       if (hl.length < 3) return;
       ctx.save();
       ctx.globalAlpha = 0.22;
-      ctx.fillStyle = woodOf(d).f;
+      ctx.fillStyle = sideC(0, d).f;
       ctx.beginPath();
       hl.forEach(([x, y], k) => (k ? ctx.lineTo(...w2s(x, y)) : ctx.moveTo(...w2s(x, y))));
       ctx.closePath();
@@ -104,7 +104,7 @@ function draw() {
     let lx = Infinity,
       ly = -Infinity,
       rx = -Infinity;
-    for (const q of o.quads) {
+    for (const [k, q] of o.quads.entries()) {
       ctx.beginPath();
       q.forEach((v, i) => {
         const [x, y] = w2s(v.x, v.y);
@@ -114,7 +114,7 @@ function draw() {
         ly = Math.max(ly, y);
       });
       ctx.closePath();
-      ctx.fillStyle = woodOf(o.d).f;
+      ctx.fillStyle = boardC(o.d.panels[k], o.d).f;
       ctx.fill();
       ctx.strokeStyle = C.ink;
       ctx.lineWidth = 1;
@@ -618,11 +618,11 @@ function draw() {
   if (drag && drag.kind === 'cabmove' && (drag.ax || drag.ay)) {
     ctx.save();
     ctx.globalAlpha = 0.55;
-    ctx.fillStyle = woodOf().f;
     ctx.strokeStyle = C.accent;
     ctx.setLineDash([5, 4]);
     for (const p of design.panels) {
       if (p.arc) continue;
+      ctx.fillStyle = boardC(p).f;
       ctx.beginPath();
       HG.panelQuad(p, design.t).forEach((v, k) =>
         k ? ctx.lineTo(...w2s(v.x + drag.ax, v.y + drag.ay)) : ctx.moveTo(...w2s(v.x + drag.ax, v.y + drag.ay)),
@@ -2619,8 +2619,7 @@ function drawTube(tb, drawing) {
 /** the boards: each one's outline (cut for its drivers and round ports), ply lines, selection and end rings, and the
  *  length / name labels. The side view and the flat views (on their own boards) both draw with it. */
 function drawBoards() {
-  // panels
-  const mat = woodOf();
+  // panels (each in its paint, or the cabinet's wood)
   // (a board set into a rabbet or dado is drawn over the one it sits in, so that one shows the step or groove)
   const inset = (p) => {
       const c = HG.cutOf(p.id);
@@ -2629,6 +2628,7 @@ function drawBoards() {
     order = design.panels.slice().sort((a, b) => inset(a) - inset(b));
   for (const p of order) {
     if (!flatView() && cornerLike(p)) continue; // (a corner board: the true section shows where the slice cuts it)
+    const mat = boardC(p);
     const q = HG.withRabbets(p.id, HG.panelOutline(p, design.t)); // (a rabbet's step in it)
     if (!atSlice(p)) {
       // (a part-width board the side view's slice misses: its outline only, a wireframe)
@@ -2674,7 +2674,7 @@ function drawBoards() {
     }
     ctx.fillStyle = mat.f;
     ctx.fill();
-    if (design.material !== 'mdf' && !design.color && view.k * design.t > 14) {
+    if (design.material !== 'mdf' && !p.paint && view.k * design.t > 14) {
       // ply layers
       ctx.save();
       ctx.clip();
@@ -2743,7 +2743,8 @@ function drawBoards() {
   }
   // corner blocks, glued in the inside corners
   for (const b of HG.jointBlocks()) {
-    const p = design.panels.find((q) => q.id === b.ids[0]);
+    const p = design.panels.find((q) => q.id === b.ids[0]),
+      mat = boardC(p);
     ctx.beginPath();
     b.pts.forEach((v, i) => (i ? ctx.lineTo(...w2s(v.x, v.y)) : ctx.moveTo(...w2s(v.x, v.y))));
     ctx.closePath();

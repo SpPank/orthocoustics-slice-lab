@@ -121,22 +121,82 @@ const MICC = '#9b5de5'; // the microphone (and its volume, aim and pickup), in t
 function rgba(hex, a) {
   return `rgba(${rgbArr(hex).join(',')},${a})`;
 }
-/** a cabinet's colours: its own (d.color) or its material's. { f: the faces, e: the edges, a shade darker } */
+/** a paint's colours: { f: the faces, e: the edges, a shade darker, m: the Photo view's material } */
+function paintC(hex) {
+  return {
+    m: 'paint',
+    f: hex,
+    e:
+      '#' +
+      rgbArr(hex)
+        .map((v) =>
+          Math.round(v * 0.7)
+            .toString(16)
+            .padStart(2, '0'),
+        )
+        .join(''),
+  };
+}
+/** a cabinet's bare wood: its material's colours */
 function woodOf(d = design) {
-  if (d && d.color)
-    return {
-      f: d.color,
-      e:
-        '#' +
-        rgbArr(d.color)
-          .map((v) =>
-            Math.round(v * 0.7)
-              .toString(16)
-              .padStart(2, '0'),
-          )
-          .join(''),
-    };
-  return d && d.material === 'mdf' ? { f: C.mdf, e: C['mdf-edge'] } : { f: C.birch, e: C['birch-edge'] };
+  foldPaint(d);
+  return d && d.material === 'mdf'
+    ? { m: 'mdf', f: C.mdf, e: C['mdf-edge'] }
+    : { m: 'birch', f: C.birch, e: C['birch-edge'] };
+}
+/** (an older file's one cabinet colour, d.color: every board painted it) */
+function foldPaint(d) {
+  if (!d || !d.color) return;
+  for (const p of d.panels || []) if (!p.fabric) p.paint = d.color;
+  for (const s of [...(d.slats || []), ...(d.arcs || [])]) s.paint = d.color;
+  d.sidePaint = [d.color, d.color];
+  delete d.color;
+}
+/** a board's colours: its paint (p.paint), else its cabinet's wood */
+function boardC(p, d = design) {
+  if (p && p.arc != null) p = ((d && d.arcs) || []).find((g) => g.id === p.arc) || p; // (a curved board's: its arc's)
+  return p && p.paint ? paintC(p.paint) : woodOf(d);
+}
+/** a side panel's (k 0 or 1: board -1 or -2) */
+function sideC(k, d = design) {
+  const w = woodOf(d),
+    c = d && d.sidePaint && d.sidePaint[k];
+  return c ? paintC(c) : w;
+}
+/** a 3-D part's colours by its key: 'panel:id', 'arc:id', 'side:a' / 'side:b', 'slat:id' */
+function keyC(key, d = design) {
+  const [k, id] = String(key).split(':');
+  if (k === 'side') return sideC(id === 'b' ? 1 : 0, d);
+  if (k === 'panel')
+    return boardC(
+      (d.panels || []).find((p) => p.id === +id),
+      d,
+    );
+  if (k === 'arc')
+    return boardC(
+      (d.panels || []).find((p) => String(p.arc) === id),
+      d,
+    );
+  if (k === 'slat')
+    return boardC(
+      (d.slats || []).find((s) => s.id === +id),
+      d,
+    );
+  return woodOf(d);
+}
+/** the colours most of a cabinet's boards have (a whole-cabinet shape drawn in one colour) */
+function mainC(d = design) {
+  const w = woodOf(d),
+    n = new Map();
+  for (const c of [
+    ...((d && d.panels) || []).filter((p) => !p.fabric).map((p) => boardC(p, d).m === 'paint' && boardC(p, d).f),
+    ...((d && d.sidePaint) || [0, 0]),
+  ])
+    n.set(c || '', (n.get(c || '') || 0) + 1);
+  let best = '',
+    m = -1;
+  for (const [c, k] of n) if (k > m) ((best = c), (m = k));
+  return best ? paintC(best) : w;
 }
 /** a colour '#rgb' or '#rrggbb' as [r, g, b], 0 to 255 */
 function rgbArr(hex) {

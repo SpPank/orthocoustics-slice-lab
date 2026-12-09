@@ -366,6 +366,36 @@ function tSlider(id, tNow) {
     i = S.findIndex((v) => v[0] === nearT(tNow, S));
   return `<div class="sl"><label for="${id}">Thickness</label><div class="rw"><input type="range" id="${id}" min="0" max="${S.length - 1}" step="1" value="${i}"><span class="tks">${S.map((v) => `<b>${v[1]}</b>`).join('')}</span></div><span class="tval" id="${id}_v">${fmtL(S[i][0], isIn() ? 3 : 1)}</span><span class="u"></span></div>`;
 }
+/** a Paint row: its colour (the wood's when bare) and × back to the bare wood */
+function paintRow(id, paint) {
+  return `<div class="grid2"><label>Paint <span class="colrow"><input type="color" id="${id}" value="${paint || woodOf().f}">${paint ? `<button id="${id}X" title="Bare wood">×</button>` : ''}</span></label></div>`;
+}
+/** set(v): the colour picked on paintRow(id), or undefined for bare wood */
+function bindPaint(id, set) {
+  $(id).onchange = (e) => {
+    commit();
+    set(e.target.value);
+    changed();
+  };
+  if ($(id + 'X'))
+    $(id + 'X').onclick = () => {
+      commit();
+      set(undefined);
+      changed();
+    };
+}
+/** every board of the cabinet painted c (undefined: all bare wood) */
+function paintAll(c) {
+  for (const q of [
+    ...design.panels.filter((p) => !p.fabric && p.arc == null),
+    ...(design.slats || []),
+    ...(design.arcs || []),
+  ])
+    if (c) q.paint = c;
+    else delete q.paint;
+  if (c) design.sidePaint = [c, c];
+  else delete design.sidePaint;
+}
 /** set(t): the thickness picked on tSlider(id) (the cabinet's own thickness: no setting of the part's own) */
 function bindT(id, set) {
   const S = stockT(),
@@ -1312,7 +1342,14 @@ function objectInsp() {
         deg = (v) => (Math.atan(v || 0) * 180) / Math.PI;
       el.innerHTML = `<h3>Side ${k + 1}</h3>
         ${sliderRow('slSx', 'Angle, top', deg(g[0]), -45, 45, 0.5, true)}
-        ${sliderRow('slSy', 'Angle, front', deg(g[1]), -45, 45, 0.5, true)}`;
+        ${sliderRow('slSy', 'Angle, front', deg(g[1]), -45, 45, 0.5, true)}
+        ${paintRow('sdPaint', (design.sidePaint || [])[k])}`;
+      bindPaint('sdPaint', (c) => {
+        const sp = (design.sidePaint || [0, 0]).slice(0, 2);
+        sp[k] = c || 0;
+        if (sp[0] || sp[1]) design.sidePaint = sp;
+        else delete design.sidePaint;
+      });
       bindSlider('slSx', (v) => setSideSlope(k, 'x', Math.tan((v * Math.PI) / 180)), true);
       bindSlider('slSy', (v) => setSideSlope(k, 'y', Math.tan((v * Math.PI) / 180)), true);
       return;
@@ -1342,8 +1379,10 @@ function objectInsp() {
         ${sliderRow('slTw', 'Tilt', (Math.atan(p.tw || 0) * 180) / Math.PI, -45, 45, 0.5, true)}
         ${sliderRow('slMx', 'Move left / right', mx, mx - span, mx + span, gridStep())}
         ${sliderRow('slMy', 'Move down / up', my, my - span, my + span, gridStep())}
-        ${tSlider('pTs', tNow)}`;
+        ${tSlider('pTs', tNow)}
+        ${p.fabric ? '' : paintRow('pPaint', p.paint)}`;
     el.innerHTML = h;
+    if ($('pPaint')) bindPaint('pPaint', (c) => (c ? (p.paint = c) : delete p.paint));
     $('pRole').value = p.role || '';
     $('growFrom').value = design.growFrom || 'start';
     $('pRole').onchange = (e) => {
@@ -1456,7 +1495,9 @@ function objectInsp() {
       ${sliderRow('slX0', 'Front', s.x0, cb.x0, cb.x1, gridStep())}
       ${sliderRow('slX1', 'Back', s.x1, cb.x0, cb.x1, gridStep())}
       ${sliderRow('slY0', 'Bottom', s.y0, cb.y0, cb.y1, gridStep())}
-      ${sliderRow('slY1', 'Top', s.y1, cb.y0, cb.y1, gridStep())}`;
+      ${sliderRow('slY1', 'Top', s.y1, cb.y0, cb.y1, gridStep())}
+      ${paintRow('stPaint', s.paint)}`;
+    bindPaint('stPaint', (c) => (c ? (s.paint = c) : delete s.paint));
     bindSlider('slZ', (v) => (s.z = r1(clamp(v, 0, design.W))));
     bindT('slT', (v) => (s.t = v));
     // (a shaped one's corners on that edge go with it)
@@ -1484,9 +1525,11 @@ function objectInsp() {
         ${G.c ? sliderRow('slArcR', 'Radius', G.c.r, Math.max(chord / 2 + 1, 10), Math.max(chord * 3, G.c.r * 2), gridStep()) : ''}
         <div class="grid2"><label>Thickness (blank = ${fmtL(design.t, isIn() ? 3 : 1)}) ${numIn('arcT', g.t ? toU(g.t) : '')}</label>
           <label>Role <select id="arcRole"><option value="">Auto</option>${HG.ROLES.map((r) => `<option value="${r}">${cap(r)}</option>`).join('')}</select></label></div>
+        ${paintRow('arcPaint', g.paint)}
         <div class="row"><button id="arcFlip">Bend the other way</button><button id="arcStraight">Make it straight</button></div>
         <div class="note">Drag the square end handles to move its ends, the round handle to bend it, or the board itself to move it. It's simulated as ${Math.max(1, arcPts(g).length - 1)} short straight pieces.</div>`;
     el.innerHTML = h;
+    bindPaint('arcPaint', (c) => (c ? (g.paint = c) : delete g.paint));
     $('arcRole').value = g.role || '';
     $('arcRole').onchange = (e) => {
       commit();
@@ -1524,7 +1567,15 @@ function objectInsp() {
     };
     $('arcStraight').onclick = () => {
       commit();
-      design.panels.push({ id: nid(), x1: g.a.x, y1: g.a.y, x2: g.b.x, y2: g.b.y, t: g.t });
+      design.panels.push({
+        id: nid(),
+        x1: g.a.x,
+        y1: g.a.y,
+        x2: g.b.x,
+        y2: g.b.y,
+        t: g.t,
+        ...(g.paint ? { paint: g.paint } : {}),
+      });
       design.arcs = design.arcs.filter((q) => q.id !== g.id);
       sel = [];
       changed();
@@ -1964,7 +2015,7 @@ function cabinetInsp() {
         <label>Name <input type="text" id="dsName" value="${esc(design.name)}"></label>
         <label title="What the cabinet is: where it goes in the stack (then its frequency, then its size)">Type <select id="dsType"><option value="">—</option>${['sub', 'kick', 'full', 'mid', 'horn', 'infrasub'].map((k) => `<option value="${k}">${CAB_TYPES.find((t) => t[0] === k)[1]}</option>`).join('')}</select></label>
         <label>Material <select id="dsMat"><option value="birch">Baltic birch</option><option value="mdf">MDF</option></select></label>
-        <label>Color <span class="colrow"><input type="color" id="dsCol" value="${woodOf().f}">${design.color ? '<button id="dsColX" title="Back to the wood colour">×</button>' : ''}</span></label>
+        <label title="Paints every board; each board's own Paint can change it after">Paint <span class="colrow"><input type="color" id="dsCol" value="${mainC().f}">${mainC().m === 'paint' ? '<button id="dsColX" title="Bare wood">×</button>' : ''}</span></label>
         <label>Board thickness <select id="dsT">${(() => {
           const S = stockT(),
             off = !S.some((v) => Math.abs(v[0] - design.t) < 0.05);
@@ -2029,11 +2080,11 @@ function cabinetInsp() {
     });
   on('dsName', (t) => (design.name = t.value || 'Untitled'));
   on('dsT', (t) => (design.t = +t.value));
-  on('dsCol', (t) => (design.color = t.value));
+  on('dsCol', (t) => paintAll(t.value));
   if ($('dsColX'))
     $('dsColX').onclick = () => {
       commit();
-      delete design.color;
+      paintAll();
       changed();
     };
   on('dsMat', (t) => {

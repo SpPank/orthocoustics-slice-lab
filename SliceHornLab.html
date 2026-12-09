@@ -8783,7 +8783,7 @@ body[data-mode="system"] .cut3d {
         place: o.place || 0, // (which copy of its cabinet)
         nopick: !!o.nopick,
         nofit: !!o.nofit,
-        mat: o.mat || '', // (what it's made of, for the photo view: '' wood, 'metal', 'cone', 'horn')
+        mat: o.mat || '', // (what it's made of, for the photo view: 'birch', 'mdf', 'paint', 'metal', 'cone', 'horn')
         t,
         l,
         tb,
@@ -13084,22 +13084,82 @@ const MICC = '#9b5de5'; // the microphone (and its volume, aim and pickup), in t
 function rgba(hex, a) {
   return `rgba(${rgbArr(hex).join(',')},${a})`;
 }
-/** a cabinet's colours: its own (d.color) or its material's. { f: the faces, e: the edges, a shade darker } */
+/** a paint's colours: { f: the faces, e: the edges, a shade darker, m: the Photo view's material } */
+function paintC(hex) {
+  return {
+    m: 'paint',
+    f: hex,
+    e:
+      '#' +
+      rgbArr(hex)
+        .map((v) =>
+          Math.round(v * 0.7)
+            .toString(16)
+            .padStart(2, '0'),
+        )
+        .join(''),
+  };
+}
+/** a cabinet's bare wood: its material's colours */
 function woodOf(d = design) {
-  if (d && d.color)
-    return {
-      f: d.color,
-      e:
-        '#' +
-        rgbArr(d.color)
-          .map((v) =>
-            Math.round(v * 0.7)
-              .toString(16)
-              .padStart(2, '0'),
-          )
-          .join(''),
-    };
-  return d && d.material === 'mdf' ? { f: C.mdf, e: C['mdf-edge'] } : { f: C.birch, e: C['birch-edge'] };
+  foldPaint(d);
+  return d && d.material === 'mdf'
+    ? { m: 'mdf', f: C.mdf, e: C['mdf-edge'] }
+    : { m: 'birch', f: C.birch, e: C['birch-edge'] };
+}
+/** (an older file's one cabinet colour, d.color: every board painted it) */
+function foldPaint(d) {
+  if (!d || !d.color) return;
+  for (const p of d.panels || []) if (!p.fabric) p.paint = d.color;
+  for (const s of [...(d.slats || []), ...(d.arcs || [])]) s.paint = d.color;
+  d.sidePaint = [d.color, d.color];
+  delete d.color;
+}
+/** a board's colours: its paint (p.paint), else its cabinet's wood */
+function boardC(p, d = design) {
+  if (p && p.arc != null) p = ((d && d.arcs) || []).find((g) => g.id === p.arc) || p; // (a curved board's: its arc's)
+  return p && p.paint ? paintC(p.paint) : woodOf(d);
+}
+/** a side panel's (k 0 or 1: board -1 or -2) */
+function sideC(k, d = design) {
+  const w = woodOf(d),
+    c = d && d.sidePaint && d.sidePaint[k];
+  return c ? paintC(c) : w;
+}
+/** a 3-D part's colours by its key: 'panel:id', 'arc:id', 'side:a' / 'side:b', 'slat:id' */
+function keyC(key, d = design) {
+  const [k, id] = String(key).split(':');
+  if (k === 'side') return sideC(id === 'b' ? 1 : 0, d);
+  if (k === 'panel')
+    return boardC(
+      (d.panels || []).find((p) => p.id === +id),
+      d,
+    );
+  if (k === 'arc')
+    return boardC(
+      (d.panels || []).find((p) => String(p.arc) === id),
+      d,
+    );
+  if (k === 'slat')
+    return boardC(
+      (d.slats || []).find((s) => s.id === +id),
+      d,
+    );
+  return woodOf(d);
+}
+/** the colours most of a cabinet's boards have (a whole-cabinet shape drawn in one colour) */
+function mainC(d = design) {
+  const w = woodOf(d),
+    n = new Map();
+  for (const c of [
+    ...((d && d.panels) || []).filter((p) => !p.fabric).map((p) => boardC(p, d).m === 'paint' && boardC(p, d).f),
+    ...((d && d.sidePaint) || [0, 0]),
+  ])
+    n.set(c || '', (n.get(c || '') || 0) + 1);
+  let best = '',
+    m = -1;
+  for (const [c, k] of n) if (k > m) ((best = c), (m = k));
+  return best ? paintC(best) : w;
 }
 /** a colour '#rgb' or '#rrggbb' as [r, g, b], 0 to 255 */
 function rgbArr(hex) {
@@ -19251,7 +19311,7 @@ function draw() {
       if (hl.length < 3) return;
       ctx.save();
       ctx.globalAlpha = 0.22;
-      ctx.fillStyle = woodOf(d).f;
+      ctx.fillStyle = sideC(0, d).f;
       ctx.beginPath();
       hl.forEach(([x, y], k) => (k ? ctx.lineTo(...w2s(x, y)) : ctx.moveTo(...w2s(x, y))));
       ctx.closePath();
@@ -19281,7 +19341,7 @@ function draw() {
     let lx = Infinity,
       ly = -Infinity,
       rx = -Infinity;
-    for (const q of o.quads) {
+    for (const [k, q] of o.quads.entries()) {
       ctx.beginPath();
       q.forEach((v, i) => {
         const [x, y] = w2s(v.x, v.y);
@@ -19291,7 +19351,7 @@ function draw() {
         ly = Math.max(ly, y);
       });
       ctx.closePath();
-      ctx.fillStyle = woodOf(o.d).f;
+      ctx.fillStyle = boardC(o.d.panels[k], o.d).f;
       ctx.fill();
       ctx.strokeStyle = C.ink;
       ctx.lineWidth = 1;
@@ -19795,11 +19855,11 @@ function draw() {
   if (drag && drag.kind === 'cabmove' && (drag.ax || drag.ay)) {
     ctx.save();
     ctx.globalAlpha = 0.55;
-    ctx.fillStyle = woodOf().f;
     ctx.strokeStyle = C.accent;
     ctx.setLineDash([5, 4]);
     for (const p of design.panels) {
       if (p.arc) continue;
+      ctx.fillStyle = boardC(p).f;
       ctx.beginPath();
       HG.panelQuad(p, design.t).forEach((v, k) =>
         k ? ctx.lineTo(...w2s(v.x + drag.ax, v.y + drag.ay)) : ctx.moveTo(...w2s(v.x + drag.ax, v.y + drag.ay)),
@@ -21796,8 +21856,7 @@ function drawTube(tb, drawing) {
 /** the boards: each one's outline (cut for its drivers and round ports), ply lines, selection and end rings, and the
  *  length / name labels. The side view and the flat views (on their own boards) both draw with it. */
 function drawBoards() {
-  // panels
-  const mat = woodOf();
+  // panels (each in its paint, or the cabinet's wood)
   // (a board set into a rabbet or dado is drawn over the one it sits in, so that one shows the step or groove)
   const inset = (p) => {
       const c = HG.cutOf(p.id);
@@ -21806,6 +21865,7 @@ function drawBoards() {
     order = design.panels.slice().sort((a, b) => inset(a) - inset(b));
   for (const p of order) {
     if (!flatView() && cornerLike(p)) continue; // (a corner board: the true section shows where the slice cuts it)
+    const mat = boardC(p);
     const q = HG.withRabbets(p.id, HG.panelOutline(p, design.t)); // (a rabbet's step in it)
     if (!atSlice(p)) {
       // (a part-width board the side view's slice misses: its outline only, a wireframe)
@@ -21851,7 +21911,7 @@ function drawBoards() {
     }
     ctx.fillStyle = mat.f;
     ctx.fill();
-    if (design.material !== 'mdf' && !design.color && view.k * design.t > 14) {
+    if (design.material !== 'mdf' && !p.paint && view.k * design.t > 14) {
       // ply layers
       ctx.save();
       ctx.clip();
@@ -21920,7 +21980,8 @@ function drawBoards() {
   }
   // corner blocks, glued in the inside corners
   for (const b of HG.jointBlocks()) {
-    const p = design.panels.find((q) => q.id === b.ids[0]);
+    const p = design.panels.find((q) => q.id === b.ids[0]),
+      mat = boardC(p);
     ctx.beginPath();
     b.pts.forEach((v, i) => (i ? ctx.lineTo(...w2s(v.x, v.y)) : ctx.moveTo(...w2s(v.x, v.y))));
     ctx.closePath();
@@ -26874,6 +26935,36 @@ function tSlider(id, tNow) {
     i = S.findIndex((v) => v[0] === nearT(tNow, S));
   return `<div class="sl"><label for="${id}">Thickness</label><div class="rw"><input type="range" id="${id}" min="0" max="${S.length - 1}" step="1" value="${i}"><span class="tks">${S.map((v) => `<b>${v[1]}</b>`).join('')}</span></div><span class="tval" id="${id}_v">${fmtL(S[i][0], isIn() ? 3 : 1)}</span><span class="u"></span></div>`;
 }
+/** a Paint row: its colour (the wood's when bare) and × back to the bare wood */
+function paintRow(id, paint) {
+  return `<div class="grid2"><label>Paint <span class="colrow"><input type="color" id="${id}" value="${paint || woodOf().f}">${paint ? `<button id="${id}X" title="Bare wood">×</button>` : ''}</span></label></div>`;
+}
+/** set(v): the colour picked on paintRow(id), or undefined for bare wood */
+function bindPaint(id, set) {
+  $(id).onchange = (e) => {
+    commit();
+    set(e.target.value);
+    changed();
+  };
+  if ($(id + 'X'))
+    $(id + 'X').onclick = () => {
+      commit();
+      set(undefined);
+      changed();
+    };
+}
+/** every board of the cabinet painted c (undefined: all bare wood) */
+function paintAll(c) {
+  for (const q of [
+    ...design.panels.filter((p) => !p.fabric && p.arc == null),
+    ...(design.slats || []),
+    ...(design.arcs || []),
+  ])
+    if (c) q.paint = c;
+    else delete q.paint;
+  if (c) design.sidePaint = [c, c];
+  else delete design.sidePaint;
+}
 /** set(t): the thickness picked on tSlider(id) (the cabinet's own thickness: no setting of the part's own) */
 function bindT(id, set) {
   const S = stockT(),
@@ -27820,7 +27911,14 @@ function objectInsp() {
         deg = (v) => (Math.atan(v || 0) * 180) / Math.PI;
       el.innerHTML = `<h3>Side ${k + 1}</h3>
         ${sliderRow('slSx', 'Angle, top', deg(g[0]), -45, 45, 0.5, true)}
-        ${sliderRow('slSy', 'Angle, front', deg(g[1]), -45, 45, 0.5, true)}`;
+        ${sliderRow('slSy', 'Angle, front', deg(g[1]), -45, 45, 0.5, true)}
+        ${paintRow('sdPaint', (design.sidePaint || [])[k])}`;
+      bindPaint('sdPaint', (c) => {
+        const sp = (design.sidePaint || [0, 0]).slice(0, 2);
+        sp[k] = c || 0;
+        if (sp[0] || sp[1]) design.sidePaint = sp;
+        else delete design.sidePaint;
+      });
       bindSlider('slSx', (v) => setSideSlope(k, 'x', Math.tan((v * Math.PI) / 180)), true);
       bindSlider('slSy', (v) => setSideSlope(k, 'y', Math.tan((v * Math.PI) / 180)), true);
       return;
@@ -27850,8 +27948,10 @@ function objectInsp() {
         ${sliderRow('slTw', 'Tilt', (Math.atan(p.tw || 0) * 180) / Math.PI, -45, 45, 0.5, true)}
         ${sliderRow('slMx', 'Move left / right', mx, mx - span, mx + span, gridStep())}
         ${sliderRow('slMy', 'Move down / up', my, my - span, my + span, gridStep())}
-        ${tSlider('pTs', tNow)}`;
+        ${tSlider('pTs', tNow)}
+        ${p.fabric ? '' : paintRow('pPaint', p.paint)}`;
     el.innerHTML = h;
+    if ($('pPaint')) bindPaint('pPaint', (c) => (c ? (p.paint = c) : delete p.paint));
     $('pRole').value = p.role || '';
     $('growFrom').value = design.growFrom || 'start';
     $('pRole').onchange = (e) => {
@@ -27964,7 +28064,9 @@ function objectInsp() {
       ${sliderRow('slX0', 'Front', s.x0, cb.x0, cb.x1, gridStep())}
       ${sliderRow('slX1', 'Back', s.x1, cb.x0, cb.x1, gridStep())}
       ${sliderRow('slY0', 'Bottom', s.y0, cb.y0, cb.y1, gridStep())}
-      ${sliderRow('slY1', 'Top', s.y1, cb.y0, cb.y1, gridStep())}`;
+      ${sliderRow('slY1', 'Top', s.y1, cb.y0, cb.y1, gridStep())}
+      ${paintRow('stPaint', s.paint)}`;
+    bindPaint('stPaint', (c) => (c ? (s.paint = c) : delete s.paint));
     bindSlider('slZ', (v) => (s.z = r1(clamp(v, 0, design.W))));
     bindT('slT', (v) => (s.t = v));
     // (a shaped one's corners on that edge go with it)
@@ -27992,9 +28094,11 @@ function objectInsp() {
         ${G.c ? sliderRow('slArcR', 'Radius', G.c.r, Math.max(chord / 2 + 1, 10), Math.max(chord * 3, G.c.r * 2), gridStep()) : ''}
         <div class="grid2"><label>Thickness (blank = ${fmtL(design.t, isIn() ? 3 : 1)}) ${numIn('arcT', g.t ? toU(g.t) : '')}</label>
           <label>Role <select id="arcRole"><option value="">Auto</option>${HG.ROLES.map((r) => `<option value="${r}">${cap(r)}</option>`).join('')}</select></label></div>
+        ${paintRow('arcPaint', g.paint)}
         <div class="row"><button id="arcFlip">Bend the other way</button><button id="arcStraight">Make it straight</button></div>
         <div class="note">Drag the square end handles to move its ends, the round handle to bend it, or the board itself to move it. It's simulated as ${Math.max(1, arcPts(g).length - 1)} short straight pieces.</div>`;
     el.innerHTML = h;
+    bindPaint('arcPaint', (c) => (c ? (g.paint = c) : delete g.paint));
     $('arcRole').value = g.role || '';
     $('arcRole').onchange = (e) => {
       commit();
@@ -28032,7 +28136,15 @@ function objectInsp() {
     };
     $('arcStraight').onclick = () => {
       commit();
-      design.panels.push({ id: nid(), x1: g.a.x, y1: g.a.y, x2: g.b.x, y2: g.b.y, t: g.t });
+      design.panels.push({
+        id: nid(),
+        x1: g.a.x,
+        y1: g.a.y,
+        x2: g.b.x,
+        y2: g.b.y,
+        t: g.t,
+        ...(g.paint ? { paint: g.paint } : {}),
+      });
       design.arcs = design.arcs.filter((q) => q.id !== g.id);
       sel = [];
       changed();
@@ -28472,7 +28584,7 @@ function cabinetInsp() {
         <label>Name <input type="text" id="dsName" value="${esc(design.name)}"></label>
         <label title="What the cabinet is: where it goes in the stack (then its frequency, then its size)">Type <select id="dsType"><option value="">—</option>${['sub', 'kick', 'full', 'mid', 'horn', 'infrasub'].map((k) => `<option value="${k}">${CAB_TYPES.find((t) => t[0] === k)[1]}</option>`).join('')}</select></label>
         <label>Material <select id="dsMat"><option value="birch">Baltic birch</option><option value="mdf">MDF</option></select></label>
-        <label>Color <span class="colrow"><input type="color" id="dsCol" value="${woodOf().f}">${design.color ? '<button id="dsColX" title="Back to the wood colour">×</button>' : ''}</span></label>
+        <label title="Paints every board; each board's own Paint can change it after">Paint <span class="colrow"><input type="color" id="dsCol" value="${mainC().f}">${mainC().m === 'paint' ? '<button id="dsColX" title="Bare wood">×</button>' : ''}</span></label>
         <label>Board thickness <select id="dsT">${(() => {
           const S = stockT(),
             off = !S.some((v) => Math.abs(v[0] - design.t) < 0.05);
@@ -28537,11 +28649,11 @@ function cabinetInsp() {
     });
   on('dsName', (t) => (design.name = t.value || 'Untitled'));
   on('dsT', (t) => (design.t = +t.value));
-  on('dsCol', (t) => (design.color = t.value));
+  on('dsCol', (t) => paintAll(t.value));
   if ($('dsColX'))
     $('dsColX').onclick = () => {
       commit();
-      delete design.color;
+      paintAll();
       changed();
     };
   on('dsMat', (t) => {
@@ -31120,8 +31232,8 @@ function scene3dOnce() {
     t = design.t,
     objs = [];
   if (!C.birch) readColors(); // (a 3-D redraw can come before start-up has read the theme's colours)
-  const wood = col01(woodOf().f),
-    edge = col01(woodOf().e);
+  // (each board in its paint, or the cabinet's wood: c3(boardC(p)))
+  const c3 = (m) => ({ color: col01(m.f), edge: col01(m.e), mat: m.m });
   const dark = rgbArr(C.bg).reduce((a, q) => a + q, 0) < 380;
   const drvBody = dark ? [0.46, 0.47, 0.5] : [0.3, 0.31, 0.33],
     drvCone = dark ? [0.2, 0.2, 0.22] : [0.13, 0.13, 0.14],
@@ -31384,8 +31496,8 @@ function scene3dOnce() {
       objs.push({
         key: p.arc ? 'arc:' + p.arc : 'panel:' + p.id,
         mesh,
-        color: p.fabric ? col01(C.muted) : wood,
-        edge,
+        ...c3(boardC(p)),
+        ...(p.fabric ? { color: col01(C.muted), mat: '' } : {}),
         ...(p.fabric ? { alpha: 0.25 } : {}),
         sel: p.arc ? isSel('arc', p.arc) : isSel('panel', p.id),
       });
@@ -31405,8 +31517,7 @@ function scene3dOnce() {
           zRange(p)[0] + o,
           zRange(p)[1] + o,
         ),
-        color: wood,
-        edge,
+        ...c3(boardC(p)),
         sel: isSel('panel', p.id),
         strip: !!b.strip,
       });
@@ -31633,8 +31744,7 @@ function scene3dOnce() {
               x0 + o,
               x1 + o,
             ),
-            color: wood,
-            edge,
+            ...c3(sideC(id === -2 ? 1 : 0)),
             alpha: 1,
             nopick: true,
             sel: isSel('panel', id), // (selected in a flat view, where it is a board: -1 or -2)
@@ -31962,9 +32072,19 @@ function scene3dOnce() {
     // (otherMeshes) as long as nothing of its own changes; where it stands across the room and its copies are added
     // after, by moving them (place, below)
     // (its own material's colours, not the selected cabinet's)
-    const owood = col01(woodOf(o.d).f),
-      oedge = col01(woodOf(o.d).e),
-      ck = JSON.stringify([o.d.panels, o.d.drivers, o.d.tubes, o.d.W, o.d.t, o.d.material, o.d.color, W, owood, oedge]),
+    const owood = col01(mainC(o.d).f),
+      oedge = col01(mainC(o.d).e),
+      ck = JSON.stringify([
+        o.d.panels,
+        o.d.drivers,
+        o.d.tubes,
+        o.d.W,
+        o.d.t,
+        o.d.material,
+        o.d.sidePaint,
+        W,
+        woodOf(o.d),
+      ]),
       kept = otherMeshes.get(o.i);
     if (kept && kept.key === ck) {
       objs.push(...kept.objs.map((x) => ({ ...x })));
@@ -32009,8 +32129,7 @@ function scene3dOnce() {
         objs.push({
           key: 'other:' + o.i,
           mesh: H3.board(q, off + oc, off + w2 + oc, hs && hs.filter((h) => h.cx > off + oc && h.cx < off + oc + w2)),
-          color: owood,
-          edge: oedge,
+          ...c3(boardC(o.d.panels[k], o.d)),
           alpha: 1,
           nopick: true,
         });
@@ -32019,15 +32138,14 @@ function scene3dOnce() {
       const hl = H3.hull(all);
       if (hl.length >= 3)
         for (const oc of ocs)
-          for (const [x0, x1] of [
-            [off - t2, off],
-            [off + w2, off + w2 + t2],
+          for (const [x0, x1, sk] of [
+            [off - t2, off, 0],
+            [off + w2, off + w2 + t2, 1],
           ])
             objs.push({
               key: 'other:' + o.i,
               mesh: H3.prism(hl, x0 + oc, x1 + oc),
-              color: owood,
-              edge: oedge,
+              ...c3(sideC(sk, o.d)),
               alpha: 1,
               nopick: true,
               side: true, // (a side panel: ghosted in the System-mode side view)
@@ -32035,7 +32153,15 @@ function scene3dOnce() {
     }
     for (const g of meshes) {
       if (g.wood && g.wood.t.length)
-        objs.push({ key: 'other:' + o.i, mesh: g.wood, color: owood, edge: oedge, alpha: 1, nopick: true });
+        objs.push({
+          key: 'other:' + o.i,
+          mesh: g.wood,
+          color: owood,
+          edge: oedge,
+          mat: mainC(o.d).m,
+          alpha: 1,
+          nopick: true,
+        });
       objs.push({
         key: 'other:' + o.i,
         mesh: g.body,
@@ -32089,7 +32215,13 @@ function scene3dOnce() {
       copyOffsets3(design).flatMap((o) => across(d).map((x) => x + o)),
     );
     const s = isSel('driver', d.id);
-    if (rebate && rebate.t.length) objs.push({ key: 'driver:' + d.id, mesh: rebate, color: wood, edge, sel: s });
+    if (rebate && rebate.t.length)
+      objs.push({
+        key: 'driver:' + d.id,
+        mesh: rebate,
+        ...c3(boardC(d.mount && design.panels.find((q) => q.id === d.mount.pid))),
+        sel: s,
+      });
     objs.push({ key: 'driver:' + d.id, mesh: body, color: drvBody, edge: drvEdge, sel: s, mat: 'frame' });
     // (the horn: the shade of its flare inside, of which it is one piece)
     if (horn && horn.t.length)
@@ -32117,7 +32249,7 @@ function scene3dOnce() {
           [mesh.l, 3],
         ])
           for (let i = 0; i < arr.length; i += st) arr[i] += o;
-      objs.push({ key: 'slat:' + s.id, mesh, color: wood, edge, sel: isSel('slat', s.id) });
+      objs.push({ key: 'slat:' + s.id, mesh, ...c3(boardC(s)), sel: isSel('slat', s.id) });
     }
   // round ports: each tube a pipe, its wall turned about its axis
   for (const tb of design.tubes || []) {
@@ -32586,7 +32718,7 @@ function sync3dNow() {
     design.W,
     design.t,
     design.material,
-    design.color,
+    design.sidePaint,
     sel,
     UI.mode3d,
     UI.sides,
@@ -41922,7 +42054,7 @@ function drawFlat() {
   for (const b of boards)
     if ((!viewCrossing(fv, b.p) && !viewCrossing(across, b.p)) || (viewCrossing(fv, b.p) && !atSlice(b.p))) {
       // (and those across the view the slice misses: wireframes; what lies within the slice's thickness: drawSlab)
-      rect(b, null, woodOf().e);
+      rect(b, null, boardC(b.p).e);
     }
   drawSlats();
   // the air, as the side view colours it, over the boards seen flat (as the side view's air shows through its side
@@ -43484,7 +43616,6 @@ function drawSlab() {
     flatOn = fv ? design.panels.filter((p) => !p.arc && viewCrossing(across, p)) : [],
     facing = flatOn.length ? flatOn.reduce((a, p) => (near(p) > near(a) ? p : a)) : null,
     skip = (key) => (!fv ? key.startsWith('side:') : !!facing && key === 'panel:' + facing.id),
-    wood = woodOf().f,
     mix = (a, f) => {
       const p = rgbArr(a),
         q = rgbArr(C.bg);
@@ -43513,7 +43644,7 @@ function drawSlab() {
           : mix(C.ink, 0.28)
         : kind === 'tube'
           ? mix(C.driver, 0.55)
-          : rgba(wood, 0.3);
+          : rgba(keyC(o.key).f, 0.3);
     ctx.fill('nonzero');
   }
   ctx.restore();
@@ -43590,7 +43721,7 @@ function sectionCuts() {
       design.tilt,
       design.turn,
       design.material,
-      design.color,
+      design.sidePaint,
     ]);
   if (!secMemo || secMemo.key !== key) {
     // (the drawing can be painted at start-up, before the 3-D part is ready: then nothing, and no memo)
@@ -43625,9 +43756,7 @@ function drawSection() {
   } catch (e) {
     return console.warn('section', e);
   }
-  const wood = woodOf().f,
-    edge = woodOf().e,
-    woodEdges = [];
+  const woodEdges = [];
   ctx.save();
   for (const c of cuts) {
     const [kind, id] = c.key.split(':'),
@@ -43662,7 +43791,7 @@ function drawSection() {
             : mix(C.ink, 0.28)
           : kind === 'tube'
             ? mix(C.driver, 0.55)
-            : wood;
+            : keyC(c.key).f;
     // the sheets (a basket, a surround): lines in the part's colour
     path(false);
     ctx.strokeStyle = on ? C.accent : col;
@@ -43674,7 +43803,7 @@ function drawSection() {
     ctx.fill('evenodd');
     const stroke = () => {
       path(true);
-      ctx.strokeStyle = on ? C.accent : part ? (c.part === 'cone' ? C.driver : rgba(C.ink, 0.75)) : edge;
+      ctx.strokeStyle = on ? C.accent : part ? (c.part === 'cone' ? C.driver : rgba(C.ink, 0.75)) : keyC(c.key).e;
       ctx.lineWidth = on ? 2 : 1;
       ctx.stroke();
     };
@@ -43701,7 +43830,7 @@ function drawSection() {
       ctx.beginPath();
       ctx.moveTo(...w2s(...a));
       ctx.lineTo(...w2s(...b));
-      ctx.strokeStyle = wood;
+      ctx.strokeStyle = keyC(c.key).f;
       ctx.lineWidth = 2.5;
       ctx.stroke();
     }
@@ -44004,7 +44133,7 @@ function drawSlats(onlySel) {
       [a, b] = w2s(r.u0, r.v1),
       [c, d] = w2s(r.u1, r.v0);
     ctx.setLineDash(fv || onlySel ? [] : [5, 4]);
-    ctx.strokeStyle = on ? C.accent : woodOf().e;
+    ctx.strokeStyle = on ? C.accent : boardC(s).e;
     ctx.lineWidth = on ? 2 : 1.2;
     if (!fv && s.poly) {
       // (a shaped one: its outline)
@@ -45638,7 +45767,8 @@ function sysFv() {
 }
 /** what changes the picture: every cabinet, where it stands, and the side it is seen from */
 function sysSceneKey() {
-  const cab = (d) => d && [d.panels, d.drivers, d.tubes, d.W, d.t, placeKey(d), d.hidden, d.views, d.material, d.color];
+  const cab = (d) =>
+    d && [d.panels, d.drivers, d.tubes, d.W, d.t, placeKey(d), d.hidden, d.views, d.material, d.sidePaint];
   return JSON.stringify([proj.active, cab(design), proj.cabs.map(cab), room && room.side, sysMicKey()]);
 }
 /** a side seen from: each of across (U), up (V) and toward the viewer (D) as factors on a 3-D mesh point (across the
@@ -45995,11 +46125,11 @@ function sysIsPicked(cab, place) {
     const pk = pickedPlace(design);
     if (pk == null || pk === place) return true;
   }
-  return sysPicks.some((q) => q.cab === cab && (q.place == null || q.place === place));
+  return (sysPicks || []).some((q) => q.cab === cab && (q.place == null || q.place === place));
 }
 /** every pick, the panel's first: [{ cab, place }] */
 function sysAllPicks() {
-  return [{ cab: proj.active, place: pickedPlace(design) }, ...sysPicks];
+  return [{ cab: proj.active, place: pickedPlace(design) }, ...(sysPicks || [])];
 }
 /** Ctrl + click on copy `place` of cabinet `cab` (place null: a cabinet without copies, or its whole row): picked
  *  if it wasn't, else let go (the panel's own let go: the next pick becomes the panel's) */
@@ -47623,8 +47753,11 @@ var PHD = null, // the GPU device and pipelines (false: no WebGPU)
   phRaf = 0,
   phBlasMemo = new WeakMap(); // a solid's triangles → its BVH
 const PH_MAX = 1024;
-// what the drivers and ports are made of: [linear albedo, roughness, metal]; the wood is the cabinet's own colour
+// what everything is made of: [linear albedo, roughness, metal, kind (1 birch: its plies on the edges, a grain on the
+// faces; 2 MDF: its edges darker and rougher)]; a painted board is its paint's colour, satin
 const PH_MAT = {
+  birch: [[0.72, 0.56, 0.34], 0.55, 0, 1], // (sanded Baltic birch, #dcc39a)
+  mdf: [[0.42, 0.27, 0.15], 0.6, 0, 2], // (bare MDF, #ad8c6a)
   frame: [[0.03, 0.03, 0.032], 0.35, 0], // (a black powder-coated basket and magnet)
   cone: [[0.02, 0.02, 0.022], 0.75, 0], // (paper)
   horn: [[0.03, 0.03, 0.033], 0.45, 0], // (moulded plastic)
@@ -47854,6 +47987,53 @@ function phBlas(t) {
   phBlasMemo.set(t, b);
   return b;
 }
+/** a board's layers, from its solid's triangles t: dir (the way through it: its broadest faces' normal), d0 (one face,
+ *  along dir), ply (a ply's thickness; 0 for a thick block or a curved board, where none are drawn) */
+var phGrainMemo = new WeakMap();
+function phGrain(t) {
+  let g = phGrainMemo.get(t);
+  if (g) return g;
+  const n = (t.length / 18) | 0,
+    tri = (i) => [0, 6, 12].map((j) => [t[i * 18 + j], t[i * 18 + j + 1], t[i * 18 + j + 2]]);
+  let best = null,
+    bestA = 0;
+  const acc = [0, 0, 0];
+  // (the normals, each weighted by its triangle's area, all turned to the side of the largest)
+  const nrm = [];
+  for (let i = 0; i < n; i++) {
+    const [a, b, c] = tri(i),
+      u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+      v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
+      x = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]],
+      A = Math.hypot(...x);
+    if (A < 1e-9) continue;
+    nrm.push([x[0] / A, x[1] / A, x[2] / A, A]);
+    if (A > bestA) ((bestA = A), (best = nrm[nrm.length - 1]));
+  }
+  if (best)
+    for (const q of nrm) {
+      const d = q[0] * best[0] + q[1] * best[1] + q[2] * best[2];
+      if (Math.abs(d) < 0.9) continue; // (only the faces parallel to the broadest)
+      const s = d < 0 ? -q[3] : q[3];
+      acc[0] += q[0] * s;
+      acc[1] += q[1] * s;
+      acc[2] += q[2] * s;
+    }
+  const L = Math.hypot(...acc) || 1,
+    dir = best ? acc.map((v) => v / L) : [0, 0, 1];
+  let lo = Infinity,
+    hi = -Infinity;
+  for (let i = 0; i < t.length; i += 6) {
+    const p = t[i] * dir[0] + t[i + 1] * dir[1] + t[i + 2] * dir[2];
+    lo = Math.min(lo, p);
+    hi = Math.max(hi, p);
+  }
+  const T = hi - lo,
+    plies = Math.max(3, 2 * Math.round((T / 1.4 - 1) / 2) + 1); // (an odd count, about 1.4 mm each: 18 mm is 13)
+  g = { dir, d0: lo, ply: T > 0.5 && T < 40 ? T / plies : 0 };
+  phGrainMemo.set(t, g);
+  return g;
+}
 const PH_GPU = () => GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST;
 function phBuf(P, name, data) {
   const dev = P.dev,
@@ -47878,7 +48058,7 @@ function phScene(P, objs) {
     nor = new Float32Array(Math.max(1, nt) * 12),
     F = new Float32Array(Math.max(1, nn) * 8),
     U = new Uint32Array(F.buffer),
-    mats = new Float32Array(Math.max(1, list.length) * 8);
+    mats = new Float32Array(Math.max(1, list.length) * 12);
   let tb = 0,
     nb = 0;
   P.list = list.map((o, i) => {
@@ -47891,8 +48071,22 @@ function phScene(P, objs) {
       U[q + 3] += U[q + 7] ? tb : nb;
     }
     const pm = PH_MAT[o.mat],
-      alb = pm ? pm[0] : o.color.slice(0, 3).map((c) => Math.pow(c, 2.2));
-    mats.set([...alb, pm ? pm[1] : 0.5, pm ? pm[2] : 0, 0, 0, 0], i * 8);
+      alb = pm ? pm[0] : o.color.slice(0, 3).map((c) => Math.pow(c, 2.2)),
+      kind = (pm && pm[3]) || 0,
+      g = kind ? phGrain(o.t) : null;
+    mats.set(
+      [
+        ...alb,
+        pm ? pm[1] : o.mat === 'paint' ? 0.4 : 0.5,
+        pm ? pm[2] : 0,
+        kind,
+        g ? g.ply : 0,
+        g ? g.d0 : 0,
+        ...(g ? g.dir : [0, 0, 1]),
+        i * 7.31, // (each board's grain its own)
+      ],
+      i * 12,
+    );
     const s = { o, root: nb, box: Array.from(b.F.subarray(0, 8)) };
     tb += b.n;
     nb += b.count;
@@ -48082,7 +48276,7 @@ const PH_WGSL =
 struct Node { mn: vec3f, a: u32, mx: vec3f, n: u32 };
 struct Tri { v0: vec4f, e1: vec4f, e2: vec4f };
 struct Inst { inv: mat4x4f, mdl: mat4x4f, root: u32, mi: u32, p0: u32, p1: u32 };
-struct Mat { c: vec4f, k: vec4f };
+struct Mat { c: vec4f, k: vec4f, g: vec4f };
 struct Hit { t: f32, tri: u32, inst: i32, b: vec2f };
 @group(0) @binding(0) var<uniform> uu: U;
 @group(0) @binding(1) var<storage, read> tris: array<Tri>;
@@ -48098,6 +48292,16 @@ fn hash(x: u32) -> u32 {
   var v = x * 747796405u + 2891336453u;
   v = ((v >> ((v >> 28u) + 4u)) ^ v) * 277803737u;
   return (v >> 22u) ^ v;
+}
+fn h2(p: vec2f) -> f32 {
+  return f32(hash(u32(i32(p.x) + 4096) * 1973u + u32(i32(p.y) + 4096) * 9277u)) / 4294967295.0;
+}
+// (value noise: smooth, 0 to 1)
+fn vn(p: vec2f) -> f32 {
+  let i = floor(p);
+  let f = fract(p);
+  let u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h2(i), h2(i + vec2f(1.0, 0.0)), u.x), mix(h2(i + vec2f(0.0, 1.0)), h2(i + vec2f(1.0, 1.0)), u.x), u.y);
 }
 fn rnd() -> f32 {
   seed = hash(seed);
@@ -48267,8 +48471,39 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     if (dot(ng, rd) > 0.0) { ng = -ng; }
     if (dot(ns, ng) < 0.0) { ns = -ns; }
     let m = mats[I.mi];
-    let alb = m.c.rgb;
-    let a = max(m.c.w * m.c.w, 0.002);
+    var alb = m.c.rgb;
+    var rgh = m.c.w;
+    if (m.k.y > 0.5) {
+      // bare wood: where on the board (its own frame), how deep into it from one face (s), its face or an edge
+      let po = (I.inv * vec4f(ro + rd * h.t, 1.0)).xyz;
+      let td = m.g.xyz;
+      let edge = abs(dot(normalize(cross(tr.e1.xyz, tr.e2.xyz)), td)) < 0.5;
+      if (m.k.y < 1.5) {
+        if (edge && m.k.z > 0.0) {
+          // birch plywood's edge: its plies, a thin dark glue line between, every other one end grain (darker)
+          let f = (dot(po, td) - m.k.w) / m.k.z;
+          let fr = fract(f);
+          alb *= select(1.0, 0.8, (i32(floor(f)) & 1) == 1);
+          alb *= select(1.0, 0.5, fr < 0.07 || fr > 0.93);
+          rgh = 0.8;
+        } else if (!edge) {
+          // its face veneer: a soft grain along the board
+          var gd = cross(td, vec3f(1.0, 0.0, 0.0));
+          if (length(gd) < 0.3) { gd = cross(td, vec3f(0.0, 0.0, 1.0)); }
+          gd = normalize(gd);
+          let u = dot(po, gd) + m.g.w * 53.0;
+          let v = dot(po, cross(td, gd)) + m.g.w * 17.0;
+          let n = vn(vec2f(u * 0.004, v * 0.09)) * 0.6 + vn(vec2f(u * 0.012, v * 0.45)) * 0.4;
+          alb *= 0.9 + 0.2 * n;
+          alb *= mix(1.0, 0.9, smoothstep(0.62, 0.85, vn(vec2f(u * 0.002, v * 0.03 + 9.0))));
+        }
+      } else if (edge) {
+        // MDF's edge: its fibres open, darker and rougher than the pressed faces
+        alb *= 0.8;
+        rgh = 0.85;
+      }
+    }
+    let a = max(rgh * rgh, 0.002);
     let metal = m.k.x;
     let V = -rd;
     let nv = max(dot(ns, V), 1e-4);

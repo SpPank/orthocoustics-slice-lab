@@ -385,7 +385,7 @@ function drawFlat() {
   for (const b of boards)
     if ((!viewCrossing(fv, b.p) && !viewCrossing(across, b.p)) || (viewCrossing(fv, b.p) && !atSlice(b.p))) {
       // (and those across the view the slice misses: wireframes; what lies within the slice's thickness: drawSlab)
-      rect(b, null, woodOf().e);
+      rect(b, null, boardC(b.p).e);
     }
   drawSlats();
   // the air, as the side view colours it, over the boards seen flat (as the side view's air shows through its side
@@ -1947,7 +1947,6 @@ function drawSlab() {
     flatOn = fv ? design.panels.filter((p) => !p.arc && viewCrossing(across, p)) : [],
     facing = flatOn.length ? flatOn.reduce((a, p) => (near(p) > near(a) ? p : a)) : null,
     skip = (key) => (!fv ? key.startsWith('side:') : !!facing && key === 'panel:' + facing.id),
-    wood = woodOf().f,
     mix = (a, f) => {
       const p = rgbArr(a),
         q = rgbArr(C.bg);
@@ -1976,7 +1975,7 @@ function drawSlab() {
           : mix(C.ink, 0.28)
         : kind === 'tube'
           ? mix(C.driver, 0.55)
-          : rgba(wood, 0.3);
+          : rgba(keyC(o.key).f, 0.3);
     ctx.fill('nonzero');
   }
   ctx.restore();
@@ -2053,7 +2052,7 @@ function sectionCuts() {
       design.tilt,
       design.turn,
       design.material,
-      design.color,
+      design.sidePaint,
     ]);
   if (!secMemo || secMemo.key !== key) {
     // (the drawing can be painted at start-up, before the 3-D part is ready: then nothing, and no memo)
@@ -2088,9 +2087,7 @@ function drawSection() {
   } catch (e) {
     return console.warn('section', e);
   }
-  const wood = woodOf().f,
-    edge = woodOf().e,
-    woodEdges = [];
+  const woodEdges = [];
   ctx.save();
   for (const c of cuts) {
     const [kind, id] = c.key.split(':'),
@@ -2125,7 +2122,7 @@ function drawSection() {
             : mix(C.ink, 0.28)
           : kind === 'tube'
             ? mix(C.driver, 0.55)
-            : wood;
+            : keyC(c.key).f;
     // the sheets (a basket, a surround): lines in the part's colour
     path(false);
     ctx.strokeStyle = on ? C.accent : col;
@@ -2137,7 +2134,7 @@ function drawSection() {
     ctx.fill('evenodd');
     const stroke = () => {
       path(true);
-      ctx.strokeStyle = on ? C.accent : part ? (c.part === 'cone' ? C.driver : rgba(C.ink, 0.75)) : edge;
+      ctx.strokeStyle = on ? C.accent : part ? (c.part === 'cone' ? C.driver : rgba(C.ink, 0.75)) : keyC(c.key).e;
       ctx.lineWidth = on ? 2 : 1;
       ctx.stroke();
     };
@@ -2164,7 +2161,7 @@ function drawSection() {
       ctx.beginPath();
       ctx.moveTo(...w2s(...a));
       ctx.lineTo(...w2s(...b));
-      ctx.strokeStyle = wood;
+      ctx.strokeStyle = keyC(c.key).f;
       ctx.lineWidth = 2.5;
       ctx.stroke();
     }
@@ -2467,7 +2464,7 @@ function drawSlats(onlySel) {
       [a, b] = w2s(r.u0, r.v1),
       [c, d] = w2s(r.u1, r.v0);
     ctx.setLineDash(fv || onlySel ? [] : [5, 4]);
-    ctx.strokeStyle = on ? C.accent : woodOf().e;
+    ctx.strokeStyle = on ? C.accent : boardC(s).e;
     ctx.lineWidth = on ? 2 : 1.2;
     if (!fv && s.poly) {
       // (a shaped one: its outline)

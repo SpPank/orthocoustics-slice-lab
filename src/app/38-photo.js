@@ -10,8 +10,11 @@ var PHD = null, // the GPU device and pipelines (false: no WebGPU)
   phRaf = 0,
   phBlasMemo = new WeakMap(); // a solid's triangles → its BVH
 const PH_MAX = 1024;
-// what the drivers and ports are made of: [linear albedo, roughness, metal]; the wood is the cabinet's own colour
+// what everything is made of: [linear albedo, roughness, metal, kind (1 birch: its plies on the edges, a grain on the
+// faces; 2 MDF: its edges darker and rougher)]; a painted board is its paint's colour, satin
 const PH_MAT = {
+  birch: [[0.72, 0.56, 0.34], 0.55, 0, 1], // (sanded Baltic birch, #dcc39a)
+  mdf: [[0.42, 0.27, 0.15], 0.6, 0, 2], // (bare MDF, #ad8c6a)
   frame: [[0.03, 0.03, 0.032], 0.35, 0], // (a black powder-coated basket and magnet)
   cone: [[0.02, 0.02, 0.022], 0.75, 0], // (paper)
   horn: [[0.03, 0.03, 0.033], 0.45, 0], // (moulded plastic)
@@ -241,6 +244,53 @@ function phBlas(t) {
   phBlasMemo.set(t, b);
   return b;
 }
+/** a board's layers, from its solid's triangles t: dir (the way through it: its broadest faces' normal), d0 (one face,
+ *  along dir), ply (a ply's thickness; 0 for a thick block or a curved board, where none are drawn) */
+var phGrainMemo = new WeakMap();
+function phGrain(t) {
+  let g = phGrainMemo.get(t);
+  if (g) return g;
+  const n = (t.length / 18) | 0,
+    tri = (i) => [0, 6, 12].map((j) => [t[i * 18 + j], t[i * 18 + j + 1], t[i * 18 + j + 2]]);
+  let best = null,
+    bestA = 0;
+  const acc = [0, 0, 0];
+  // (the normals, each weighted by its triangle's area, all turned to the side of the largest)
+  const nrm = [];
+  for (let i = 0; i < n; i++) {
+    const [a, b, c] = tri(i),
+      u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
+      v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]],
+      x = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]],
+      A = Math.hypot(...x);
+    if (A < 1e-9) continue;
+    nrm.push([x[0] / A, x[1] / A, x[2] / A, A]);
+    if (A > bestA) ((bestA = A), (best = nrm[nrm.length - 1]));
+  }
+  if (best)
+    for (const q of nrm) {
+      const d = q[0] * best[0] + q[1] * best[1] + q[2] * best[2];
+      if (Math.abs(d) < 0.9) continue; // (only the faces parallel to the broadest)
+      const s = d < 0 ? -q[3] : q[3];
+      acc[0] += q[0] * s;
+      acc[1] += q[1] * s;
+      acc[2] += q[2] * s;
+    }
+  const L = Math.hypot(...acc) || 1,
+    dir = best ? acc.map((v) => v / L) : [0, 0, 1];
+  let lo = Infinity,
+    hi = -Infinity;
+  for (let i = 0; i < t.length; i += 6) {
+    const p = t[i] * dir[0] + t[i + 1] * dir[1] + t[i + 2] * dir[2];
+    lo = Math.min(lo, p);
+    hi = Math.max(hi, p);
+  }
+  const T = hi - lo,
+    plies = Math.max(3, 2 * Math.round((T / 1.4 - 1) / 2) + 1); // (an odd count, about 1.4 mm each: 18 mm is 13)
+  g = { dir, d0: lo, ply: T > 0.5 && T < 40 ? T / plies : 0 };
+  phGrainMemo.set(t, g);
+  return g;
+}
 const PH_GPU = () => GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST;
 function phBuf(P, name, data) {
   const dev = P.dev,
@@ -265,7 +315,7 @@ function phScene(P, objs) {
     nor = new Float32Array(Math.max(1, nt) * 12),
     F = new Float32Array(Math.max(1, nn) * 8),
     U = new Uint32Array(F.buffer),
-    mats = new Float32Array(Math.max(1, list.length) * 8);
+    mats = new Float32Array(Math.max(1, list.length) * 12);
   let tb = 0,
     nb = 0;
   P.list = list.map((o, i) => {
@@ -278,8 +328,22 @@ function phScene(P, objs) {
       U[q + 3] += U[q + 7] ? tb : nb;
     }
     const pm = PH_MAT[o.mat],
-      alb = pm ? pm[0] : o.color.slice(0, 3).map((c) => Math.pow(c, 2.2));
-    mats.set([...alb, pm ? pm[1] : 0.5, pm ? pm[2] : 0, 0, 0, 0], i * 8);
+      alb = pm ? pm[0] : o.color.slice(0, 3).map((c) => Math.pow(c, 2.2)),
+      kind = (pm && pm[3]) || 0,
+      g = kind ? phGrain(o.t) : null;
+    mats.set(
+      [
+        ...alb,
+        pm ? pm[1] : o.mat === 'paint' ? 0.4 : 0.5,
+        pm ? pm[2] : 0,
+        kind,
+        g ? g.ply : 0,
+        g ? g.d0 : 0,
+        ...(g ? g.dir : [0, 0, 1]),
+        i * 7.31, // (each board's grain its own)
+      ],
+      i * 12,
+    );
     const s = { o, root: nb, box: Array.from(b.F.subarray(0, 8)) };
     tb += b.n;
     nb += b.count;
@@ -469,7 +533,7 @@ const PH_WGSL =
 struct Node { mn: vec3f, a: u32, mx: vec3f, n: u32 };
 struct Tri { v0: vec4f, e1: vec4f, e2: vec4f };
 struct Inst { inv: mat4x4f, mdl: mat4x4f, root: u32, mi: u32, p0: u32, p1: u32 };
-struct Mat { c: vec4f, k: vec4f };
+struct Mat { c: vec4f, k: vec4f, g: vec4f };
 struct Hit { t: f32, tri: u32, inst: i32, b: vec2f };
 @group(0) @binding(0) var<uniform> uu: U;
 @group(0) @binding(1) var<storage, read> tris: array<Tri>;
@@ -485,6 +549,16 @@ fn hash(x: u32) -> u32 {
   var v = x * 747796405u + 2891336453u;
   v = ((v >> ((v >> 28u) + 4u)) ^ v) * 277803737u;
   return (v >> 22u) ^ v;
+}
+fn h2(p: vec2f) -> f32 {
+  return f32(hash(u32(i32(p.x) + 4096) * 1973u + u32(i32(p.y) + 4096) * 9277u)) / 4294967295.0;
+}
+// (value noise: smooth, 0 to 1)
+fn vn(p: vec2f) -> f32 {
+  let i = floor(p);
+  let f = fract(p);
+  let u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h2(i), h2(i + vec2f(1.0, 0.0)), u.x), mix(h2(i + vec2f(0.0, 1.0)), h2(i + vec2f(1.0, 1.0)), u.x), u.y);
 }
 fn rnd() -> f32 {
   seed = hash(seed);
@@ -654,8 +728,39 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     if (dot(ng, rd) > 0.0) { ng = -ng; }
     if (dot(ns, ng) < 0.0) { ns = -ns; }
     let m = mats[I.mi];
-    let alb = m.c.rgb;
-    let a = max(m.c.w * m.c.w, 0.002);
+    var alb = m.c.rgb;
+    var rgh = m.c.w;
+    if (m.k.y > 0.5) {
+      // bare wood: where on the board (its own frame), how deep into it from one face (s), its face or an edge
+      let po = (I.inv * vec4f(ro + rd * h.t, 1.0)).xyz;
+      let td = m.g.xyz;
+      let edge = abs(dot(normalize(cross(tr.e1.xyz, tr.e2.xyz)), td)) < 0.5;
+      if (m.k.y < 1.5) {
+        if (edge && m.k.z > 0.0) {
+          // birch plywood's edge: its plies, a thin dark glue line between, every other one end grain (darker)
+          let f = (dot(po, td) - m.k.w) / m.k.z;
+          let fr = fract(f);
+          alb *= select(1.0, 0.8, (i32(floor(f)) & 1) == 1);
+          alb *= select(1.0, 0.5, fr < 0.07 || fr > 0.93);
+          rgh = 0.8;
+        } else if (!edge) {
+          // its face veneer: a soft grain along the board
+          var gd = cross(td, vec3f(1.0, 0.0, 0.0));
+          if (length(gd) < 0.3) { gd = cross(td, vec3f(0.0, 0.0, 1.0)); }
+          gd = normalize(gd);
+          let u = dot(po, gd) + m.g.w * 53.0;
+          let v = dot(po, cross(td, gd)) + m.g.w * 17.0;
+          let n = vn(vec2f(u * 0.004, v * 0.09)) * 0.6 + vn(vec2f(u * 0.012, v * 0.45)) * 0.4;
+          alb *= 0.9 + 0.2 * n;
+          alb *= mix(1.0, 0.9, smoothstep(0.62, 0.85, vn(vec2f(u * 0.002, v * 0.03 + 9.0))));
+        }
+      } else if (edge) {
+        // MDF's edge: its fibres open, darker and rougher than the pressed faces
+        alb *= 0.8;
+        rgh = 0.85;
+      }
+    }
+    let a = max(rgh * rgh, 0.002);
     let metal = m.k.x;
     let V = -rd;
     let nv = max(dot(ns, V), 1e-4);

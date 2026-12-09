@@ -779,7 +779,7 @@
         place: o.place || 0, // (which copy of its cabinet)
         nopick: !!o.nopick,
         nofit: !!o.nofit,
-        mat: o.mat || '', // (what it's made of, for the photo view: '' wood, 'metal', 'cone', 'horn')
+        mat: o.mat || '', // (what it's made of, for the photo view: 'birch', 'mdf', 'paint', 'metal', 'cone', 'horn')
         t,
         l,
         tb,

@@ -1211,8 +1211,8 @@ function scene3dOnce() {
     t = design.t,
     objs = [];
   if (!C.birch) readColors(); // (a 3-D redraw can come before start-up has read the theme's colours)
-  const wood = col01(woodOf().f),
-    edge = col01(woodOf().e);
+  // (each board in its paint, or the cabinet's wood: c3(boardC(p)))
+  const c3 = (m) => ({ color: col01(m.f), edge: col01(m.e), mat: m.m });
   const dark = rgbArr(C.bg).reduce((a, q) => a + q, 0) < 380;
   const drvBody = dark ? [0.46, 0.47, 0.5] : [0.3, 0.31, 0.33],
     drvCone = dark ? [0.2, 0.2, 0.22] : [0.13, 0.13, 0.14],
@@ -1475,8 +1475,8 @@ function scene3dOnce() {
       objs.push({
         key: p.arc ? 'arc:' + p.arc : 'panel:' + p.id,
         mesh,
-        color: p.fabric ? col01(C.muted) : wood,
-        edge,
+        ...c3(boardC(p)),
+        ...(p.fabric ? { color: col01(C.muted), mat: '' } : {}),
         ...(p.fabric ? { alpha: 0.25 } : {}),
         sel: p.arc ? isSel('arc', p.arc) : isSel('panel', p.id),
       });
@@ -1496,8 +1496,7 @@ function scene3dOnce() {
           zRange(p)[0] + o,
           zRange(p)[1] + o,
         ),
-        color: wood,
-        edge,
+        ...c3(boardC(p)),
         sel: isSel('panel', p.id),
         strip: !!b.strip,
       });
@@ -1724,8 +1723,7 @@ function scene3dOnce() {
               x0 + o,
               x1 + o,
             ),
-            color: wood,
-            edge,
+            ...c3(sideC(id === -2 ? 1 : 0)),
             alpha: 1,
             nopick: true,
             sel: isSel('panel', id), // (selected in a flat view, where it is a board: -1 or -2)
@@ -2053,9 +2051,19 @@ function scene3dOnce() {
     // (otherMeshes) as long as nothing of its own changes; where it stands across the room and its copies are added
     // after, by moving them (place, below)
     // (its own material's colours, not the selected cabinet's)
-    const owood = col01(woodOf(o.d).f),
-      oedge = col01(woodOf(o.d).e),
-      ck = JSON.stringify([o.d.panels, o.d.drivers, o.d.tubes, o.d.W, o.d.t, o.d.material, o.d.color, W, owood, oedge]),
+    const owood = col01(mainC(o.d).f),
+      oedge = col01(mainC(o.d).e),
+      ck = JSON.stringify([
+        o.d.panels,
+        o.d.drivers,
+        o.d.tubes,
+        o.d.W,
+        o.d.t,
+        o.d.material,
+        o.d.sidePaint,
+        W,
+        woodOf(o.d),
+      ]),
       kept = otherMeshes.get(o.i);
     if (kept && kept.key === ck) {
       objs.push(...kept.objs.map((x) => ({ ...x })));
@@ -2100,8 +2108,7 @@ function scene3dOnce() {
         objs.push({
           key: 'other:' + o.i,
           mesh: H3.board(q, off + oc, off + w2 + oc, hs && hs.filter((h) => h.cx > off + oc && h.cx < off + oc + w2)),
-          color: owood,
-          edge: oedge,
+          ...c3(boardC(o.d.panels[k], o.d)),
           alpha: 1,
           nopick: true,
         });
@@ -2110,15 +2117,14 @@ function scene3dOnce() {
       const hl = H3.hull(all);
       if (hl.length >= 3)
         for (const oc of ocs)
-          for (const [x0, x1] of [
-            [off - t2, off],
-            [off + w2, off + w2 + t2],
+          for (const [x0, x1, sk] of [
+            [off - t2, off, 0],
+            [off + w2, off + w2 + t2, 1],
           ])
             objs.push({
               key: 'other:' + o.i,
               mesh: H3.prism(hl, x0 + oc, x1 + oc),
-              color: owood,
-              edge: oedge,
+              ...c3(sideC(sk, o.d)),
               alpha: 1,
               nopick: true,
               side: true, // (a side panel: ghosted in the System-mode side view)
@@ -2126,7 +2132,15 @@ function scene3dOnce() {
     }
     for (const g of meshes) {
       if (g.wood && g.wood.t.length)
-        objs.push({ key: 'other:' + o.i, mesh: g.wood, color: owood, edge: oedge, alpha: 1, nopick: true });
+        objs.push({
+          key: 'other:' + o.i,
+          mesh: g.wood,
+          color: owood,
+          edge: oedge,
+          mat: mainC(o.d).m,
+          alpha: 1,
+          nopick: true,
+        });
       objs.push({
         key: 'other:' + o.i,
         mesh: g.body,
@@ -2180,7 +2194,13 @@ function scene3dOnce() {
       copyOffsets3(design).flatMap((o) => across(d).map((x) => x + o)),
     );
     const s = isSel('driver', d.id);
-    if (rebate && rebate.t.length) objs.push({ key: 'driver:' + d.id, mesh: rebate, color: wood, edge, sel: s });
+    if (rebate && rebate.t.length)
+      objs.push({
+        key: 'driver:' + d.id,
+        mesh: rebate,
+        ...c3(boardC(d.mount && design.panels.find((q) => q.id === d.mount.pid))),
+        sel: s,
+      });
     objs.push({ key: 'driver:' + d.id, mesh: body, color: drvBody, edge: drvEdge, sel: s, mat: 'frame' });
     // (the horn: the shade of its flare inside, of which it is one piece)
     if (horn && horn.t.length)
@@ -2208,7 +2228,7 @@ function scene3dOnce() {
           [mesh.l, 3],
         ])
           for (let i = 0; i < arr.length; i += st) arr[i] += o;
-      objs.push({ key: 'slat:' + s.id, mesh, color: wood, edge, sel: isSel('slat', s.id) });
+      objs.push({ key: 'slat:' + s.id, mesh, ...c3(boardC(s)), sel: isSel('slat', s.id) });
     }
   // round ports: each tube a pipe, its wall turned about its axis
   for (const tb of design.tubes || []) {
@@ -2677,7 +2697,7 @@ function sync3dNow() {
     design.W,
     design.t,
     design.material,
-    design.color,
+    design.sidePaint,
     sel,
     UI.mode3d,
     UI.sides,

@@ -13,7 +13,8 @@ function sysFv() {
 }
 /** what changes the picture: every cabinet, where it stands, and the side it is seen from */
 function sysSceneKey() {
-  const cab = (d) => d && [d.panels, d.drivers, d.tubes, d.W, d.t, placeKey(d), d.hidden, d.views, d.material, d.color];
+  const cab = (d) =>
+    d && [d.panels, d.drivers, d.tubes, d.W, d.t, placeKey(d), d.hidden, d.views, d.material, d.sidePaint];
   return JSON.stringify([proj.active, cab(design), proj.cabs.map(cab), room && room.side, sysMicKey()]);
 }
 /** a side seen from: each of across (U), up (V) and toward the viewer (D) as factors on a 3-D mesh point (across the
@@ -370,11 +371,11 @@ function sysIsPicked(cab, place) {
     const pk = pickedPlace(design);
     if (pk == null || pk === place) return true;
   }
-  return sysPicks.some((q) => q.cab === cab && (q.place == null || q.place === place));
+  return (sysPicks || []).some((q) => q.cab === cab && (q.place == null || q.place === place));
 }
 /** every pick, the panel's first: [{ cab, place }] */
 function sysAllPicks() {
-  return [{ cab: proj.active, place: pickedPlace(design) }, ...sysPicks];
+  return [{ cab: proj.active, place: pickedPlace(design) }, ...(sysPicks || [])];
 }
 /** Ctrl + click on copy `place` of cabinet `cab` (place null: a cabinet without copies, or its whole row): picked
  *  if it wasn't, else let go (the panel's own let go: the next pick becomes the panel's) */
