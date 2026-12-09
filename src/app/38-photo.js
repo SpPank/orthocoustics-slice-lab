@@ -1,6 +1,6 @@
 // src/app/38-photo.js: the Photo display of a 3-D view in System mode: the scene path traced on the GPU (WebGPU
-// compute), lit by an all-white sky (an environment map of one white pixel) over a white floor that only shows the
-// shadows. Each solid (view3d.js's objects) gets its own BVH, in its own frame, kept while its triangles are the same;
+// compute), on a plain white background over a white floor that only shows the shadows, lit as a white studio (studio():
+// overhead and key softboxes, so round-overs shade). Each solid (view3d.js's objects) gets its own BVH, in its own frame, kept while its triangles are the same;
 // a BVH over the solids places them (their o.model: the physics moves the cabinets without rebuilding them). The
 // picture refines, one sample per pixel a frame, until PH_MAX, and starts again when the camera or the scene changes.
 // Shown on a canvas over the viewport's own (the pointer goes through to it, so orbiting works as ever).
@@ -303,11 +303,14 @@ function phBuf(P, name, data) {
   dev.queue.writeBuffer(P[name], 0, data);
 }
 /** the viewer's objects → the solids on the GPU (what the photo shows: no room, mic, dancers or ghosts) */
-function phScene(P, objs) {
-  P.objs = objs;
-  const list = objs.filter(
+function phList(objs) {
+  return objs.filter(
     (o) => o.alpha >= 1 && !o.nofit && !o.pending && o.t.length >= 18 && !/^(room|mic|npc)/.test(o.key),
   );
+}
+function phScene(P, objs) {
+  P.objs = objs;
+  const list = phList(objs);
   const bl = list.map((o) => phBlas(o.t)),
     nt = bl.reduce((a, b) => a + b.n, 0),
     nn = bl.reduce((a, b) => a + b.count, 0),
@@ -446,8 +449,21 @@ function phFrame(v) {
   }
   const S = v.v3.snap();
   if (S.objs !== P.objs) {
-    phScene(P, S.objs);
-    P.msig = '';
+    // (the dancers, the mic: swapped every frame, not in the photo. The solids the same: the picture goes on)
+    const list = phList(S.objs);
+    if (
+      P.list &&
+      list.length === P.list.length &&
+      list.every(
+        (o, i) => o.t === P.list[i].o.t && o.mat === P.list[i].o.mat && String(o.color) === String(P.list[i].o.color),
+      )
+    ) {
+      list.forEach((o, i) => (P.list[i].o = o));
+      P.objs = S.objs;
+    } else {
+      phScene(P, S.objs);
+      P.msig = '';
+    }
   }
   const ms = P.list.map((s) => (s.o.model ? s.o.model.join() : '')).join('|');
   if (ms !== P.msig) {
@@ -559,6 +575,17 @@ fn vn(p: vec2f) -> f32 {
   let f = fract(p);
   let u = f * f * (3.0 - 2.0 * f);
   return mix(mix(h2(i), h2(i + vec2f(1.0, 0.0)), u.x), mix(h2(i + vec2f(0.0, 1.0)), h2(i + vec2f(1.0, 1.0)), u.x), u.y);
+}
+// A white studio's light. An even white all round would light every face alike, whichever way it faced: a round-over
+// would show no shading at all. So, as a photographer's white cyclorama: dimmer low down, a broad softbox overhead, and
+// a broad key behind the camera, up and to its left (it turns with the view), each white and soft (broad lights: little
+// noise)
+fn studio(d: vec3f) -> f32 {
+  let amb = mix(0.3, 0.75, smoothstep(-0.3, 0.8, d.z));
+  let top = 0.6 * smoothstep(0.5, 0.95, d.z);
+  let k = normalize(-uu.f.xyz - 0.8 * uu.r.xyz + 0.9 * uu.u.xyz);
+  let key = 0.9 * smoothstep(0.6, 0.95, dot(d, k));
+  return amb + top + key;
 }
 fn rnd() -> f32 {
   seed = hash(seed);
@@ -713,7 +740,8 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       continue;
     }
     if (h.inst < 0) {
-      col += thr; // (the sky: one white pixel, everywhere)
+      // (the background seen straight on: plain white; the light it gives: a white studio's, studio())
+      col += thr * select(1.0, studio(rd), bounce > 0);
       break;
     }
     let I = insts[u32(h.inst)];
@@ -766,7 +794,10 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     let nv = max(dot(ns, V), 1e-4);
     let F0 = mix(vec3f(0.04), alb, metal);
     let Fv = F0 + (1.0 - F0) * pow(1.0 - nv, 5.0);
-    let ps = select(clamp(lum(Fv), 0.04, 0.9), 1.0, metal > 0.5);
+    // (the glossy bounce picked as often as it carries light against the diffuse one: on black paint, nearly always)
+    let fl = lum(Fv);
+    let dl = lum(alb) * (1.0 - fl);
+    let ps = select(clamp(fl / (fl + dl + 1e-4), 0.04, 0.96), 1.0, metal > 0.5);
     let B = onb(ns);
     var L: vec3f;
     if (rnd() < ps) {
@@ -789,7 +820,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       let r = sqrt(u1);
       L = B * vec3f(r * cos(6.2831853 * u2), r * sin(6.2831853 * u2), sqrt(1.0 - u1));
       if (dot(ng, L) <= 0.0) { break; }
-      thr *= alb * (1.0 - metal);
+      thr *= alb * (1.0 - metal) * (1.0 - Fv) / (1.0 - ps);
     }
     ro = ro + rd * h.t + ng * 0.02;
     rd = safe(normalize(L));

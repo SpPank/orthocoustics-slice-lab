@@ -30536,7 +30536,7 @@ function flatOutlines() {
  *  view's (or none) */
 /** roundCorners3, kept: it takes ~0.3 s and gives the same as long as the cabinet's own shape, its outline and what
  *  is drawn of it do; moving or copying the cabinet (System mode) changes none of that */
-var roundKept = null,
+var roundKept = new Map(), // (key -> the result: one for each cabinet built, the others' too)
   rcObjCache = null; // (each board's rounded result, by its mesh: roundCorners3)
 function roundCornersKept(objs, hl, W, t, plan) {
   const strip = { ...design };
@@ -30570,19 +30570,22 @@ function roundCornersKept(objs, hl, W, t, plan) {
   // (copies of the meshes, kept and given out: what comes after, the shaping of turned boards, changes them in place)
   const cl = (m) =>
     Object.assign(Object.create(Object.getPrototypeOf(m)), m, { t: m.t.slice(), l: m.l && m.l.slice() });
-  if (roundKept && roundKept.key === key) {
-    roundKept.meshes.forEach((m, i) => (objs[i].mesh = cl(m)));
-    objs.push(...roundKept.added.map((o) => ({ ...o, mesh: cl(o.mesh) })));
+  if (!roundKept) roundKept = new Map(); // (a 3-D build can come before this file's start-up has run)
+  const hit = roundKept.get(key);
+  if (hit) {
+    hit.meshes.forEach((m, i) => (objs[i].mesh = cl(m)));
+    objs.push(...hit.added.map((o) => ({ ...o, mesh: cl(o.mesh) })));
     return;
   }
   roundCorners3(objs, hl, W, t, plan);
   // (only when it kept the objects it was given, in order, and added after them)
-  if (objs.length >= n)
-    roundKept = {
-      key,
+  if (objs.length >= n) {
+    roundKept.set(key, {
       meshes: objs.slice(0, n).map((o) => cl(o.mesh)),
       added: objs.slice(n).map((o) => ({ ...o, mesh: cl(o.mesh) })),
-    };
+    });
+    if (roundKept.size > 8) roundKept.delete(roundKept.keys().next().value);
+  }
 }
 /** the round-over's shape near each corner (roundCorners3's corners K) for the exact surfaces (nurbs3d.js): every
  *  board's surfaces there cut to it on the GPU (mesh.zones), and its skin added to the side panel as NURBS patches,
@@ -31215,7 +31218,8 @@ function solid3dTris(base, cons, z0, z1, hs, zlim) {
 }
 /** every board, the two side panels and the drivers as meshes for the 3-D views */
 /** the other cabinets' meshes as last built: i -> {key (what they are built from), objs} */
-var otherMeshes = new Map();
+var otherMeshes = new Map(),
+  CAB_ONLY = false; // (building another cabinet's model for the scene: the cabinet alone, not placed, no room)
 function scene3d() {
   // (each cabinet's meshes built once, ONE_COPY; its copies placed at the end)
   const keep = ONE_COPY;
@@ -32067,139 +32071,52 @@ function scene3dOnce() {
     }
     return { body, cone, plug };
   };
-  for (const o of otherCabs()) {
-    // the project's other cabinets, centred on the same middle plane, with their drivers: built once and kept
-    // (otherMeshes) as long as nothing of its own changes; where it stands across the room and its copies are added
-    // after, by moving them (place, below)
-    // (its own material's colours, not the selected cabinet's)
-    const owood = col01(mainC(o.d).f),
-      oedge = col01(mainC(o.d).e),
-      ck = JSON.stringify([
-        o.d.panels,
-        o.d.drivers,
-        o.d.tubes,
-        o.d.W,
-        o.d.t,
-        o.d.material,
-        o.d.sidePaint,
-        W,
-        woodOf(o.d),
-      ]),
+  for (const o of CAB_ONLY ? [] : otherCabs()) {
+    // the project's other cabinets, each built just as this one is (its round-overs, bevels, joints, holes, drivers,
+    // slats and ports: one model for every cabinet), centred on the same middle plane; kept (otherMeshes) as long as
+    // nothing of its own changes. Where it stands across the room and its copies are added after, by moving them (place)
+    const strip = { ...o.d };
+    for (const f of ['places', 'pendingPlace', 'off', 'pans', 'turn', 'tilt', 'hidden', 'name', 'cam', 'selPlace'])
+      delete strip[f];
+    const ck = JSON.stringify([strip, W, woodOf(o.d), UI.mode3d, UI.sides, C.bg, dark]),
       kept = otherMeshes.get(o.i);
     if (kept && kept.key === ck) {
       objs.push(...kept.objs.map((x) => ({ ...x })));
       continue;
     }
-    const n0 = objs.length;
-    const off = (W - (o.d.W || W)) / 2,
-      w2 = o.d.W || W,
-      t2 = o.d.t || t,
-      all = [],
-      keep = design,
-      holes2 = new Map(),
-      meshes = [];
-    design = o.d; // driver sizes and board thickness are that cabinet's
+    const n0 = objs.length,
+      off = (W - (o.d.W || W)) / 2,
+      keepSel = sel;
+    let sub = [];
     try {
-      for (const d of o.d.drivers || []) {
-        const dm = driverDims(d.key),
-          n = Math.max(1, Math.round(d.n || 1)),
-          m = n * dm.outer <= w2 + 0.5 ? n : 1;
-        const xs = copyOffsets3(o.d).flatMap((oc) =>
-          Array.from({ length: m }, (_, i) => off + oc + (w2 * (i + 0.5)) / m),
-        );
-        if (d.mount)
-          for (const cx of xs) {
-            if (!holes2.has(d.mount.pid)) holes2.set(d.mount.pid, []);
-            holes2.get(d.mount.pid).push(holeOf(d, cx));
-          }
-        meshes.push(drvMesh(d, xs));
-      }
+      CAB_ONLY = true;
+      sel = []; // (nothing of it shown selected: the selection is this cabinet's)
+      sub = withDesign(o.d, scene3dOnce);
     } catch (e) {
-      console.warn('other cabinet drivers', e);
+      console.warn('other cabinet', e);
     } finally {
-      design = keep;
+      CAB_ONLY = false;
+      sel = keepSel;
+      try {
+        HG.computeJoints(design); // (the joints are kept per call: this cabinet's back)
+      } catch (e) {}
     }
-    const ocs = copyOffsets3(o.d);
-    o.quads.forEach((q0, k) => {
-      const q = q0.map((v) => [v.x, v.y]);
-      all.push(...q);
-      const pid = o.d.panels[k] && o.d.panels[k].id,
-        hs = holes2.get(pid);
-      for (const oc of ocs)
-        objs.push({
-          key: 'other:' + o.i,
-          mesh: H3.board(q, off + oc, off + w2 + oc, hs && hs.filter((h) => h.cx > off + oc && h.cx < off + oc + w2)),
-          ...c3(boardC(o.d.panels[k], o.d)),
-          alpha: 1,
-          nopick: true,
-        });
-    });
-    if (all.length >= 3) {
-      const hl = H3.hull(all);
-      if (hl.length >= 3)
-        for (const oc of ocs)
-          for (const [x0, x1, sk] of [
-            [off - t2, off, 0],
-            [off + w2, off + w2 + t2, 1],
-          ])
-            objs.push({
-              key: 'other:' + o.i,
-              mesh: H3.prism(hl, x0 + oc, x1 + oc),
-              ...c3(sideC(sk, o.d)),
-              alpha: 1,
-              nopick: true,
-              side: true, // (a side panel: ghosted in the System-mode side view)
-            });
-    }
-    for (const g of meshes) {
-      if (g.wood && g.wood.t.length)
-        objs.push({
-          key: 'other:' + o.i,
-          mesh: g.wood,
-          color: owood,
-          edge: oedge,
-          mat: mainC(o.d).m,
-          alpha: 1,
-          nopick: true,
-        });
+    for (const ob of sub) {
+      if (!/^(panel|arc|side|driver|tube|slat):/.test(ob.key)) continue;
+      const m = ob.mesh;
+      if (off) {
+        for (let i = 0; i < m.t.length; i += 6) m.t[i] += off;
+        for (let i = 0; i < m.l.length; i += 3) m.l[i] += off;
+        if (m.parts && H3.Nurbs) H3.Nurbs.xform(m, (p) => [p[0] + off, p[1], p[2]]);
+      }
       objs.push({
+        ...ob,
         key: 'other:' + o.i,
-        mesh: g.body,
-        color: drvBody,
-        edge: drvEdge,
-        alpha: 1,
+        alpha: ob.alpha == null ? 1 : ob.alpha,
         nopick: true,
-        mat: 'frame',
+        sel: false,
+        ...(ob.key.startsWith('side:') ? { side: true } : {}), // (a side panel: ghosted in the System-mode side view)
       });
-      if (g.horn && g.horn.t.length)
-        objs.push({
-          key: 'other:' + o.i,
-          mesh: g.horn,
-          color: drvCone,
-          edge: drvEdge,
-          alpha: 1,
-          nopick: true,
-          mat: 'horn',
-        });
-      objs.push({
-        key: 'other:' + o.i,
-        mesh: g.cone,
-        color: drvCone,
-        edge: drvEdge,
-        alpha: 1,
-        nopick: true,
-        mat: 'cone',
-      });
-      if (g.plug.t.length)
-        objs.push({
-          key: 'other:' + o.i,
-          mesh: g.plug,
-          color: drvBody,
-          edge: drvEdge,
-          alpha: 1,
-          nopick: true,
-          mat: 'metal',
-        });
     }
     otherMeshes.set(o.i, { key: ck, objs: objs.slice(n0).map((x) => ({ ...x })) });
   }
@@ -32364,6 +32281,7 @@ function scene3dOnce() {
       for (let i = objs.length - 1; i >= 0; i--) if (re.test(objs[i].key)) objs.splice(i, 1);
       objs.push(...out);
     };
+    if (CAB_ONLY) return objs; // (another cabinet's model, built for the scene: placed there)
     place(/^(panel|arc|side|driver|tube|slat):/, design, W / 2);
     if (design.hidden)
       for (const ob of objs)
@@ -32376,7 +32294,7 @@ function scene3dOnce() {
   // the room the mic hears: floor, ceiling, back wall and side walls as faint slabs (open at the front, 1.5 m past
   // the mic), and the mic itself. Across the width, the cabinets' middle plane is W / 2; + is toward the right-hand
   // wall as you face the speakers from the mic. Left out of the camera's framing so the cabinets stay in view.
-  if (micOn() && room) {
+  if (!CAB_ONLY && micOn() && room) {
     const rm = room,
       mc = proj.mic,
       sd = rm.side || 1,
@@ -32649,7 +32567,7 @@ function scene3dOnce() {
   // built about the picked cabinet's middle plane; moved here so picking another moves nothing, the camera neither).
   // New arrays: the meshes may be the ones kept for next time (otherMeshes)
   // (Cabinet mode: the cabinet's middle across at 0, the 3-D view's origin)
-  if (!SLICE_OFF) {
+  if (!SLICE_OFF && !CAB_ONLY) {
     const G = appMode() !== 'cabinet' ? ((room && room.side) || 1) * cabZ(design) - W / 2 : -W / 2;
     if (Math.abs(G) > 1e-9)
       for (const o of objs) {
@@ -32665,7 +32583,7 @@ function scene3dOnce() {
       }
   }
   // System mode: the cabinet picked (the one being looked at) outlined; the others picked by a click
-  if (appMode() !== 'cabinet')
+  if (appMode() !== 'cabinet' && !CAB_ONLY)
     for (const o of objs) {
       if (/^(panel|arc|side|driver|tube|slat):/.test(o.key)) {
         // (a copy picked on its own: only it)
@@ -47742,8 +47660,8 @@ function physSolve3(K, y) {
 
 // ==== src/app/38-photo.js
 // src/app/38-photo.js: the Photo display of a 3-D view in System mode: the scene path traced on the GPU (WebGPU
-// compute), lit by an all-white sky (an environment map of one white pixel) over a white floor that only shows the
-// shadows. Each solid (view3d.js's objects) gets its own BVH, in its own frame, kept while its triangles are the same;
+// compute), on a plain white background over a white floor that only shows the shadows, lit as a white studio (studio():
+// overhead and key softboxes, so round-overs shade). Each solid (view3d.js's objects) gets its own BVH, in its own frame, kept while its triangles are the same;
 // a BVH over the solids places them (their o.model: the physics moves the cabinets without rebuilding them). The
 // picture refines, one sample per pixel a frame, until PH_MAX, and starts again when the camera or the scene changes.
 // Shown on a canvas over the viewport's own (the pointer goes through to it, so orbiting works as ever).
@@ -48046,11 +47964,14 @@ function phBuf(P, name, data) {
   dev.queue.writeBuffer(P[name], 0, data);
 }
 /** the viewer's objects → the solids on the GPU (what the photo shows: no room, mic, dancers or ghosts) */
-function phScene(P, objs) {
-  P.objs = objs;
-  const list = objs.filter(
+function phList(objs) {
+  return objs.filter(
     (o) => o.alpha >= 1 && !o.nofit && !o.pending && o.t.length >= 18 && !/^(room|mic|npc)/.test(o.key),
   );
+}
+function phScene(P, objs) {
+  P.objs = objs;
+  const list = phList(objs);
   const bl = list.map((o) => phBlas(o.t)),
     nt = bl.reduce((a, b) => a + b.n, 0),
     nn = bl.reduce((a, b) => a + b.count, 0),
@@ -48189,8 +48110,21 @@ function phFrame(v) {
   }
   const S = v.v3.snap();
   if (S.objs !== P.objs) {
-    phScene(P, S.objs);
-    P.msig = '';
+    // (the dancers, the mic: swapped every frame, not in the photo. The solids the same: the picture goes on)
+    const list = phList(S.objs);
+    if (
+      P.list &&
+      list.length === P.list.length &&
+      list.every(
+        (o, i) => o.t === P.list[i].o.t && o.mat === P.list[i].o.mat && String(o.color) === String(P.list[i].o.color),
+      )
+    ) {
+      list.forEach((o, i) => (P.list[i].o = o));
+      P.objs = S.objs;
+    } else {
+      phScene(P, S.objs);
+      P.msig = '';
+    }
   }
   const ms = P.list.map((s) => (s.o.model ? s.o.model.join() : '')).join('|');
   if (ms !== P.msig) {
@@ -48302,6 +48236,17 @@ fn vn(p: vec2f) -> f32 {
   let f = fract(p);
   let u = f * f * (3.0 - 2.0 * f);
   return mix(mix(h2(i), h2(i + vec2f(1.0, 0.0)), u.x), mix(h2(i + vec2f(0.0, 1.0)), h2(i + vec2f(1.0, 1.0)), u.x), u.y);
+}
+// A white studio's light. An even white all round would light every face alike, whichever way it faced: a round-over
+// would show no shading at all. So, as a photographer's white cyclorama: dimmer low down, a broad softbox overhead, and
+// a broad key behind the camera, up and to its left (it turns with the view), each white and soft (broad lights: little
+// noise)
+fn studio(d: vec3f) -> f32 {
+  let amb = mix(0.3, 0.75, smoothstep(-0.3, 0.8, d.z));
+  let top = 0.6 * smoothstep(0.5, 0.95, d.z);
+  let k = normalize(-uu.f.xyz - 0.8 * uu.r.xyz + 0.9 * uu.u.xyz);
+  let key = 0.9 * smoothstep(0.6, 0.95, dot(d, k));
+  return amb + top + key;
 }
 fn rnd() -> f32 {
   seed = hash(seed);
@@ -48456,7 +48401,8 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       continue;
     }
     if (h.inst < 0) {
-      col += thr; // (the sky: one white pixel, everywhere)
+      // (the background seen straight on: plain white; the light it gives: a white studio's, studio())
+      col += thr * select(1.0, studio(rd), bounce > 0);
       break;
     }
     let I = insts[u32(h.inst)];
@@ -48509,7 +48455,10 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     let nv = max(dot(ns, V), 1e-4);
     let F0 = mix(vec3f(0.04), alb, metal);
     let Fv = F0 + (1.0 - F0) * pow(1.0 - nv, 5.0);
-    let ps = select(clamp(lum(Fv), 0.04, 0.9), 1.0, metal > 0.5);
+    // (the glossy bounce picked as often as it carries light against the diffuse one: on black paint, nearly always)
+    let fl = lum(Fv);
+    let dl = lum(alb) * (1.0 - fl);
+    let ps = select(clamp(fl / (fl + dl + 1e-4), 0.04, 0.96), 1.0, metal > 0.5);
     let B = onb(ns);
     var L: vec3f;
     if (rnd() < ps) {
@@ -48532,7 +48481,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       let r = sqrt(u1);
       L = B * vec3f(r * cos(6.2831853 * u2), r * sin(6.2831853 * u2), sqrt(1.0 - u1));
       if (dot(ng, L) <= 0.0) { break; }
-      thr *= alb * (1.0 - metal);
+      thr *= alb * (1.0 - metal) * (1.0 - Fv) / (1.0 - ps);
     }
     ro = ro + rd * h.t + ng * 0.02;
     rd = safe(normalize(L));
