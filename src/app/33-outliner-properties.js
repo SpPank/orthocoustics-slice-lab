@@ -741,7 +741,10 @@ function organizeProps() {
             path.indexOf('.') < 0 && n.some((k) => k === 'graph' || k === 'outliner') ? ' g-top' : ''
           }${path.indexOf('.') < 0 && n.includes('results') ? ' g-bottom' : ''}" data-path="${path}"${
             // (a stacked row is as tall as its open tab holds; its line dragged up caps that tab lower: UI.ptabCap)
-            (UI.ptabCap || {})[openOf(n)] ? ` style="max-height: ${UI.ptabCap[openOf(n)]}px"` : style || ''
+            // (the Graph: as tall as dragged, taller or shorter, its plot taking up the difference)
+            (UI.ptabCap || {})[openOf(n)]
+              ? ` style="${openOf(n) === 'graph' ? 'height' : 'max-height'}: ${UI.ptabCap[openOf(n)]}px"`
+              : style || ''
           }><div class="ptabs" role="tablist">${n
             .map(
               (k) =>
@@ -1058,9 +1061,15 @@ function bindProps() {
       tabK = grp && (grp.querySelector(':scope > .ptabs .ptab.on') || {}).dataset,
       mh = grp ? grp.style.maxHeight : '';
     if (!row && !grp) return; // (a stack of rows above the line: each sizes itself)
+    // (the Graph: its plot stretched or squeezed to fit; taller than it starts as, or down to half that: its tabs and
+    // the lines under it with a 290 px plot, its default)
+    const graph = !!tabK && tabK.tab === 'graph',
+      cr = graph && grp.querySelector('.chartrow'),
+      other = cr ? grp.getBoundingClientRect().height - cr.getBoundingClientRect().height : 0,
+      gMin = cr ? Math.max(other + 40, (other + 290) / 2) : 60;
     if (grp) grp.style.maxHeight = 'none';
-    const nat = grp ? grp.getBoundingClientRect().height : 0;
-    if (grp) grp.style.maxHeight = mh;
+    const nat = grp ? (graph ? Infinity : grp.getBoundingClientRect().height) : 0;
+    if (grp && !graph) grp.style.maxHeight = mh;
     const p0 = row ? e.clientX : e.clientY,
       pair = px[i] + px[i + 1];
     const start = px[i], // (every move measured from where the drag began: the line stays under the pointer)
@@ -1068,8 +1077,9 @@ function bindProps() {
         if (!row) {
           // (stacked rows: the one above the line as tall as dragged, the rows below moved down or up with it; the
           // panel scrolls)
-          px[i] = Math.max(60, Math.min(nat, start + ev.clientY - p0));
-          grp.style.maxHeight = px[i] + 'px';
+          px[i] = Math.max(gMin, Math.min(nat, start + ev.clientY - p0));
+          if (graph) grp.style.height = px[i] + 'px';
+          else grp.style.maxHeight = px[i] + 'px';
           return;
         }
         const a = Math.max(60, Math.min(pair - 60, start + ev.clientX - p0));

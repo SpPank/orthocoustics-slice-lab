@@ -1077,69 +1077,101 @@ function bindDspBar() {
 /** a legend item: a tick box that shows or hides its curve (remembered per tab) */
 const lgItem = (key, color, label) =>
   `<label class="lgk${lgHid(key) ? ' off' : ''}" title="Show or hide this curve"><input type="checkbox" data-lg="${esc(key)}" ${lgHid(key) ? '' : 'checked'}><i style="background:${color}"></i>${label}</label>`;
-/** The graph's two range sliders, thin, inside its box: along the bottom the top frequency (500 Hz to 20 kHz, every
- *  graph), up the right edge the SPL graph's top (its bottom fixed at 60 dB; 10 dB steps) */
-const F_LO = 500,
-  F_HI = 20000;
+/** The graph's two range sliders, thin, inside its box, each with two handles: along the bottom the frequencies
+ *  shown (20 Hz to 20 kHz, log, every graph), up the right edge the SPL graph's bottom and top (20 to 160 dB). Not
+ *  stepped: any value (the frequencies to 3 figures, the levels to 0.1 dB), the handles kept apart */
+const fmtHz = (f) => (f >= 1000 ? +(f / 1000).toPrecision(3) + ' kHz' : +f.toPrecision(3) + ' Hz');
+/** a two-handled slider on bar el: u0, u1 the handles (0-1 along it), vert (up the bar), set(k, u) moves handle k
+ *  (0 low, 1 high) to u; done() when the drag ends */
+function twoHandles(el, u0, u1, vert, tips, set, done) {
+  const pos = (u) => (vert ? `bottom:${u * 100}%` : `left:${u * 100}%`),
+    span = vert ? `bottom:${u0 * 100}%;height:${(u1 - u0) * 100}%` : `left:${u0 * 100}%;width:${(u1 - u0) * 100}%`;
+  el.innerHTML = `<i class="trk"></i><i class="fill" style="${span}"></i><b class="hdl" data-k="0" style="${pos(u0)}" title="${tips[0]}"></b><b class="hdl" data-k="1" style="${pos(u1)}" title="${tips[1]}"></b>`;
+  el.onpointerdown = (e) => {
+    e.preventDefault();
+    const r = el.getBoundingClientRect(),
+      at = (ev) =>
+        Math.max(0, Math.min(1, vert ? (r.bottom - ev.clientY) / r.height : (ev.clientX - r.left) / r.width)),
+      u = at(e),
+      // (the handle grabbed, or the nearer one; between two on top of each other, the way the drag goes)
+      hk = e.target.dataset && e.target.dataset.k,
+      k =
+        hk != null
+          ? +hk
+          : Math.abs(u - u0) <= Math.abs(u - u1)
+            ? u < u0
+              ? 0
+              : u > u1
+                ? 1
+                : u - u0 < u1 - u
+                  ? 0
+                  : 1
+            : 1;
+    if (hk == null) set(k, u);
+    const mv = (ev) => set(k, at(ev)),
+      up = () => {
+        window.removeEventListener('pointermove', mv);
+        window.removeEventListener('pointerup', up);
+        done();
+      };
+    window.addEventListener('pointermove', mv);
+    window.addEventListener('pointerup', up);
+  };
+}
 function renderRangeBars() {
   const fb = $('fBar'),
     db = $('dbBar');
   if (!fb) return;
-  // the top frequency: a log scale, the handle on a round value
-  const f1 = Math.max(F_LO, Math.min(F_HI, fRange()[1])),
-    fx = Math.log(f1 / F_LO) / Math.log(F_HI / F_LO);
-  fb.innerHTML = `<i class="trk"></i><i class="fill" style="width:${fx * 100}%"></i><b class="hdl" style="left:${fx * 100}%" title="Top of the graph: ${f1 >= 1000 ? +(f1 / 1000).toFixed(1) + ' kHz' : Math.round(f1) + ' Hz'} (drag, 500 Hz to 20 kHz)"></b>`;
-  fb.title = 'The graphs reach up to here: drag the dot (500 Hz to 20 kHz)';
-  fb.onpointerdown = (e) => {
-    e.preventDefault();
-    const r = fb.getBoundingClientRect(),
-      set = (x) => {
-        const u = Math.max(0, Math.min(1, (x - r.left) / r.width)),
-          f = F_LO * Math.pow(F_HI / F_LO, u),
-          k = Math.pow(10, Math.floor(Math.log10(f))),
-          nice = Math.round(f / (k / 2)) * (k / 2); // a round value: 500, 600 … 1000, 1500 …
-        design.fRange = [fRange()[0], Math.max(F_LO, Math.min(F_HI, nice))];
-        renderRangeBars();
-        drawChart();
-      };
-    set(e.clientX);
-    const mv = (ev) => set(ev.clientX),
-      up = () => {
-        window.removeEventListener('pointermove', mv);
-        window.removeEventListener('pointerup', up);
-        LS.set('shl.design', JSON.stringify(design));
-        scheduleTransient(); // the Step and Decay tabs reach as far up as this
-      };
-    window.addEventListener('pointermove', mv);
-    window.addEventListener('pointerup', up);
-  };
-  // the SPL graph's top (its bottom stays at 60 dB): 70 to 150 dB in 10 dB steps, up the graph's right edge
+  const LF = Math.log(F_MAX / F_MIN),
+    fu = (f) => Math.log(f / F_MIN) / LF,
+    uf = (u) => F_MIN * Math.exp(u * LF),
+    [f0, f1] = fRange();
+  twoHandles(
+    fb,
+    fu(f0),
+    fu(f1),
+    false,
+    [`Bottom: ${fmtHz(f0)}`, `Top: ${fmtHz(f1)}`],
+    (k, u) => {
+      // (to 3 figures; the two at least a fifth of an octave apart)
+      const f = +uf(u).toPrecision(3),
+        [a, b] = fRange(),
+        gap = Math.pow(2, 0.2);
+      design.fRange = k
+        ? [a, Math.max(Math.min(F_MAX, a * gap), Math.min(F_MAX, f)), 1]
+        : [Math.min(Math.max(F_MIN, b / gap), Math.max(F_MIN, f)), b, 1];
+      renderRangeBars();
+      drawChart();
+    },
+    () => {
+      LS.set('shl.design', JSON.stringify(design));
+      scheduleTransient(); // the Step and Decay tabs reach as far up as this
+    },
+  );
+  fb.title = `The graphs show ${fmtHz(f0)} to ${fmtHz(f1)}: drag either end (20 Hz to 20 kHz)`;
   if (!db) return;
   db.hidden = tab !== 'spl';
   if (db.hidden) return;
-  const hi = dbLimits()[1],
-    dy = (v) => ((v - 70) / 80) * 100;
-  db.innerHTML = `<i class="trk"></i><i class="fill" style="height:${dy(hi)}%"></i><b class="hdl" style="bottom:${dy(hi)}%" title="Top: ${hi} dB"></b>`;
-  db.title = `The SPL graph runs from 60 dB up to ${hi} dB: drag the square (10 dB steps)`;
-  db.onpointerdown = (e) => {
-    e.preventDefault();
-    const r = db.getBoundingClientRect(),
-      set = (cy) => {
-        UI.dbLo = 60;
-        UI.dbHi = Math.max(70, Math.min(150, Math.round((70 + ((r.bottom - cy) / r.height) * 80) / 10) * 10));
-        renderRangeBars();
-        drawChart();
-      };
-    set(e.clientY);
-    const mv = (ev) => set(ev.clientY),
-      up = () => {
-        window.removeEventListener('pointermove', mv);
-        window.removeEventListener('pointerup', up);
-        saveUI();
-      };
-    window.addEventListener('pointermove', mv);
-    window.addEventListener('pointerup', up);
-  };
+  const [lo, hi] = dbLimits(),
+    du = (v) => (v - DB_MIN) / (DB_MAX - DB_MIN);
+  twoHandles(
+    db,
+    du(lo),
+    du(hi),
+    true,
+    [`Bottom: ${lo} dB`, `Top: ${hi} dB`],
+    (k, u) => {
+      // (to 0.1 dB; the two at least 5 dB apart)
+      const v = Math.round((DB_MIN + u * (DB_MAX - DB_MIN)) * 10) / 10,
+        [a, b] = dbLimits();
+      if (k) UI.dbHi = Math.max(a + 5, Math.min(DB_MAX, v));
+      else UI.dbLo = Math.min(b - 5, Math.max(DB_MIN, v));
+      renderRangeBars();
+      drawChart();
+    },
+    () => saveUI(),
+  );
+  db.title = `The SPL graph runs from ${lo} dB up to ${hi} dB: drag either end (20 to 160 dB)`;
 }
 function refreshLegend() {
   scheduleProps(); // (the Properties editor sorts the sections below into its tabs)

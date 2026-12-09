@@ -21,17 +21,22 @@ let tab =
     'spl',
   chartCfg = null,
   chartHover = null;
-// the old 20 Hz - 2 kHz view is now 20 Hz - 20 kHz; a horn top (a compression driver in it) starts on the whole range
+// the old 20 Hz - 2 kHz view is now 20 Hz - 20 kHz (a range saved before the two-handled slider, without its third
+// entry, that ends at 2 kHz); a horn top (a compression driver in it) starts on the whole range
 const fRange = () => {
-  const r = design.fRange || ((design.drivers || []).some((q) => isCD(specOf(q.key))) ? [20, 20000] : [20, 1000]);
-  return [Math.max(20, r[0]), r[1] === 2000 ? 20000 : r[1]];
+  const r = design.fRange || ((design.drivers || []).some((q) => isCD(specOf(q.key))) ? [20, 20000] : [20, 1000]),
+    lo = Math.max(F_MIN, Math.min(F_MAX, +r[0] || F_MIN)),
+    hi = Math.max(F_MIN, Math.min(F_MAX, r[1] === 2000 && !r[2] ? 20000 : +r[1] || F_MAX));
+  return hi > lo ? [lo, hi] : [F_MIN, F_MAX];
 };
-/** the SPL graph's bottom and top (dB SPL), each 60-150: fixed, so the graph holds still while curves move */
+const F_MIN = 20,
+  F_MAX = 20000,
+  DB_MIN = 20,
+  DB_MAX = 160;
+/** the SPL graph's bottom and top (dB SPL, 20-160, any value): fixed, so the graph holds still while curves move */
 const dbLimits = () => {
-  let lo = isFinite(+UI.dbLo) ? +UI.dbLo : 70,
-    hi = isFinite(+UI.dbHi) ? +UI.dbHi : 130;
-  lo = 60; // the bottom stays at 60 dB
-  hi = Math.max(lo + 10, Math.min(150, Math.round(hi / 10) * 10)); // (10 dB steps)
+  const lo = Math.max(DB_MIN, Math.min(DB_MAX - 5, isFinite(+UI.dbLo) ? +UI.dbLo : 60)),
+    hi = Math.max(lo + 5, Math.min(DB_MAX, isFinite(+UI.dbHi) ? +UI.dbHi : 130));
   return [lo, hi];
 };
 /** show tab t (a graph, or Properties) */
