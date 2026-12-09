@@ -3973,11 +3973,31 @@ body[data-mode="system"] .cut3d {
 .ppage[data-tab="graph"] > .sidetop > .chartrow {
   flex: 1 1 290px;
   height: auto;
-  min-height: 40px;
+  min-height: 145px; /* (half its default) */
 }
-/* (never shorter than its tabs, the lines under it and 40 px of plot: a height kept from before cannot squeeze it) */
-.pgroup:has(> .ppage[data-tab="graph"]) {
-  min-height: min-content;
+/* the plot and the Power column beside it, squeezed (the Graph tab's height dragged down): the column keeps to the
+   row's height, not its own (a size container), and gives up its least needed parts as the row shortens */
+.chartrow {
+  container-type: size;
+}
+.pwrcol {
+  overflow: hidden;
+}
+.pwrcol .pticks {
+  min-height: 0;
+}
+@container (max-height: 230px) {
+  .pwrcol .pcab {
+    display: none;
+  }
+  .pwrcol .pticks span:nth-child(2n) {
+    display: none;
+  }
+}
+@container (max-height: 180px) {
+  .pwrcol .pttl {
+    display: none;
+  }
 }
 </style>
 
@@ -42896,6 +42916,25 @@ function viewWriteBack(g) {
     piv = tp.x != null ? tp[ax] : cb0 ? r1(ax === 'x' ? (cb0.x0 + cb0.x1) / 2 : (cb0.y0 + cb0.y1) / 2) : 0;
   let dW = 0;
   design.taper = g.tp0 ? JSON.parse(JSON.stringify(g.tp0)) : undefined;
+  // (how far the boards reach along the side panels, before and now: a side panel's end that only moved with a board
+  // it is joined to, a front or back board dragged, is not pulled past the boards)
+  const aSpan = (list) => {
+      let lo = Infinity,
+        hi = -Infinity;
+      for (const b of list)
+        for (const [x, y] of [
+          [b.x1, b.y1],
+          [b.x2, b.y2],
+        ]) {
+          const a = viewInv(g.fv, x, y).a;
+          lo = Math.min(lo, a);
+          hi = Math.max(hi, a);
+        }
+      return lo <= hi ? [lo, hi] : null;
+    },
+    bWas = aSpan([...g.base.values()].filter((q) => q.id > 0)),
+    bNow = aSpan(g.vd.panels.filter((q) => q.id > 0 && g.base.has(q.id))),
+    bMove = bWas && bNow ? [bWas[0] - bNow[0], bNow[1] - bWas[1]] : [0, 0];
   for (const q of g.vd.panels) {
     if (q.bev && Object.keys(q.bev).length) st.bev[q.id] = JSON.parse(JSON.stringify(q.bev));
     const o = g.base.get(q.id);
@@ -42912,8 +42951,8 @@ function viewWriteBack(g) {
           across = (b) => [viewInv(g.fv, b.x1, b.y1).z, viewInv(g.fv, b.x2, b.y2).z],
           n = ends(q),
           m = ends(o),
-          dLo = Math.min(...m) - Math.min(...n),
-          dHi = Math.max(...n) - Math.max(...m),
+          dLo = Math.min(...m) - Math.min(...n) - bMove[0],
+          dHi = Math.max(...n) - Math.max(...m) - bMove[1],
           // (only a pull mostly along the panel, of a grid step or more: an end dragged sideways to angle the panel
           // drifts a little along it too, and that isn't a pull)
           dz = Math.max(...across(q).map((z, i) => Math.abs(z - across(o)[i]))),
@@ -45197,6 +45236,16 @@ function organizeProps() {
     arrangePanels(page);
   });
   treeNow = tree;
+  // (the Graph as tall as dragged, but never so short its plot is under half its default: a height kept from before)
+  {
+    const pg = ed.querySelector('.ppage[data-tab="graph"]'),
+      g = pg && pg.parentElement,
+      cr = pg && pg.querySelector('.chartrow');
+    if (g && cr && g.style.height) {
+      const over = pg.scrollHeight - pg.clientHeight; // (what doesn't fit: the plot is at its least, 145 px)
+      if (over > 1) g.style.height = g.getBoundingClientRect().height + over + 'px';
+    }
+  }
   ed.scrollTop = top;
   if (ed.querySelector('.pmid')) ed.querySelector('.pmid').scrollTop = midTop;
   for (const pg of ed.querySelectorAll('.ppage')) pg.scrollTop = pageTop[pg.dataset.sub || pg.dataset.tab] || 0;
@@ -45446,12 +45495,11 @@ function bindProps() {
       tabK = grp && (grp.querySelector(':scope > .ptabs .ptab.on') || {}).dataset,
       mh = grp ? grp.style.maxHeight : '';
     if (!row && !grp) return; // (a stack of rows above the line: each sizes itself)
-    // (the Graph: its plot stretched or squeezed to fit; taller than it starts as, or down to half that: its tabs and
-    // the lines under it with a 290 px plot, its default)
+    // (the Graph: its plot, with the Power column beside it, stretched or squeezed to fit: taller than its default
+    // 290 px, or down to half that)
     const graph = !!tabK && tabK.tab === 'graph',
       cr = graph && grp.querySelector('.chartrow'),
-      other = cr ? grp.getBoundingClientRect().height - cr.getBoundingClientRect().height : 0,
-      gMin = cr ? Math.max(other + 40, (other + 290) / 2) : 60;
+      gMin = cr ? grp.getBoundingClientRect().height - cr.getBoundingClientRect().height + 145 : 60;
     if (grp) grp.style.maxHeight = 'none';
     const nat = grp ? (graph ? Infinity : grp.getBoundingClientRect().height) : 0;
     if (grp && !graph) grp.style.maxHeight = mh;

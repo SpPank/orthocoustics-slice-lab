@@ -3964,9 +3964,29 @@ body[data-mode="system"] .cut3d {
 .ppage[data-tab="graph"] > .sidetop > .chartrow {
   flex: 1 1 290px;
   height: auto;
-  min-height: 40px;
+  min-height: 145px; /* (half its default) */
 }
-/* (never shorter than its tabs, the lines under it and 40 px of plot: a height kept from before cannot squeeze it) */
-.pgroup:has(> .ppage[data-tab="graph"]) {
-  min-height: min-content;
+/* the plot and the Power column beside it, squeezed (the Graph tab's height dragged down): the column keeps to the
+   row's height, not its own (a size container), and gives up its least needed parts as the row shortens */
+.chartrow {
+  container-type: size;
+}
+.pwrcol {
+  overflow: hidden;
+}
+.pwrcol .pticks {
+  min-height: 0;
+}
+@container (max-height: 230px) {
+  .pwrcol .pcab {
+    display: none;
+  }
+  .pwrcol .pticks span:nth-child(2n) {
+    display: none;
+  }
+}
+@container (max-height: 180px) {
+  .pwrcol .pttl {
+    display: none;
+  }
 }

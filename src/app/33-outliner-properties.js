@@ -812,6 +812,16 @@ function organizeProps() {
     arrangePanels(page);
   });
   treeNow = tree;
+  // (the Graph as tall as dragged, but never so short its plot is under half its default: a height kept from before)
+  {
+    const pg = ed.querySelector('.ppage[data-tab="graph"]'),
+      g = pg && pg.parentElement,
+      cr = pg && pg.querySelector('.chartrow');
+    if (g && cr && g.style.height) {
+      const over = pg.scrollHeight - pg.clientHeight; // (what doesn't fit: the plot is at its least, 145 px)
+      if (over > 1) g.style.height = g.getBoundingClientRect().height + over + 'px';
+    }
+  }
   ed.scrollTop = top;
   if (ed.querySelector('.pmid')) ed.querySelector('.pmid').scrollTop = midTop;
   for (const pg of ed.querySelectorAll('.ppage')) pg.scrollTop = pageTop[pg.dataset.sub || pg.dataset.tab] || 0;
@@ -1061,12 +1071,11 @@ function bindProps() {
       tabK = grp && (grp.querySelector(':scope > .ptabs .ptab.on') || {}).dataset,
       mh = grp ? grp.style.maxHeight : '';
     if (!row && !grp) return; // (a stack of rows above the line: each sizes itself)
-    // (the Graph: its plot stretched or squeezed to fit; taller than it starts as, or down to half that: its tabs and
-    // the lines under it with a 290 px plot, its default)
+    // (the Graph: its plot, with the Power column beside it, stretched or squeezed to fit: taller than its default
+    // 290 px, or down to half that)
     const graph = !!tabK && tabK.tab === 'graph',
       cr = graph && grp.querySelector('.chartrow'),
-      other = cr ? grp.getBoundingClientRect().height - cr.getBoundingClientRect().height : 0,
-      gMin = cr ? Math.max(other + 40, (other + 290) / 2) : 60;
+      gMin = cr ? grp.getBoundingClientRect().height - cr.getBoundingClientRect().height + 145 : 60;
     if (grp) grp.style.maxHeight = 'none';
     const nat = grp ? (graph ? Infinity : grp.getBoundingClientRect().height) : 0;
     if (grp && !graph) grp.style.maxHeight = mh;

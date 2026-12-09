@@ -1252,6 +1252,25 @@ function viewWriteBack(g) {
     piv = tp.x != null ? tp[ax] : cb0 ? r1(ax === 'x' ? (cb0.x0 + cb0.x1) / 2 : (cb0.y0 + cb0.y1) / 2) : 0;
   let dW = 0;
   design.taper = g.tp0 ? JSON.parse(JSON.stringify(g.tp0)) : undefined;
+  // (how far the boards reach along the side panels, before and now: a side panel's end that only moved with a board
+  // it is joined to, a front or back board dragged, is not pulled past the boards)
+  const aSpan = (list) => {
+      let lo = Infinity,
+        hi = -Infinity;
+      for (const b of list)
+        for (const [x, y] of [
+          [b.x1, b.y1],
+          [b.x2, b.y2],
+        ]) {
+          const a = viewInv(g.fv, x, y).a;
+          lo = Math.min(lo, a);
+          hi = Math.max(hi, a);
+        }
+      return lo <= hi ? [lo, hi] : null;
+    },
+    bWas = aSpan([...g.base.values()].filter((q) => q.id > 0)),
+    bNow = aSpan(g.vd.panels.filter((q) => q.id > 0 && g.base.has(q.id))),
+    bMove = bWas && bNow ? [bWas[0] - bNow[0], bNow[1] - bWas[1]] : [0, 0];
   for (const q of g.vd.panels) {
     if (q.bev && Object.keys(q.bev).length) st.bev[q.id] = JSON.parse(JSON.stringify(q.bev));
     const o = g.base.get(q.id);
@@ -1268,8 +1287,8 @@ function viewWriteBack(g) {
           across = (b) => [viewInv(g.fv, b.x1, b.y1).z, viewInv(g.fv, b.x2, b.y2).z],
           n = ends(q),
           m = ends(o),
-          dLo = Math.min(...m) - Math.min(...n),
-          dHi = Math.max(...n) - Math.max(...m),
+          dLo = Math.min(...m) - Math.min(...n) - bMove[0],
+          dHi = Math.max(...n) - Math.max(...m) - bMove[1],
           // (only a pull mostly along the panel, of a grid step or more: an end dragged sideways to angle the panel
           // drifts a little along it too, and that isn't a pull)
           dz = Math.max(...across(q).map((z, i) => Math.abs(z - across(o)[i]))),
