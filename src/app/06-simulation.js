@@ -228,6 +228,10 @@ function simulate() {
       const w = (q) => 20 * Math.log10((HC.abs(q) * nCop * aF) / 2e-5 + 1e-20);
       (out.splLf || (out.splLf = [])).push(w(s.ways.lf));
       (out.splHf || (out.splHf = [])).push(w(s.ways.hf));
+      // (and each driver unfiltered: no DSP at all, the input's or its way's)
+      const wr = (q) => 20 * Math.log10((HC.abs(q) * nCop) / 2e-5 + 1e-20);
+      (out.splLfRaw || (out.splLfRaw = [])).push(wr(s.waysRaw.lf));
+      (out.splHfRaw || (out.splHfRaw = [])).push(wr(s.waysRaw.hf));
     }
     out.spl.push(20 * Math.log10(HC.abs(p) / 2e-5 + 1e-20));
     out.ze.push(HC.abs(s.Zin));
@@ -362,6 +366,7 @@ function scaleR(k) {
   const dB = 20 * Math.log10(k);
   R.spl = R.spl.map((v) => v + dB);
   R.splRaw = R.splRaw.map((v) => v + dB);
+  for (const k2 of ['splLf', 'splHf', 'splLfRaw', 'splHfRaw']) if (R[k2]) R[k2] = R[k2].map((v) => v + dB); // (bi-amp)
   R.H = R.H.map((h) => HC.scl(h, k));
   if (R.Hraw) R.Hraw = R.Hraw.map((h) => HC.scl(h, k));
   if (R.velRaw) R.velRaw = R.velRaw.map((a) => a.map((v) => v * k));

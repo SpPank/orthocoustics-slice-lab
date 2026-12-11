@@ -47,7 +47,8 @@ function sysFlatScene(fv) {
   }
   // (the room's walls and the mic: from above, below, the front or the back as the 3-D scene has them; the side view
   // draws its own)
-  if (fv === 'Side') objs = objs.filter((o) => o.key !== 'room' && o.key !== 'mic');
+  const all = objs; // (the acoustic panels found from these, even where they aren't drawn)
+  if (fv === 'Side') objs = objs.filter((o) => !/^room/.test(o.key) && o.key !== 'mic');
   else {
     // (a wall wholly nearer than every cabinet, the ceiling from above, the floor from below, the back wall from
     // behind, is left out: it would only veil them)
@@ -64,7 +65,7 @@ function sysFlatScene(fv) {
         return [lo, hi];
       },
       near = Math.max(-Infinity, ...objs.filter((o) => !o.nofit).map((o) => dOf(o)[1]));
-    objs = objs.filter((o) => o.key !== 'room' || dOf(o)[0] < near);
+    objs = objs.filter((o) => !/^room/.test(o.key) || dOf(o)[0] < near);
   }
   const ax = sysAxes(fv),
     [U, V, D] = [ax.U, ax.V, ax.D],
@@ -152,11 +153,30 @@ function sysFlatScene(fv) {
     }
     hulls.push({ cab: g.cab, place: g.place, near: g.near, poly: pts.length >= 3 ? window.Horn3D.hull(pts) : [] });
   }
+  // (each acoustic panel's box from this side, and how near the viewer it comes: picked with a click)
+  const pans = [];
+  for (const o of all) {
+    if (!/^roompan:/.test(o.key)) continue;
+    const t = o.mesh.t,
+      p = { pi: +o.key.slice(8), u0: Infinity, u1: -Infinity, v0: Infinity, v1: -Infinity, near: -Infinity };
+    for (let i = 0; i < t.length; i += 6) {
+      const u = U[0] * t[i] + U[1] * t[i + 1] + U[2] * t[i + 2],
+        v = V[0] * t[i] + V[1] * t[i + 1] + V[2] * t[i + 2],
+        d = D[0] * t[i] + D[1] * t[i + 1] + D[2] * t[i + 2];
+      p.u0 = Math.min(p.u0, u);
+      p.u1 = Math.max(p.u1, u);
+      p.v0 = Math.min(p.v0, v);
+      p.v1 = Math.max(p.v1, v);
+      p.near = Math.max(p.near, d);
+    }
+    if (isFinite(p.u0)) pans.push(p);
+  }
   const out = {
     key,
     objs,
     ax,
     hulls,
+    pans,
     box: isFinite(u0) ? { u0, u1, v0, v1 } : null,
     dr: isFinite(d0) ? [d0 - 1, d1 + 1] : [0, 1],
   };
@@ -362,11 +382,12 @@ function sysFlatMove(i, du, dv, place) {
     put(q, s);
   }
 }
-// ---- several cabinets picked at once (Ctrl + click in a view or the Outliner): the one the panel shows (proj.active,
+// ---- several cabinets picked at once (Shift or Ctrl + click in a view or the Outliner): the one the panel shows (proj.active,
 // and its copy, design.selPlace) and these others with it. They are outlined and dragged together.
 var sysPicks = []; // [{ cab, place }] besides the panel's (place null: the whole cabinet, every copy)
 /** is copy `place` of cabinet `cab` picked (the panel's, or one of the others)? */
 function sysIsPicked(cab, place) {
+  if (sysNoPick) return false;
   if (cab === proj.active) {
     const pk = pickedPlace(design);
     if (pk == null || pk === place) return true;
@@ -375,6 +396,7 @@ function sysIsPicked(cab, place) {
 }
 /** every pick, the panel's first: [{ cab, place }] */
 function sysAllPicks() {
+  if (sysNoPick) return [];
   return [{ cab: proj.active, place: pickedPlace(design) }, ...(sysPicks || [])];
 }
 /** Ctrl + click on copy `place` of cabinet `cab` (place null: a cabinet without copies, or its whole row): picked
@@ -382,6 +404,14 @@ function sysAllPicks() {
 function sysToggle(cab, place) {
   const d = cab === proj.active ? design : proj.cabs[cab];
   if (!d) return;
+  if (sysNoPick) {
+    // (nothing picked: this one, on its own)
+    sysNoPick = false;
+    sysPicks = [];
+    if (cab !== proj.active) switchCab(cab);
+    design.selPlace = copiesOf(design) > 1 ? place : null;
+    return sysPicksChanged();
+  }
   if (copiesOf(d) < 2) place = null;
   const i = sysPicks.findIndex((q) => q.cab === cab && (q.place == null || place == null || q.place === place));
   if (i >= 0) sysPicks.splice(i, 1);
@@ -392,6 +422,35 @@ function sysToggle(cab, place) {
     design.selPlace = nx.place;
   } else sysPicks.push({ cab, place });
   sysPicksChanged();
+}
+/** nothing picked (a click on empty space in a view): no cabinet, copy, panel or NPC; the Cabinet tab still shows the
+ *  last cabinet */
+var sysNoPick = false;
+function sysDeselect() {
+  if (sysNoPick && !sysPicks.length && !panSel() && !npcSel()) return;
+  sysNoPick = true;
+  sysPicks = [];
+  activePan = null;
+  activeNpc = null;
+  if (design) design.selPlace = null;
+  renderCabTabs();
+  refreshLegend();
+  sysPicksChanged();
+}
+/** an acoustic panel picked with a click in a view: its properties shown, it outlined */
+function pickPanel(i) {
+  sysPicks = [];
+  sysNoPick = false;
+  selectPanel(i);
+  if (typeof openTab === 'function') openTab('props');
+  sysPicksChanged();
+}
+/** the acoustic panel under view point (u, v) (its index in proj.mic.panels), or null */
+function sysPanHit(u, v) {
+  let best = null;
+  for (const p of sysFlatScene(sysFv()).pans || [])
+    if (u >= p.u0 && u <= p.u1 && v >= p.v0 && v <= p.v1 && (!best || p.near > best.near)) best = p;
+  return best ? best.pi : null;
 }
 /** the picks shown again everywhere: outlines, the Outliner, the panel */
 function sysPicksChanged() {

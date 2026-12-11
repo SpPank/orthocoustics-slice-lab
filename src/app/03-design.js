@@ -20,7 +20,36 @@ function snapshot(d = design) {
     others: (typeof proj !== 'undefined' ? proj.cabs : []).map((c) =>
       !c || c === design ? null : { places: c.places, off: c.off, tilt: c.tilt },
     ),
+    room: roomNow(), // (the mic, its room, the acoustic panels and the NPCs: a move of any of them undoes too)
   });
+}
+/** the room as an undo step keeps it: the mic and the room's settings, the acoustic panels, the NPCs */
+function roomNow() {
+  return typeof proj === 'undefined' ? null : { mic: proj.mic, npcs: proj.npcs || [] };
+}
+// A change to the room that no undo step was made for (a panel's field, the mic's sliders, an NPC dragged) gets one
+// when it is saved: the room as it was before it. A run of them close together (a slider dragged) is one step.
+var roomBase = null, // the room (JSON) as the last step or check left it; null: take it as it is now (a project loaded)
+  roomCommitted = false, // (an undo step was made since: it holds the room as it was, so no other is needed)
+  roomStepAt = 0; // (when the last of these steps was made)
+function roomCheck() {
+  if (typeof proj === 'undefined' || !design) return;
+  const now = JSON.stringify(roomNow());
+  if (roomBase == null || now === roomBase || roomCommitted) {
+    roomBase = now;
+    roomCommitted = false;
+    return;
+  }
+  const t = performance.now();
+  if (t - roomStepAt > 800) {
+    const s = JSON.parse(snapshot());
+    s.room = JSON.parse(roomBase);
+    undo.push(JSON.stringify(s));
+    if (undo.length > 120) undo.shift();
+    redo.length = 0;
+  }
+  roomStepAt = t;
+  roomBase = now;
 }
 /** an undo step back: the design on screen, and every other cabinet where it stood (an older step: the design alone) */
 function restoreStep(txt) {
@@ -38,6 +67,19 @@ function restoreStep(txt) {
   }
   design = o.design;
   proj.cabs[proj.active] = design;
+  if (o.room && o.room.mic) {
+    // (the room as it was: the mic, the panels, the NPCs)
+    proj.mic = o.room.mic;
+    proj.npcs = o.room.npcs || [];
+    if (typeof activePan !== 'undefined' && activePan != null && !(proj.mic.panels || [])[activePan]) activePan = null;
+    if (typeof activeNpc !== 'undefined' && activeNpc != null && !proj.npcs[activeNpc]) activeNpc = null;
+    roomBase = JSON.stringify(roomNow());
+    roomCommitted = false;
+    try {
+      roomUpdate();
+      renderCabTabs();
+    } catch (e) {}
+  }
   (o.sys ? o.others || [] : []).forEach((p, i) => {
     const c = proj.cabs[i];
     if (!p || !c || i === proj.active) return;
@@ -90,6 +132,7 @@ function freshProject(d) {
   activeNpc = null;
   activePan = null;
   design = d;
+  roomBase = null; // (a new room: no step back to the old one)
 }
 let scrub = null; // a number being dragged (TouchDesigner style); commit() keeps a whole drag as one undo step
 function commit() {
@@ -100,6 +143,7 @@ function commit() {
   undo.push(snapshot(VIEW ? VIEW.model : design)); // (in a flat view: the model, not the view's boards)
   if (undo.length > 120) undo.shift();
   redo.length = 0;
+  roomCommitted = true;
 }
 function doUndo() {
   if (!undo.length) return;

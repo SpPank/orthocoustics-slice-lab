@@ -14,7 +14,7 @@ function renderCabTabs() {
           `<button class="cab ${i === proj.active && !panSel() && !npcSel() ? 'on' : ''}" role="tab" aria-selected="${i === proj.active}" data-i="${i}" title="${i === proj.active ? 'Double-click to rename' : 'Switch to this cabinet'}">${esc(d.name || 'Cabinet ' + (i + 1))}</button><button class="eye ${d.hidden ? 'off' : ''}" data-eye="${i}" title="${d.hidden ? 'Hidden: not heard and not drawn. Click to show it again' : 'Hide this cabinet: leave it out of the sound and the picture'}" aria-label="${d.hidden ? 'Show' : 'Hide'} ${esc(d.name || 'cabinet')}" aria-pressed="${!!d.hidden}"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/>${d.hidden ? '<path d="M3 3l18 18" stroke="currentColor" stroke-width="2.4"/>' : ''}</svg></button>${proj.cabs.length > 1 ? `<button class="x" data-x="${i}" title="Remove this cabinet from the project" aria-label="Remove ${esc(d.name || 'cabinet')}">×</button>` : ''}`,
       )
       .join('') +
-    (appMode() === 'cabinet' ? '' : `<button id="cabAdd" title="Add a cabinet to this project">+ Cabinet</button>`) +
+    `<button id="cabAdd" title="Add a cabinet to this project">+ Cabinet</button>` + // (both modes)
     (appMode() === 'cabinet' ? [] : (proj.mic && proj.mic.panels) || [])
       .map(
         (q, i) =>
@@ -31,6 +31,11 @@ function renderCabTabs() {
       : '');
   el.querySelectorAll('[data-i]').forEach((b) => {
     b.onclick = () => {
+      if (sysNoPick) {
+        sysNoPick = false; // (picked again)
+        sync3d(true);
+        draw();
+      }
       if (panSel() || npcSel()) {
         activePan = null;
         activeNpc = null;
@@ -62,7 +67,7 @@ function renderCabTabs() {
         changed();
       }),
   );
-  if ($('cabAdd')) $('cabAdd').onclick = addCab; // (each only in its mode)
+  if ($('cabAdd')) $('cabAdd').onclick = addCab;
   if ($('panAdd')) $('panAdd').onclick = () => panelDialog(-1);
   const micSet = (on) => {
     proj.mic = proj.mic || {};

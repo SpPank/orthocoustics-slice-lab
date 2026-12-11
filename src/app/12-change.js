@@ -237,6 +237,7 @@ function projParts() {
   return { active: proj.active, stack: proj.stack, mic: proj.mic, meas: proj.meas || [], npcs: proj.npcs || [] };
 }
 function saveProject() {
+  roomCheck(); // (a change to the room: an undo step for it)
   proj.cabs[proj.active] = design;
   LS.set('shl.design', JSON.stringify(design));
   LS.set(

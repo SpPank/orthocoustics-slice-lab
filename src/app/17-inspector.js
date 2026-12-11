@@ -421,9 +421,11 @@ function bindSlider(id, apply, isAngle, root) {
   r.addEventListener('keydown', start);
   r.addEventListener('input', () => {
     start();
-    const v = +r.value;
-    apply(isAngle ? v : roundStep(v));
-    if (tbox) tbox.value = isAngle ? v.toFixed(1) : toU(roundStep(v));
+    // (a length: to the grid with Snap on, else free, to a tenth of a mm)
+    const v = +r.value,
+      rs = (x) => Math.round(x / snapStep()) * snapStep();
+    apply(isAngle ? v : rs(v));
+    if (tbox) tbox.value = isAngle ? v.toFixed(1) : toU(rs(v));
     liveChanged();
   });
   ['change', 'keyup', 'blur'].forEach((ev) => r.addEventListener(ev, slideEnd));
@@ -676,7 +678,13 @@ function copyRowHtml(d = design, all = false) {
     same = (k, len = true) =>
       Q.every((q) => (+q[k] || 0) === (+Q[0][k] || 0)) ? (len ? toU(+Q[0][k] || 0) : +(+Q[0][k] || 0).toFixed(2)) : '';
   return `<div class="posrow plrow">
-      ${pk == null ? '' : `<span class="pln" title="This copy alone: pick the cabinet in the Outliner for every copy">Copy ${pk + 1}</span>`}
+      ${
+        !all && multiPicks()
+          ? `<span class="pln" title="Several picked (Shift or Ctrl + click): these settings change every one of them. Up, Back and Across move them together; a mirrored one turns the other way">${multiPicks().length} picked</span>`
+          : pk == null
+            ? ''
+            : `<span class="pln" title="This copy alone: pick the cabinet in the Outliner for every copy">Copy ${pk + 1}</span>`
+      }
       ${
         all
           ? ''
@@ -703,7 +711,11 @@ function copyRowHtml(d = design, all = false) {
     </div>${all ? '' : simRowHtml(d, pk)}
     ${
       pend
-        ? `<div class="posrow plrow"><span class="pln">New</span><span title="The gap between the copies, side by side">Across</span>${f('data-pngap="1" data-min="0"', toU(+pend.gap || 0))}<span class="u">${U}</span><span title="${all ? "The new stack's pan: always the opposite of the others'" : "The new one's pan: always the opposite of the others'"}">Pan</span>${f('data-pnpan="1"', +(-(+(P[0] || {}).pan || 0)).toFixed(2), false)}<span class="u">°</span><button class="primary" data-plok="1">OK</button><button data-plcancel="1">Cancel</button></div>`
+        ? `<div class="posrow plrow"><span class="pln">New</span>${
+            pend.mirror
+              ? `<span title="The other side of the room's centre line, as far off it and turned the other way">Mirrored</span>`
+              : `<span title="The gap between the copies, side by side">Across</span>${f('data-pngap="1" data-min="0"', toU(+pend.gap || 0))}<span class="u">${U}</span>`
+          }<span title="${all ? "The new stack's pan: always the opposite of the others'" : "The new one's pan: always the opposite of the others'"}">Pan</span>${f('data-pnpan="1"', +(-(+(P[0] || {}).pan || 0)).toFixed(2), false)}<span class="u">°</span><button class="primary" data-plok="1">OK</button><button data-plcancel="1">Cancel</button></div>`
         : `${
             all || P.length < 2
               ? ''
@@ -714,6 +726,54 @@ function copyRowHtml(d = design, all = false) {
               : `<div class="posrow"><label title="Ground stack: it falls, tips or slides when it isn't held up flat (the physics); Fly: it hangs where it is put">Installation <select data-install="1"><option value="ground"${d.install === 'fly' ? '' : ' selected'}>Ground stack</option><option value="fly"${d.install === 'fly' ? ' selected' : ''}>Fly</option></select></label></div>`
           }`
     }`;
+}
+/** several cabinets or copies picked (System mode): [{d, i, place}] the panel's first, else null (one, or the System
+ *  tab's every cabinet) */
+function multiPicks() {
+  const P = typeof sysAllPicks === 'function' ? sysAllPicks() : [];
+  if (P.length < 2) return null;
+  return P.map((q) => ({ d: q.cab === proj.active ? design : proj.cabs[q.cab], i: q.cab, place: q.place })).filter(
+    (q) => q.d,
+  );
+}
+/** a placement field set with several picked: Up, Back and Across move every one by as much as the first one moved
+ *  (they keep their places to each other); Tilt is each one's; Pan each one's, a mirrored one (turned the other way
+ *  from the first) the opposite */
+function multiPlace(M, key, v) {
+  const one = (t) => t.place != null && copiesOf(t.d) > 1, // (a copy picked on its own, else every copy of it)
+    f = M[0],
+    FP = ownPlaces(f.d),
+    fq = FP[one(f) ? f.place : 0],
+    r2 = (x) => Math.round(x * 100) / 100,
+    was =
+      key === 'y'
+        ? upOf(f.d, true) + (one(f) ? (+fq.y || 0) - (+FP[0].y || 0) : 0)
+        : key === 'tilt'
+          ? tiltOf(f.d, one(f) ? f.place : 0, true)
+          : +fq[key] || 0,
+    dv = v - was,
+    p0 = +fq.pan || 0;
+  const lift = new Set();
+  for (const t of M) {
+    const P = ownPlaces(t.d),
+      ks = one(t) ? [t.place] : P.map((_, k) => k);
+    for (const k of ks) {
+      const q = P[k];
+      if (key === 'pan') q.pan = r2(Math.abs(p0) > 0.01 && Math.abs((+q.pan || 0) + p0) < 0.01 ? -v : v);
+      else if (key === 'tilt') q.tilt = r2(v);
+      else q[key] = r2((+q[key] || 0) + dv);
+      lift.add(t.i + ':' + k);
+    }
+    if (key === 'tilt' && !one(t)) t.d.tilt = r2(v);
+  }
+  // (nothing under the floor: a copy that would go below it, as it now stands, stops on it)
+  if (key === 'y' || key === 'pan' || key === 'tilt')
+    for (const s of lift) {
+      const [i, k] = s.split(':').map(Number),
+        d = i === proj.active ? design : proj.cabs[i],
+        lo = sysLowest([{ i, place: k }]);
+      if (lo < 0) ownPlaces(d)[k].y = r2((+ownPlaces(d)[k].y || 0) - lo);
+    }
 }
 function bindCopyRow(root = document.getElementById('cabInsp'), all = false) {
   if (!root) return;
@@ -732,6 +792,23 @@ function bindCopyRow(root = document.getElementById('cabInsp'), all = false) {
       const P = placesOf(d, true),
         q0 = P[0] || {},
         right = Math.max(...P.map((q) => +q.z || 0));
+      // the second copy: the first mirrored across the room's centre line, turned the other way (a stereo pair), when
+      // it stands far enough off centre for the two to clear each other
+      if (P.length === 1) {
+        const off = +d.off || 0,
+          at = off + (+q0.z || 0);
+        if (Math.abs(at) >= copyHalf(d, +q0.pan || 0) + 1) {
+          d.pendingPlace = {
+            x: +q0.x || 0,
+            y: +q0.y || 0,
+            z: Math.round((-2 * off - (+q0.z || 0)) * 100) / 100,
+            pan: -(+q0.pan || 0),
+            gap,
+            mirror: true,
+          };
+          return;
+        }
+      }
       d.pendingPlace = {
         x: +q0.x || 0,
         y: +q0.y || 0,
@@ -746,6 +823,11 @@ function bindCopyRow(root = document.getElementById('cabInsp'), all = false) {
       const v = parseFloat(e.target.value);
       if (!isFinite(v) || Math.abs(v) > 180) return refreshSide();
       commit();
+      const M = multiPicks();
+      if (M) {
+        multiPlace(M, 'tilt', v);
+        return changed();
+      }
       // (a copy picked on its own: its tilt alone; else the cabinet's, every copy's)
       const pk = pickedPlace(design);
       if (pk != null) ownPlaces(design)[pk].tilt = +v.toFixed(2);
@@ -786,6 +868,12 @@ function bindCopyRow(root = document.getElementById('cabInsp'), all = false) {
         v = key === 'pan' ? parseFloat(el.value) : parseL(el.value);
       if (!isFinite(v) || (key === 'pan' && Math.abs(v) > 180)) return refreshSide();
       commit();
+      // (several picked: every one of them)
+      const M = multiPicks();
+      if (M) {
+        multiPlace(M, key, v);
+        return done();
+      }
       const pk = pickedPlace(design);
       if (pk != null) {
         // (a copy picked on its own: only it moves; up from where it is now)
@@ -860,8 +948,10 @@ function bindCopyRow(root = document.getElementById('cabInsp'), all = false) {
   if (ins)
     ins.onchange = () => {
       commit();
-      if (ins.value === 'fly') design.install = 'fly';
-      else delete design.install;
+      // (several picked: every one of them)
+      for (const d of new Set([design, ...(multiPicks() || []).map((t) => t.d)]))
+        if (ins.value === 'fly') d.install = 'fly';
+        else delete d.install;
       done();
     };
   // the gap between the copies: laid out side by side again, that far apart
@@ -918,7 +1008,8 @@ function bindCopyRow(root = document.getElementById('cabInsp'), all = false) {
         for (const q of ownPlaces(d)) q.pan = Math.round(-v * 100) / 100;
         if (gap != null) respace(d, gap);
       }
-      if (all) for (const d of cabs()) if (d.pendingPlace) pendAt(d, +d.pendingPlace.gap || 0);
+      // (the new one shown again: beside the row in the System tab, or mirrored across the room)
+      for (const d of cabs()) if (d.pendingPlace && (all || d.pendingPlace.mirror)) pendAt(d, +d.pendingPlace.gap || 0);
       done();
     };
   const ok = root.querySelector('[data-plok]'),
@@ -931,9 +1022,24 @@ function bindCopyRow(root = document.getElementById('cabInsp'), all = false) {
         if (!d.pendingPlace) continue;
         const gap = +d.pendingPlace.gap || 0,
           pitch = +d.pendingPlace.pitch || 0;
+        const pend = d.pendingPlace;
         delete d.pendingPlace;
+        if (pend.mirror) {
+          // (the mirrored copy just where it was shown: the first one's height, depth and tilt, across and pan mirrored)
+          const P = ownPlaces(d),
+            q0 = P[0] || {},
+            tilt = tiltOf(d, 0, true);
+          P.push({
+            x: pend.x,
+            y: pend.y,
+            z: pend.z,
+            pan: pend.pan,
+            ...(tilt ? { tilt } : {}),
+            ...(q0.roll ? { roll: -q0.roll } : {}),
+          });
+        }
         // (the new one keeps the opposite pan it was shown with; it is the copy picked, on its own)
-        layoutCopies(d, copiesOf(d) + 1, gap, pitch, -(+(placesOf(d, true)[0] || {}).pan || 0));
+        else layoutCopies(d, copiesOf(d) + 1, gap, pitch, -(+(placesOf(d, true)[0] || {}).pan || 0));
         if (d === design) d.selPlace = d.places.length - 1;
       }
       done();
@@ -1185,11 +1291,21 @@ function bindPosOff() {
   if (t) t.dataset.step = unit() === 'in' ? 1 : unit() === 'cm' ? 2.5 : 25; // (dragged: an inch at a time)
   const base = offBase(design),
     setv = (v) => {
-      design.off = Math.round((v + base) * 100) / 100;
+      const nv = Math.round((v + base) * 100) / 100,
+        dv = nv - (+design.off || 0);
+      // (several picked: the others moved across by as much)
+      for (const d of new Set((multiPicks() || []).map((t) => t.d)))
+        if (d !== design) d.off = Math.round(((+d.off || 0) + dv) * 100) / 100;
+      design.off = nv;
       roomUpdate();
       posNote();
     };
   r.onpointerdown = () => {
+    commit(); // (an undo step for the move)
+    roomHold = true;
+  };
+  r.onkeydown = () => {
+    if (!roomHold) commit();
     roomHold = true;
   };
   r.oninput = () => {
@@ -1206,6 +1322,7 @@ function bindPosOff() {
     t.onchange = () => {
       const v = parseL(t.value);
       if (isFinite(v)) {
+        commit();
         setv(v);
         r.value = v;
       }
@@ -1677,8 +1794,35 @@ function objectInsp() {
           <label>Flare out ${numIn('tbFo', toU(tubeFlare(tb, 'o').mm), 'data-len="1"')}</label>
           <label>Flare in ${numIn('tbFi', toU(tubeFlare(tb, 'i').mm), 'data-len="1"')}</label>
         </div>
+        ${
+          (tb.n || 1) > 1
+            ? sliderRow(
+                'tbGap',
+                'Spacing',
+                tubeAcross(tb)[1] - tubeAcross(tb)[0],
+                tubeGapRange(tb).min,
+                tubeGapRange(tb).max,
+                snapStep(),
+              )
+            : ''
+        }
+        ${sliderRow('tbZo', 'Across', tb.zo || 0, -design.W / 2, design.W / 2, snapStep())}
         ${reg && reg.fb ? `<div class="note">fb ${reg.fb.toFixed(1)} Hz</div>` : ''}${PNL_END}`;
     el.innerHTML = h;
+    // the tubes' spacing (centre to centre) and the row's place across the width (off the middle), kept inside
+    if ($('tbGap'))
+      bindSlider('tbGap', (v) => {
+        const r = tubeGapRange(tb);
+        tb.gap = clamp(v, r.min, r.max);
+        const zo = tubeZClamp(tb, tb.zo || 0);
+        if (zo) tb.zo = zo;
+        else delete tb.zo;
+      });
+    bindSlider('tbZo', (v) => {
+      const zo = tubeZClamp(tb, v);
+      if (zo) tb.zo = zo;
+      else delete tb.zo;
+    });
 
     // (min: refused below it; floor: raised to it)
     const len = (id, key, min, floor = 0) =>
@@ -1697,6 +1841,10 @@ function objectInsp() {
       if (n > most) flash(`${most} fit side by side across the ${fmtL(design.W)} inside width.`);
       commit();
       tb.n = Math.min(n, most);
+      if (tb.gap) tb.gap = clamp(tb.gap, tubeGapRange(tb).min, tubeGapRange(tb).max); // (still fits)
+      const zo = tubeZClamp(tb, tb.zo || 0);
+      if (zo) tb.zo = zo;
+      else delete tb.zo;
       changed();
     };
     for (const [id, end] of [

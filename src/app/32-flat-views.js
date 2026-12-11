@@ -776,13 +776,15 @@ function flatDown(e, sx, sy) {
     else if (SIDE_ONLY.includes(tool)) flash('Side view only.');
     return;
   }
-  if (h.tubeSel) {
-    sel = [{ t: 'tube', id: h.tubeSel.id }];
-    refreshSide();
-    draw();
-    return;
-  }
   flatDrag = { hit: h, u, v, moved: false };
+  if (h.tubeSel) {
+    // a round port seen end-on: picked, and dragged along its board and across the width
+    sel = [{ t: 'tube', id: h.tubeSel.id }];
+    flatDrag.zo = h.tubeSel.zo || 0;
+    flatDrag.x0 = h.tubeSel.x;
+    flatDrag.y0 = h.tubeSel.y;
+    refreshSide();
+  }
   if (h.slat) {
     sel = [{ t: 'slat', id: h.slat.id }];
     flatDrag.o = slatSnap(h.slat);
@@ -812,7 +814,7 @@ function flatMove(sx, sy) {
       : h.tubeH
         ? flatTubeCursor(flatView(), h.tb, h.tubeH)
         : h.tubeSel
-          ? 'pointer'
+          ? 'move'
           : h.hole && (h.hole.k != null || h.hole.arc != null)
             ? 'crosshair'
             : 'move';
@@ -831,7 +833,13 @@ function flatMove(sx, sy) {
   const h = flatDrag.hit,
     M = plane(fv).inv(du, dv); // the move in the model
   if (h.tubeH) flatTubeDrag(h.tb, h.tubeH, u, v);
-  else if (h.hole) dragHole(h.hole, flatDrag, holeFace(fv, h.hole.p, u, v));
+  else if (h.tubeSel) {
+    const tb = h.tubeSel,
+      zo = tubeZClamp(tb, Math.round((flatDrag.zo + M.z) / snapStep()) * snapStep());
+    if (zo) tb.zo = zo;
+    else delete tb.zo;
+    if (M.x || M.y) moveDriverTo(tb, flatDrag.x0 + M.x, flatDrag.y0 + M.y, true);
+  } else if (h.hole) dragHole(h.hole, flatDrag, holeFace(fv, h.hole.p, u, v));
   else if (h.slat) moveSlat(h.slat, flatDrag.o, M.x, M.y, M.z);
   else if (h.drv) {
     // across the width (its offset from the middle, kept on the board), and along its board as in the side view
@@ -1469,7 +1477,8 @@ function viewPartsBack(g, ax) {
       return ax === 'x' ? -(p.y2 - p.y1) / L : (p.x2 - p.x1) / L; // (a model board's normal along the view's axis)
     },
     zClamp = (m, zo) => {
-      const R = (m.key ? driverDims(m.key).outer : m.d || 100) / 2,
+      if (!m.key) return tubeZClamp(m, Math.round(zo / snapStep()) * snapStep()); // (a round port's row of tubes)
+      const R = driverDims(m.key).outer / 2,
         zs = driverAcross({ ...m, zo: 0 }),
         half = Math.max(0, W / 2 - R - (Math.max(...zs) - Math.min(...zs)) / 2);
       return Math.max(-half, Math.min(half, roundStep(zo)));
@@ -1512,10 +1521,11 @@ function viewPartsBack(g, ax) {
       const q = a.find((c) => !same({ ...c, n: 0 }, { ...before.get(c.id), n: 0 })) || a[0],
         q0 = before.get(q.id),
         p = q.mount && design.panels.find((r) => r.id === q.mount.pid);
-      if (kind === 'drivers') {
+      {
+        // (moved across the width: the whole row, a driver's or a port's)
         const dz = viewInv(g.fv, q.x, q.y).z - viewInv(g.fv, q0.x, q0.y).z;
         m.zo = Math.abs(dz) > 0.01 ? zClamp(m, (m0.zo || 0) + dz) : m0.zo;
-        if (m.zo === undefined) delete m.zo;
+        if (!m.zo) delete m.zo;
       }
       if (p) {
         const side = Math.sign(viewInv(g.fv, q.nx, q.ny).a * nA(p)) || 1,

@@ -273,6 +273,7 @@ function roomUpdate() {
   );
   const absorb = absorberPanels(list, { xw, side, yf: y0, yc: y0 + H, Wr: Math.max(cabW + 50, mc.roomW || 4876.8) });
   const own = (mc.panels || [])
+      .map((q, pi) => ({ ...q, pi })) // (pi: which of the project's panels it is, for a click in the views)
       .filter((q) => !q.hidden)
       .flatMap((q) =>
         Array.from({ length: Math.max(1, Math.round(q.copies || 1)) }, (_, k) => ({

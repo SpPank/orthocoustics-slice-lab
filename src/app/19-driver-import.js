@@ -553,6 +553,7 @@ function loadDesign(d) {
     design = proj.cabs[proj.active];
     undo.length = 0;
     redo.length = 0;
+    roomBase = null; // (its own room: no step back to the old one)
     showCab();
     return;
   }

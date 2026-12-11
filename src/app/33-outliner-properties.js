@@ -414,9 +414,10 @@ function bindOutliner(tree) {
       openTab('props');
     } else if (r.cab != null) {
       leaveRoomPick();
-      // (System mode, Ctrl + click: that cabinet, or copy, picked as well, or let go)
-      if (appMode() !== 'cabinet' && (e.ctrlKey || e.metaKey))
+      // (System mode, Shift or Ctrl + click: that cabinet, or copy, picked as well, or let go)
+      if (appMode() !== 'cabinet' && (e.ctrlKey || e.metaKey || e.shiftKey))
         return sysToggle(r.cab, r.place != null ? r.place : null);
+      sysNoPick = false; // (picked again)
       if (sysPicks.length) sysPicks = [];
       if (!r.cur) switchCab(r.cab);
       // (a copy's row: that copy picked on its own, its place in the Cabinet tab's System panel; the cabinet's own

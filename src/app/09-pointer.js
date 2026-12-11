@@ -43,14 +43,25 @@ cv.addEventListener('pointerdown', (e) => {
       }
     }
     let fi = e.button === 0 ? sysFlatHit(wx, wy) : null;
-    // (Ctrl + click: that cabinet, or copy, picked as well, or let go)
-    if (fi != null && (e.ctrlKey || e.metaKey)) {
+    // (an acoustic panel, where no cabinet is in front of it)
+    if (fi == null && e.button === 0) {
+      const pp = sysPanHit(wx, wy);
+      if (pp != null) return pickPanel(pp);
+    }
+    // (Shift or Ctrl + click: that cabinet, or copy, picked as well, or let go)
+    if (fi != null && (e.ctrlKey || e.metaKey || e.shiftKey)) {
       sysToggle(fi, sysHitPlace);
       return;
     }
     // (a click on one already picked with others: they all move together; a click elsewhere picks only it)
     const hitPl = fi != null && copiesOf(fi === proj.active ? design : proj.cabs[fi]) > 1 ? sysHitPlace : null,
       group = fi != null && sysPicks.length > 0 && sysIsPicked(fi, hitPl == null ? 0 : hitPl);
+    if (fi != null && (sysNoPick || panSel() || npcSel())) {
+      sysNoPick = false;
+      activePan = null;
+      activeNpc = null;
+      renderCabTabs();
+    }
     if (fi != null && !group) {
       if (sysPicks.length) sysPicks = [];
       // (a click on a cabinet picks it: the one the panel shows, outlined)
@@ -77,7 +88,9 @@ cv.addEventListener('pointerdown', (e) => {
         ay: 0,
         moved: false,
       };
-    } else drag = { kind: 'pan', sx, sy, tx: view.tx, ty: view.ty, click: false, button: e.button };
+    } else
+      // (on nothing: a drag pans; a click lets go of what was picked)
+      drag = { kind: 'pan', sx, sy, tx: view.tx, ty: view.ty, click: e.button === 0, empty: true, button: e.button };
     return;
   }
   // the right button: a selection box (left to right a window, right to left crossing, as Rhino's; Shift: the points
@@ -1049,6 +1062,14 @@ cv.addEventListener('pointerleave', () => {
   draw();
 });
 cv.addEventListener('pointerup', (e) => {
+  if (drag && drag.kind === 'pan' && drag.empty && drag.button === 0) {
+    // (System mode: a click on nothing, not a drag: nothing picked)
+    const w = drag;
+    drag = null;
+    if (w.click) sysDeselect();
+    else draw();
+    return;
+  }
   if (drag && drag.kind === 'sysmic') {
     // the mic let go: moved there, and heard from there
     const w = drag;

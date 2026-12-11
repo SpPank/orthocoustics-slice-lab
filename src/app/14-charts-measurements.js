@@ -333,7 +333,13 @@ function seriesFor() {
         dash: [2, 3],
         label: 'T/S only',
       });
-    if (dspActive())
+    // unfiltered: no DSP. Bi-amp: each driver on its own amp (the cabinet's sum would still hold the ways' filters)
+    if (BWN && R.splLfRaw && R.splHfRaw)
+      base.series.push(
+        { x: f, y: up(R.splLfRaw), color: BIAMP_C.lf, width: 1, dash: [4, 3], label: `${BWN.lf} unfiltered` },
+        { x: f, y: up(R.splHfRaw), color: BIAMP_C.hf, width: 1, dash: [4, 3], label: `${BWN.hf} unfiltered` },
+      );
+    else if (dspActive())
       base.series.push({ x: f, y: up(R.splRaw), color: C.accent, width: 1, dash: [4, 3], label: 'Unfiltered' });
     const pc = portComp(); // the ports' flow loss at this power: drawn once it passes half a dB
     if (pc && pc.worst.dB < -0.5)
@@ -470,22 +476,35 @@ function seriesFor() {
       { x: f, y: R.xa, color: C.driver, width: 1.5, label: 'Reactance Xa' },
     );
   } else if (tab === 'gd') {
-    base.yLabel = 'ms';
-    base.series.push({ x: f, y: R.gd, color: C.accent, width: 2, label: 'Group delay' });
+    // in ms, or in cycles (UI.gdCyc): the delay times the frequency, how many of its own periods each one is late
+    const cyc = !!UI.gdCyc,
+      cv = (x, y) => (cyc ? y.map((v, i) => (v * x[i]) / 1000) : y);
+    base.yLabel = cyc ? 'cycles late' : 'ms';
+    const gd = cv(f, R.gd);
+    base.series.push({ x: f, y: gd, color: C.accent, width: 2, label: 'Group delay' });
     // a stack (System): each other cabinet's, and the system's as a whole
-    const stk = stackGdSeries();
+    const stk = stackGdSeries().map((q) => ({ ...q, y: cv(q.x, q.y) }));
     if (stk.length) {
       base.series[0].label = design.name || 'This cabinet';
       base.series.push(...stk);
     }
     overlays().forEach(
-      (p) => p.gd && base.series.unshift({ x: p.f, y: p.gd, color: p.col, dash: p.dash, width: 1.2, label: p.name }),
+      (p) =>
+        p.gd &&
+        base.series.unshift({ x: p.f, y: cv(p.f, p.gd), color: p.col, dash: p.dash, width: 1.2, label: p.name }),
     );
-    const vals = [R.gd, ...stk.map((q) => q.y)].flatMap((y) =>
-      y.filter((v, i) => f[i] >= Math.max(f0, 15) && f[i] <= f1 && isFinite(v)),
-    );
-    base.ymin = Math.min(0, Math.floor(Math.min(...vals) / 5) * 5);
-    base.ymax = Math.max(10, Math.ceil(Math.max(...vals) / 5) * 5);
+    // (fitted to the curves shown, over the frequencies shown: a hidden curve's spikes don't stretch it)
+    const shown = base.series.filter((q) => !lgHid(lgKey(q))),
+      vals = shown.flatMap((q) => q.y.filter((v, i) => q.x[i] >= Math.max(f0, 15) && q.x[i] <= f1 && isFinite(v)));
+    if (vals.length) {
+      let lo = Math.min(...vals),
+        hi = Math.max(...vals);
+      const span = cyc ? 0.2 : 2; // (at least this tall: a flat curve isn't blown up into noise)
+      if (hi - lo < span) [lo, hi] = [(lo + hi) / 2 - span / 2, (lo + hi) / 2 + span / 2];
+      const pad = (hi - lo) * 0.06;
+      base.ymin = lo - pad;
+      base.ymax = hi + pad;
+    } else [base.ymin, base.ymax] = [0, cyc ? 1 : 10];
   } else if (tab === 'vel') {
     base.yLabel = `m/s peak @ ${driveLabel(pw())}`;
     const kv = kAmp();

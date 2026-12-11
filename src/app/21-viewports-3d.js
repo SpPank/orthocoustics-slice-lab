@@ -2320,6 +2320,11 @@ function scene3dOnce() {
       if (q.derived) continue;
       const ox = (o) => xb - sd * o,
         pc = col01(KIND(q).col),
+        // (a panel of the project's: picked with a click, outlined when it is the one picked)
+        panObj = (mesh) =>
+          q.pi != null
+            ? { key: 'roompan:' + q.pi, mesh, color: pc, edge: pc, alpha: 0.55, nofit: true, hl: activePan === q.pi }
+            : { key: 'room', mesh, color: pc, edge: pc, alpha: 0.55, nopick: true, nofit: true },
         slab3 = (poly, a0, a1) => {
           const mesh = H3.prism(poly, a0, a1);
           if (q._rot) {
@@ -2346,7 +2351,7 @@ function scene3dOnce() {
             f(mesh.t, 6, true);
             f(mesh.l, 3, false);
           }
-          objs.push({ key: 'room', mesh, color: pc, edge: pc, alpha: 0.55, nopick: true, nofit: true });
+          objs.push(panObj(mesh));
         };
       if (q.part === 'seat') continue; // drawn with its back, as one L
       if (q.part === 'back') {
@@ -2403,7 +2408,7 @@ function scene3dOnce() {
           f(mesh.t, 6, true);
           f(mesh.l, 3, false);
         }
-        objs.push({ key: 'room', mesh, color: pc, edge: pc, alpha: 0.55, nopick: true, nofit: true });
+        objs.push(panObj(mesh));
         continue;
       }
       if (q._box) {
@@ -2594,13 +2599,36 @@ function sync3dNow() {
     appMode(), // (Cabinet mode: the cabinet alone; System: its copies too)
     proj.npcs || 0,
     micOn() ? [proj.mic, room] : 0,
-    proj.cabs.map((d, i) => (i === proj.active ? 0 : [d.panels, d.W, d.t, d.drivers, placeKey(d), d.hidden])),
+    proj.cabs.map((d, i) =>
+      i === proj.active
+        ? 0
+        : [
+            d.panels,
+            d.W,
+            d.t,
+            d.drivers,
+            d.tubes,
+            d.slats,
+            d.holes,
+            d.arcs,
+            d.views,
+            d.joints,
+            d.taper,
+            d.sideExt,
+            d.material,
+            d.sidePaint,
+            placeKey(d),
+            d.hidden,
+          ],
+    ),
     design.hidden,
     design.panels,
     design.drivers,
     placeKey(design),
     design.selPlace,
     typeof sysPicks !== 'undefined' ? sysPicks : null,
+    typeof sysNoPick !== 'undefined' ? sysNoPick : null,
+    typeof activePan !== 'undefined' ? activePan : null,
     design.views,
     design.joints,
     design.sideExt,
@@ -2608,6 +2636,8 @@ function sync3dNow() {
     design.taper,
     design.holes,
     design.slats,
+    design.tubes, // (round ports: their size, place, count, spacing and offset across)
+    design.arcs,
     design.drivers.map((d) => {
       const m = driverDims(d.key);
       return [m.outer, m.depth, m.cutout];
@@ -2676,10 +2706,17 @@ function fitActive() {
 function pick3d(key, q) {
   // System mode: a click on a cabinet picks that cabinet (nothing in it is edited here)
   if (appMode() !== 'cabinet') {
-    if (!key) return;
+    if (!key) return sysDeselect(); // (a click on nothing: nothing picked)
+    if (key.startsWith('roompan:')) return pickPanel(+key.slice(8)); // (an acoustic panel)
     const ci = key.startsWith('other:') ? +key.slice(6) : proj.active;
-    // (Ctrl + click: that cabinet, or copy, picked as well, or let go)
-    if (q.sub) return sysToggle(ci, q.place || 0);
+    // (Shift or Ctrl + click: that cabinet, or copy, picked as well, or let go)
+    if (q.sub || q.add) return sysToggle(ci, q.place || 0);
+    sysNoPick = false;
+    if (panSel() || npcSel()) {
+      activePan = null;
+      activeNpc = null;
+      renderCabTabs();
+    }
     if (sysPicks.length) {
       sysPicks = [];
       sysPicksChanged();
@@ -2935,10 +2972,28 @@ function initVps() {
 }
 
 /** where a round port's tubes sit across the width: n of them evenly spaced */
+/** a round port's tubes across the width: n side by side, tb.gap apart centre to centre (unset: spread evenly over
+ *  the width), the row moved tb.zo off the middle */
 function tubeAcross(tb) {
   const n = Math.max(1, Math.round(tb.n || 1)),
-    W = design.W;
-  return Array.from({ length: n }, (_, i) => (W * (i + 0.5)) / n);
+    W = design.W,
+    zo = tb.zo || 0;
+  if (tb.gap > 0 && n > 1) return Array.from({ length: n }, (_, i) => W / 2 + zo + (i - (n - 1) / 2) * tb.gap);
+  return Array.from({ length: n }, (_, i) => (W * (i + 0.5)) / n + zo);
+}
+/** a round port's outside diameter (its wall's outside) */
+const tubeOD = (tb) => (tb.d || 100) + 2 * TUBE_WALL;
+/** the tubes' spacing: closest (touching) and furthest (the outer two at the side panels) */
+function tubeGapRange(tb) {
+  const n = Math.max(1, Math.round(tb.n || 1)),
+    od = tubeOD(tb);
+  return { min: od, max: n > 1 ? Math.max(od, (design.W - od) / (n - 1)) : od };
+}
+/** how far the row of tubes can move off the middle, both ways, and zo kept within it */
+function tubeZClamp(tb, zo) {
+  const zs = tubeAcross({ ...tb, zo: 0 }),
+    half = Math.max(0, design.W / 2 - tubeOD(tb) / 2 - (Math.max(...zs) - Math.min(...zs)) / 2);
+  return Math.max(-half, Math.min(half, zo));
 }
 
 // ---- the other viewports showing a 2-D view ("panes"): each has its own canvas, view (zoom, pan) and 2-D view; it

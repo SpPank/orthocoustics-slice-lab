@@ -70,6 +70,9 @@ function placesShown(d) {
   const P = placesOf(d),
     pend = d && d.pendingPlace;
   if (!pend) return P;
+  // (a mirrored second copy: the first where it is, the new one across the room from it)
+  if (pend.mirror)
+    return [...P, { x: +pend.x || 0, y: +pend.y || 0, z: +pend.z || 0, pan: +pend.pan || 0, pending: true }];
   const n = P.length,
     q0 = placesOf(d, true)[0] || {},
     pans = Array.from({ length: n + 1 }, (_, k) => (k === n ? -(+q0.pan || 0) : +q0.pan || 0)),

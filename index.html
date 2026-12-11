@@ -10437,6 +10437,9 @@ function placesShown(d) {
   const P = placesOf(d),
     pend = d && d.pendingPlace;
   if (!pend) return P;
+  // (a mirrored second copy: the first where it is, the new one across the room from it)
+  if (pend.mirror)
+    return [...P, { x: +pend.x || 0, y: +pend.y || 0, z: +pend.z || 0, pan: +pend.pan || 0, pending: true }];
   const n = P.length,
     q0 = placesOf(d, true)[0] || {},
     pans = Array.from({ length: n + 1 }, (_, k) => (k === n ? -(+q0.pan || 0) : +q0.pan || 0)),
@@ -10937,7 +10940,36 @@ function snapshot(d = design) {
     others: (typeof proj !== 'undefined' ? proj.cabs : []).map((c) =>
       !c || c === design ? null : { places: c.places, off: c.off, tilt: c.tilt },
     ),
+    room: roomNow(), // (the mic, its room, the acoustic panels and the NPCs: a move of any of them undoes too)
   });
+}
+/** the room as an undo step keeps it: the mic and the room's settings, the acoustic panels, the NPCs */
+function roomNow() {
+  return typeof proj === 'undefined' ? null : { mic: proj.mic, npcs: proj.npcs || [] };
+}
+// A change to the room that no undo step was made for (a panel's field, the mic's sliders, an NPC dragged) gets one
+// when it is saved: the room as it was before it. A run of them close together (a slider dragged) is one step.
+var roomBase = null, // the room (JSON) as the last step or check left it; null: take it as it is now (a project loaded)
+  roomCommitted = false, // (an undo step was made since: it holds the room as it was, so no other is needed)
+  roomStepAt = 0; // (when the last of these steps was made)
+function roomCheck() {
+  if (typeof proj === 'undefined' || !design) return;
+  const now = JSON.stringify(roomNow());
+  if (roomBase == null || now === roomBase || roomCommitted) {
+    roomBase = now;
+    roomCommitted = false;
+    return;
+  }
+  const t = performance.now();
+  if (t - roomStepAt > 800) {
+    const s = JSON.parse(snapshot());
+    s.room = JSON.parse(roomBase);
+    undo.push(JSON.stringify(s));
+    if (undo.length > 120) undo.shift();
+    redo.length = 0;
+  }
+  roomStepAt = t;
+  roomBase = now;
 }
 /** an undo step back: the design on screen, and every other cabinet where it stood (an older step: the design alone) */
 function restoreStep(txt) {
@@ -10955,6 +10987,19 @@ function restoreStep(txt) {
   }
   design = o.design;
   proj.cabs[proj.active] = design;
+  if (o.room && o.room.mic) {
+    // (the room as it was: the mic, the panels, the NPCs)
+    proj.mic = o.room.mic;
+    proj.npcs = o.room.npcs || [];
+    if (typeof activePan !== 'undefined' && activePan != null && !(proj.mic.panels || [])[activePan]) activePan = null;
+    if (typeof activeNpc !== 'undefined' && activeNpc != null && !proj.npcs[activeNpc]) activeNpc = null;
+    roomBase = JSON.stringify(roomNow());
+    roomCommitted = false;
+    try {
+      roomUpdate();
+      renderCabTabs();
+    } catch (e) {}
+  }
   (o.sys ? o.others || [] : []).forEach((p, i) => {
     const c = proj.cabs[i];
     if (!p || !c || i === proj.active) return;
@@ -11007,6 +11052,7 @@ function freshProject(d) {
   activeNpc = null;
   activePan = null;
   design = d;
+  roomBase = null; // (a new room: no step back to the old one)
 }
 let scrub = null; // a number being dragged (TouchDesigner style); commit() keeps a whole drag as one undo step
 function commit() {
@@ -11017,6 +11063,7 @@ function commit() {
   undo.push(snapshot(VIEW ? VIEW.model : design)); // (in a flat view: the model, not the view's boards)
   if (undo.length > 120) undo.shift();
   redo.length = 0;
+  roomCommitted = true;
 }
 function doUndo() {
   if (!undo.length) return;
@@ -13506,6 +13553,10 @@ function simulate() {
       const w = (q) => 20 * Math.log10((HC.abs(q) * nCop * aF) / 2e-5 + 1e-20);
       (out.splLf || (out.splLf = [])).push(w(s.ways.lf));
       (out.splHf || (out.splHf = [])).push(w(s.ways.hf));
+      // (and each driver unfiltered: no DSP at all, the input's or its way's)
+      const wr = (q) => 20 * Math.log10((HC.abs(q) * nCop) / 2e-5 + 1e-20);
+      (out.splLfRaw || (out.splLfRaw = [])).push(wr(s.waysRaw.lf));
+      (out.splHfRaw || (out.splHfRaw = [])).push(wr(s.waysRaw.hf));
     }
     out.spl.push(20 * Math.log10(HC.abs(p) / 2e-5 + 1e-20));
     out.ze.push(HC.abs(s.Zin));
@@ -13640,6 +13691,7 @@ function scaleR(k) {
   const dB = 20 * Math.log10(k);
   R.spl = R.spl.map((v) => v + dB);
   R.splRaw = R.splRaw.map((v) => v + dB);
+  for (const k2 of ['splLf', 'splHf', 'splLfRaw', 'splHfRaw']) if (R[k2]) R[k2] = R[k2].map((v) => v + dB); // (bi-amp)
   R.H = R.H.map((h) => HC.scl(h, k));
   if (R.Hraw) R.Hraw = R.Hraw.map((h) => HC.scl(h, k));
   if (R.velRaw) R.velRaw = R.velRaw.map((a) => a.map((v) => v * k));
@@ -15548,14 +15600,25 @@ cv.addEventListener('pointerdown', (e) => {
       }
     }
     let fi = e.button === 0 ? sysFlatHit(wx, wy) : null;
-    // (Ctrl + click: that cabinet, or copy, picked as well, or let go)
-    if (fi != null && (e.ctrlKey || e.metaKey)) {
+    // (an acoustic panel, where no cabinet is in front of it)
+    if (fi == null && e.button === 0) {
+      const pp = sysPanHit(wx, wy);
+      if (pp != null) return pickPanel(pp);
+    }
+    // (Shift or Ctrl + click: that cabinet, or copy, picked as well, or let go)
+    if (fi != null && (e.ctrlKey || e.metaKey || e.shiftKey)) {
       sysToggle(fi, sysHitPlace);
       return;
     }
     // (a click on one already picked with others: they all move together; a click elsewhere picks only it)
     const hitPl = fi != null && copiesOf(fi === proj.active ? design : proj.cabs[fi]) > 1 ? sysHitPlace : null,
       group = fi != null && sysPicks.length > 0 && sysIsPicked(fi, hitPl == null ? 0 : hitPl);
+    if (fi != null && (sysNoPick || panSel() || npcSel())) {
+      sysNoPick = false;
+      activePan = null;
+      activeNpc = null;
+      renderCabTabs();
+    }
     if (fi != null && !group) {
       if (sysPicks.length) sysPicks = [];
       // (a click on a cabinet picks it: the one the panel shows, outlined)
@@ -15582,7 +15645,9 @@ cv.addEventListener('pointerdown', (e) => {
         ay: 0,
         moved: false,
       };
-    } else drag = { kind: 'pan', sx, sy, tx: view.tx, ty: view.ty, click: false, button: e.button };
+    } else
+      // (on nothing: a drag pans; a click lets go of what was picked)
+      drag = { kind: 'pan', sx, sy, tx: view.tx, ty: view.ty, click: e.button === 0, empty: true, button: e.button };
     return;
   }
   // the right button: a selection box (left to right a window, right to left crossing, as Rhino's; Shift: the points
@@ -16554,6 +16619,14 @@ cv.addEventListener('pointerleave', () => {
   draw();
 });
 cv.addEventListener('pointerup', (e) => {
+  if (drag && drag.kind === 'pan' && drag.empty && drag.button === 0) {
+    // (System mode: a click on nothing, not a drag: nothing picked)
+    const w = drag;
+    drag = null;
+    if (w.click) sysDeselect();
+    else draw();
+    return;
+  }
   if (drag && drag.kind === 'sysmic') {
     // the mic let go: moved there, and heard from there
     const w = drag;
@@ -19146,6 +19219,7 @@ function projParts() {
   return { active: proj.active, stack: proj.stack, mic: proj.mic, meas: proj.meas || [], npcs: proj.npcs || [] };
 }
 function saveProject() {
+  roomCheck(); // (a change to the room: an undo step for it)
   proj.cabs[proj.active] = design;
   LS.set('shl.design', JSON.stringify(design));
   LS.set(
@@ -22778,7 +22852,13 @@ function seriesFor() {
         dash: [2, 3],
         label: 'T/S only',
       });
-    if (dspActive())
+    // unfiltered: no DSP. Bi-amp: each driver on its own amp (the cabinet's sum would still hold the ways' filters)
+    if (BWN && R.splLfRaw && R.splHfRaw)
+      base.series.push(
+        { x: f, y: up(R.splLfRaw), color: BIAMP_C.lf, width: 1, dash: [4, 3], label: `${BWN.lf} unfiltered` },
+        { x: f, y: up(R.splHfRaw), color: BIAMP_C.hf, width: 1, dash: [4, 3], label: `${BWN.hf} unfiltered` },
+      );
+    else if (dspActive())
       base.series.push({ x: f, y: up(R.splRaw), color: C.accent, width: 1, dash: [4, 3], label: 'Unfiltered' });
     const pc = portComp(); // the ports' flow loss at this power: drawn once it passes half a dB
     if (pc && pc.worst.dB < -0.5)
@@ -22915,22 +22995,35 @@ function seriesFor() {
       { x: f, y: R.xa, color: C.driver, width: 1.5, label: 'Reactance Xa' },
     );
   } else if (tab === 'gd') {
-    base.yLabel = 'ms';
-    base.series.push({ x: f, y: R.gd, color: C.accent, width: 2, label: 'Group delay' });
+    // in ms, or in cycles (UI.gdCyc): the delay times the frequency, how many of its own periods each one is late
+    const cyc = !!UI.gdCyc,
+      cv = (x, y) => (cyc ? y.map((v, i) => (v * x[i]) / 1000) : y);
+    base.yLabel = cyc ? 'cycles late' : 'ms';
+    const gd = cv(f, R.gd);
+    base.series.push({ x: f, y: gd, color: C.accent, width: 2, label: 'Group delay' });
     // a stack (System): each other cabinet's, and the system's as a whole
-    const stk = stackGdSeries();
+    const stk = stackGdSeries().map((q) => ({ ...q, y: cv(q.x, q.y) }));
     if (stk.length) {
       base.series[0].label = design.name || 'This cabinet';
       base.series.push(...stk);
     }
     overlays().forEach(
-      (p) => p.gd && base.series.unshift({ x: p.f, y: p.gd, color: p.col, dash: p.dash, width: 1.2, label: p.name }),
+      (p) =>
+        p.gd &&
+        base.series.unshift({ x: p.f, y: cv(p.f, p.gd), color: p.col, dash: p.dash, width: 1.2, label: p.name }),
     );
-    const vals = [R.gd, ...stk.map((q) => q.y)].flatMap((y) =>
-      y.filter((v, i) => f[i] >= Math.max(f0, 15) && f[i] <= f1 && isFinite(v)),
-    );
-    base.ymin = Math.min(0, Math.floor(Math.min(...vals) / 5) * 5);
-    base.ymax = Math.max(10, Math.ceil(Math.max(...vals) / 5) * 5);
+    // (fitted to the curves shown, over the frequencies shown: a hidden curve's spikes don't stretch it)
+    const shown = base.series.filter((q) => !lgHid(lgKey(q))),
+      vals = shown.flatMap((q) => q.y.filter((v, i) => q.x[i] >= Math.max(f0, 15) && q.x[i] <= f1 && isFinite(v)));
+    if (vals.length) {
+      let lo = Math.min(...vals),
+        hi = Math.max(...vals);
+      const span = cyc ? 0.2 : 2; // (at least this tall: a flat curve isn't blown up into noise)
+      if (hi - lo < span) [lo, hi] = [(lo + hi) / 2 - span / 2, (lo + hi) / 2 + span / 2];
+      const pad = (hi - lo) * 0.06;
+      base.ymin = lo - pad;
+      base.ymax = hi + pad;
+    } else [base.ymin, base.ymax] = [0, cyc ? 1 : 10];
   } else if (tab === 'vel') {
     base.yLabel = `m/s peak @ ${driveLabel(pw())}`;
     const kv = kAmp();
@@ -24194,6 +24287,8 @@ function solveCab(P, f, d, o) {
       biamp: { Ha, Hb },
       // (each way on its own, through its own amp and chain: the woofer's and the horn's own curves)
       ways: { lf: HC.mul(a.pff, Ha), hf: HC.mul(b.pff, Hb) },
+      // (and unfiltered: each on its own amp, the Power setting's watts into its own impedance, no DSP or amp level)
+      waysRaw: { lf: HC.scl(a.pff, Math.sqrt(Zw.lf / Zw.ref)), hf: HC.scl(b.pff, Math.sqrt(Zw.hf / Zw.ref)) },
     };
   }
   if (!N) {
@@ -24902,6 +24997,10 @@ function refreshLegend() {
     parts.push(
       `<span>${T && T.all > 1 ? `All ${T.all} cabinets together at the mic, in the room with its panels. ` : ''}Long bright streaks = ringing (pipe or chamber resonance).</span><label class="row decayrng" title="How much time the plot covers, from the first sound: 60 slices spread over it. Longer shows the room's and the pipes' slow decay; shorter shows the first moments in detail.">Range <input type="range" id="decayMs" min="20" max="1000" step="10" value="${decayMs()}"><input class="num" id="decayMs_t" type="text" inputmode="decimal" value="${decayMs()}" style="width:4em"><span class="u">ms</span></label>`,
     );
+  if (tab === 'gd')
+    parts.push(
+      `<label class="row" title="ms: how late each frequency comes out. Cycles: that delay times the frequency, how many of its own periods it is late (× 360 for degrees of phase)">Show <select id="gdUnit"><option value="ms">ms</option><option value="cyc" ${UI.gdCyc ? 'selected' : ''}>cycles</option></select></label>`,
+    );
   if (tab === 'step')
     parts.push(
       `<span>${dspActive() ? 'Through the DSP filters' : 'Unfiltered (DSP off)'} · time from amplifier.</span>`,
@@ -25085,6 +25184,12 @@ function refreshLegend() {
     };
   }
   bindDspBar();
+  if ($('gdUnit'))
+    $('gdUnit').onchange = (e) => {
+      UI.gdCyc = e.target.value === 'cyc' || undefined;
+      saveUI();
+      drawChart();
+    };
   if ($('decayMs')) {
     // the decay plot's range: re-slice the impulse response already worked out
     let raf = 0;
@@ -27067,9 +27172,11 @@ function bindSlider(id, apply, isAngle, root) {
   r.addEventListener('keydown', start);
   r.addEventListener('input', () => {
     start();
-    const v = +r.value;
-    apply(isAngle ? v : roundStep(v));
-    if (tbox) tbox.value = isAngle ? v.toFixed(1) : toU(roundStep(v));
+    // (a length: to the grid with Snap on, else free, to a tenth of a mm)
+    const v = +r.value,
+      rs = (x) => Math.round(x / snapStep()) * snapStep();
+    apply(isAngle ? v : rs(v));
+    if (tbox) tbox.value = isAngle ? v.toFixed(1) : toU(rs(v));
     liveChanged();
   });
   ['change', 'keyup', 'blur'].forEach((ev) => r.addEventListener(ev, slideEnd));
@@ -27322,7 +27429,13 @@ function copyRowHtml(d = design, all = false) {
     same = (k, len = true) =>
       Q.every((q) => (+q[k] || 0) === (+Q[0][k] || 0)) ? (len ? toU(+Q[0][k] || 0) : +(+Q[0][k] || 0).toFixed(2)) : '';
   return `<div class="posrow plrow">
-      ${pk == null ? '' : `<span class="pln" title="This copy alone: pick the cabinet in the Outliner for every copy">Copy ${pk + 1}</span>`}
+      ${
+        !all && multiPicks()
+          ? `<span class="pln" title="Several picked (Shift or Ctrl + click): these settings change every one of them. Up, Back and Across move them together; a mirrored one turns the other way">${multiPicks().length} picked</span>`
+          : pk == null
+            ? ''
+            : `<span class="pln" title="This copy alone: pick the cabinet in the Outliner for every copy">Copy ${pk + 1}</span>`
+      }
       ${
         all
           ? ''
@@ -27349,7 +27462,11 @@ function copyRowHtml(d = design, all = false) {
     </div>${all ? '' : simRowHtml(d, pk)}
     ${
       pend
-        ? `<div class="posrow plrow"><span class="pln">New</span><span title="The gap between the copies, side by side">Across</span>${f('data-pngap="1" data-min="0"', toU(+pend.gap || 0))}<span class="u">${U}</span><span title="${all ? "The new stack's pan: always the opposite of the others'" : "The new one's pan: always the opposite of the others'"}">Pan</span>${f('data-pnpan="1"', +(-(+(P[0] || {}).pan || 0)).toFixed(2), false)}<span class="u">°</span><button class="primary" data-plok="1">OK</button><button data-plcancel="1">Cancel</button></div>`
+        ? `<div class="posrow plrow"><span class="pln">New</span>${
+            pend.mirror
+              ? `<span title="The other side of the room's centre line, as far off it and turned the other way">Mirrored</span>`
+              : `<span title="The gap between the copies, side by side">Across</span>${f('data-pngap="1" data-min="0"', toU(+pend.gap || 0))}<span class="u">${U}</span>`
+          }<span title="${all ? "The new stack's pan: always the opposite of the others'" : "The new one's pan: always the opposite of the others'"}">Pan</span>${f('data-pnpan="1"', +(-(+(P[0] || {}).pan || 0)).toFixed(2), false)}<span class="u">°</span><button class="primary" data-plok="1">OK</button><button data-plcancel="1">Cancel</button></div>`
         : `${
             all || P.length < 2
               ? ''
@@ -27360,6 +27477,54 @@ function copyRowHtml(d = design, all = false) {
               : `<div class="posrow"><label title="Ground stack: it falls, tips or slides when it isn't held up flat (the physics); Fly: it hangs where it is put">Installation <select data-install="1"><option value="ground"${d.install === 'fly' ? '' : ' selected'}>Ground stack</option><option value="fly"${d.install === 'fly' ? ' selected' : ''}>Fly</option></select></label></div>`
           }`
     }`;
+}
+/** several cabinets or copies picked (System mode): [{d, i, place}] the panel's first, else null (one, or the System
+ *  tab's every cabinet) */
+function multiPicks() {
+  const P = typeof sysAllPicks === 'function' ? sysAllPicks() : [];
+  if (P.length < 2) return null;
+  return P.map((q) => ({ d: q.cab === proj.active ? design : proj.cabs[q.cab], i: q.cab, place: q.place })).filter(
+    (q) => q.d,
+  );
+}
+/** a placement field set with several picked: Up, Back and Across move every one by as much as the first one moved
+ *  (they keep their places to each other); Tilt is each one's; Pan each one's, a mirrored one (turned the other way
+ *  from the first) the opposite */
+function multiPlace(M, key, v) {
+  const one = (t) => t.place != null && copiesOf(t.d) > 1, // (a copy picked on its own, else every copy of it)
+    f = M[0],
+    FP = ownPlaces(f.d),
+    fq = FP[one(f) ? f.place : 0],
+    r2 = (x) => Math.round(x * 100) / 100,
+    was =
+      key === 'y'
+        ? upOf(f.d, true) + (one(f) ? (+fq.y || 0) - (+FP[0].y || 0) : 0)
+        : key === 'tilt'
+          ? tiltOf(f.d, one(f) ? f.place : 0, true)
+          : +fq[key] || 0,
+    dv = v - was,
+    p0 = +fq.pan || 0;
+  const lift = new Set();
+  for (const t of M) {
+    const P = ownPlaces(t.d),
+      ks = one(t) ? [t.place] : P.map((_, k) => k);
+    for (const k of ks) {
+      const q = P[k];
+      if (key === 'pan') q.pan = r2(Math.abs(p0) > 0.01 && Math.abs((+q.pan || 0) + p0) < 0.01 ? -v : v);
+      else if (key === 'tilt') q.tilt = r2(v);
+      else q[key] = r2((+q[key] || 0) + dv);
+      lift.add(t.i + ':' + k);
+    }
+    if (key === 'tilt' && !one(t)) t.d.tilt = r2(v);
+  }
+  // (nothing under the floor: a copy that would go below it, as it now stands, stops on it)
+  if (key === 'y' || key === 'pan' || key === 'tilt')
+    for (const s of lift) {
+      const [i, k] = s.split(':').map(Number),
+        d = i === proj.active ? design : proj.cabs[i],
+        lo = sysLowest([{ i, place: k }]);
+      if (lo < 0) ownPlaces(d)[k].y = r2((+ownPlaces(d)[k].y || 0) - lo);
+    }
 }
 function bindCopyRow(root = document.getElementById('cabInsp'), all = false) {
   if (!root) return;
@@ -27378,6 +27543,23 @@ function bindCopyRow(root = document.getElementById('cabInsp'), all = false) {
       const P = placesOf(d, true),
         q0 = P[0] || {},
         right = Math.max(...P.map((q) => +q.z || 0));
+      // the second copy: the first mirrored across the room's centre line, turned the other way (a stereo pair), when
+      // it stands far enough off centre for the two to clear each other
+      if (P.length === 1) {
+        const off = +d.off || 0,
+          at = off + (+q0.z || 0);
+        if (Math.abs(at) >= copyHalf(d, +q0.pan || 0) + 1) {
+          d.pendingPlace = {
+            x: +q0.x || 0,
+            y: +q0.y || 0,
+            z: Math.round((-2 * off - (+q0.z || 0)) * 100) / 100,
+            pan: -(+q0.pan || 0),
+            gap,
+            mirror: true,
+          };
+          return;
+        }
+      }
       d.pendingPlace = {
         x: +q0.x || 0,
         y: +q0.y || 0,
@@ -27392,6 +27574,11 @@ function bindCopyRow(root = document.getElementById('cabInsp'), all = false) {
       const v = parseFloat(e.target.value);
       if (!isFinite(v) || Math.abs(v) > 180) return refreshSide();
       commit();
+      const M = multiPicks();
+      if (M) {
+        multiPlace(M, 'tilt', v);
+        return changed();
+      }
       // (a copy picked on its own: its tilt alone; else the cabinet's, every copy's)
       const pk = pickedPlace(design);
       if (pk != null) ownPlaces(design)[pk].tilt = +v.toFixed(2);
@@ -27432,6 +27619,12 @@ function bindCopyRow(root = document.getElementById('cabInsp'), all = false) {
         v = key === 'pan' ? parseFloat(el.value) : parseL(el.value);
       if (!isFinite(v) || (key === 'pan' && Math.abs(v) > 180)) return refreshSide();
       commit();
+      // (several picked: every one of them)
+      const M = multiPicks();
+      if (M) {
+        multiPlace(M, key, v);
+        return done();
+      }
       const pk = pickedPlace(design);
       if (pk != null) {
         // (a copy picked on its own: only it moves; up from where it is now)
@@ -27506,8 +27699,10 @@ function bindCopyRow(root = document.getElementById('cabInsp'), all = false) {
   if (ins)
     ins.onchange = () => {
       commit();
-      if (ins.value === 'fly') design.install = 'fly';
-      else delete design.install;
+      // (several picked: every one of them)
+      for (const d of new Set([design, ...(multiPicks() || []).map((t) => t.d)]))
+        if (ins.value === 'fly') d.install = 'fly';
+        else delete d.install;
       done();
     };
   // the gap between the copies: laid out side by side again, that far apart
@@ -27564,7 +27759,8 @@ function bindCopyRow(root = document.getElementById('cabInsp'), all = false) {
         for (const q of ownPlaces(d)) q.pan = Math.round(-v * 100) / 100;
         if (gap != null) respace(d, gap);
       }
-      if (all) for (const d of cabs()) if (d.pendingPlace) pendAt(d, +d.pendingPlace.gap || 0);
+      // (the new one shown again: beside the row in the System tab, or mirrored across the room)
+      for (const d of cabs()) if (d.pendingPlace && (all || d.pendingPlace.mirror)) pendAt(d, +d.pendingPlace.gap || 0);
       done();
     };
   const ok = root.querySelector('[data-plok]'),
@@ -27577,9 +27773,24 @@ function bindCopyRow(root = document.getElementById('cabInsp'), all = false) {
         if (!d.pendingPlace) continue;
         const gap = +d.pendingPlace.gap || 0,
           pitch = +d.pendingPlace.pitch || 0;
+        const pend = d.pendingPlace;
         delete d.pendingPlace;
+        if (pend.mirror) {
+          // (the mirrored copy just where it was shown: the first one's height, depth and tilt, across and pan mirrored)
+          const P = ownPlaces(d),
+            q0 = P[0] || {},
+            tilt = tiltOf(d, 0, true);
+          P.push({
+            x: pend.x,
+            y: pend.y,
+            z: pend.z,
+            pan: pend.pan,
+            ...(tilt ? { tilt } : {}),
+            ...(q0.roll ? { roll: -q0.roll } : {}),
+          });
+        }
         // (the new one keeps the opposite pan it was shown with; it is the copy picked, on its own)
-        layoutCopies(d, copiesOf(d) + 1, gap, pitch, -(+(placesOf(d, true)[0] || {}).pan || 0));
+        else layoutCopies(d, copiesOf(d) + 1, gap, pitch, -(+(placesOf(d, true)[0] || {}).pan || 0));
         if (d === design) d.selPlace = d.places.length - 1;
       }
       done();
@@ -27831,11 +28042,21 @@ function bindPosOff() {
   if (t) t.dataset.step = unit() === 'in' ? 1 : unit() === 'cm' ? 2.5 : 25; // (dragged: an inch at a time)
   const base = offBase(design),
     setv = (v) => {
-      design.off = Math.round((v + base) * 100) / 100;
+      const nv = Math.round((v + base) * 100) / 100,
+        dv = nv - (+design.off || 0);
+      // (several picked: the others moved across by as much)
+      for (const d of new Set((multiPicks() || []).map((t) => t.d)))
+        if (d !== design) d.off = Math.round(((+d.off || 0) + dv) * 100) / 100;
+      design.off = nv;
       roomUpdate();
       posNote();
     };
   r.onpointerdown = () => {
+    commit(); // (an undo step for the move)
+    roomHold = true;
+  };
+  r.onkeydown = () => {
+    if (!roomHold) commit();
     roomHold = true;
   };
   r.oninput = () => {
@@ -27852,6 +28073,7 @@ function bindPosOff() {
     t.onchange = () => {
       const v = parseL(t.value);
       if (isFinite(v)) {
+        commit();
         setv(v);
         r.value = v;
       }
@@ -28323,8 +28545,35 @@ function objectInsp() {
           <label>Flare out ${numIn('tbFo', toU(tubeFlare(tb, 'o').mm), 'data-len="1"')}</label>
           <label>Flare in ${numIn('tbFi', toU(tubeFlare(tb, 'i').mm), 'data-len="1"')}</label>
         </div>
+        ${
+          (tb.n || 1) > 1
+            ? sliderRow(
+                'tbGap',
+                'Spacing',
+                tubeAcross(tb)[1] - tubeAcross(tb)[0],
+                tubeGapRange(tb).min,
+                tubeGapRange(tb).max,
+                snapStep(),
+              )
+            : ''
+        }
+        ${sliderRow('tbZo', 'Across', tb.zo || 0, -design.W / 2, design.W / 2, snapStep())}
         ${reg && reg.fb ? `<div class="note">fb ${reg.fb.toFixed(1)} Hz</div>` : ''}${PNL_END}`;
     el.innerHTML = h;
+    // the tubes' spacing (centre to centre) and the row's place across the width (off the middle), kept inside
+    if ($('tbGap'))
+      bindSlider('tbGap', (v) => {
+        const r = tubeGapRange(tb);
+        tb.gap = clamp(v, r.min, r.max);
+        const zo = tubeZClamp(tb, tb.zo || 0);
+        if (zo) tb.zo = zo;
+        else delete tb.zo;
+      });
+    bindSlider('tbZo', (v) => {
+      const zo = tubeZClamp(tb, v);
+      if (zo) tb.zo = zo;
+      else delete tb.zo;
+    });
 
     // (min: refused below it; floor: raised to it)
     const len = (id, key, min, floor = 0) =>
@@ -28343,6 +28592,10 @@ function objectInsp() {
       if (n > most) flash(`${most} fit side by side across the ${fmtL(design.W)} inside width.`);
       commit();
       tb.n = Math.min(n, most);
+      if (tb.gap) tb.gap = clamp(tb.gap, tubeGapRange(tb).min, tubeGapRange(tb).max); // (still fits)
+      const zo = tubeZClamp(tb, tb.zo || 0);
+      if (zo) tb.zo = zo;
+      else delete tb.zo;
       changed();
     };
     for (const [id, end] of [
@@ -29782,6 +30035,7 @@ function loadDesign(d) {
     design = proj.cabs[proj.active];
     undo.length = 0;
     redo.length = 0;
+    roomBase = null; // (its own room: no step back to the old one)
     showCab();
     return;
   }
@@ -32418,6 +32672,11 @@ function scene3dOnce() {
       if (q.derived) continue;
       const ox = (o) => xb - sd * o,
         pc = col01(KIND(q).col),
+        // (a panel of the project's: picked with a click, outlined when it is the one picked)
+        panObj = (mesh) =>
+          q.pi != null
+            ? { key: 'roompan:' + q.pi, mesh, color: pc, edge: pc, alpha: 0.55, nofit: true, hl: activePan === q.pi }
+            : { key: 'room', mesh, color: pc, edge: pc, alpha: 0.55, nopick: true, nofit: true },
         slab3 = (poly, a0, a1) => {
           const mesh = H3.prism(poly, a0, a1);
           if (q._rot) {
@@ -32444,7 +32703,7 @@ function scene3dOnce() {
             f(mesh.t, 6, true);
             f(mesh.l, 3, false);
           }
-          objs.push({ key: 'room', mesh, color: pc, edge: pc, alpha: 0.55, nopick: true, nofit: true });
+          objs.push(panObj(mesh));
         };
       if (q.part === 'seat') continue; // drawn with its back, as one L
       if (q.part === 'back') {
@@ -32501,7 +32760,7 @@ function scene3dOnce() {
           f(mesh.t, 6, true);
           f(mesh.l, 3, false);
         }
-        objs.push({ key: 'room', mesh, color: pc, edge: pc, alpha: 0.55, nopick: true, nofit: true });
+        objs.push(panObj(mesh));
         continue;
       }
       if (q._box) {
@@ -32692,13 +32951,36 @@ function sync3dNow() {
     appMode(), // (Cabinet mode: the cabinet alone; System: its copies too)
     proj.npcs || 0,
     micOn() ? [proj.mic, room] : 0,
-    proj.cabs.map((d, i) => (i === proj.active ? 0 : [d.panels, d.W, d.t, d.drivers, placeKey(d), d.hidden])),
+    proj.cabs.map((d, i) =>
+      i === proj.active
+        ? 0
+        : [
+            d.panels,
+            d.W,
+            d.t,
+            d.drivers,
+            d.tubes,
+            d.slats,
+            d.holes,
+            d.arcs,
+            d.views,
+            d.joints,
+            d.taper,
+            d.sideExt,
+            d.material,
+            d.sidePaint,
+            placeKey(d),
+            d.hidden,
+          ],
+    ),
     design.hidden,
     design.panels,
     design.drivers,
     placeKey(design),
     design.selPlace,
     typeof sysPicks !== 'undefined' ? sysPicks : null,
+    typeof sysNoPick !== 'undefined' ? sysNoPick : null,
+    typeof activePan !== 'undefined' ? activePan : null,
     design.views,
     design.joints,
     design.sideExt,
@@ -32706,6 +32988,8 @@ function sync3dNow() {
     design.taper,
     design.holes,
     design.slats,
+    design.tubes, // (round ports: their size, place, count, spacing and offset across)
+    design.arcs,
     design.drivers.map((d) => {
       const m = driverDims(d.key);
       return [m.outer, m.depth, m.cutout];
@@ -32774,10 +33058,17 @@ function fitActive() {
 function pick3d(key, q) {
   // System mode: a click on a cabinet picks that cabinet (nothing in it is edited here)
   if (appMode() !== 'cabinet') {
-    if (!key) return;
+    if (!key) return sysDeselect(); // (a click on nothing: nothing picked)
+    if (key.startsWith('roompan:')) return pickPanel(+key.slice(8)); // (an acoustic panel)
     const ci = key.startsWith('other:') ? +key.slice(6) : proj.active;
-    // (Ctrl + click: that cabinet, or copy, picked as well, or let go)
-    if (q.sub) return sysToggle(ci, q.place || 0);
+    // (Shift or Ctrl + click: that cabinet, or copy, picked as well, or let go)
+    if (q.sub || q.add) return sysToggle(ci, q.place || 0);
+    sysNoPick = false;
+    if (panSel() || npcSel()) {
+      activePan = null;
+      activeNpc = null;
+      renderCabTabs();
+    }
     if (sysPicks.length) {
       sysPicks = [];
       sysPicksChanged();
@@ -33033,10 +33324,28 @@ function initVps() {
 }
 
 /** where a round port's tubes sit across the width: n of them evenly spaced */
+/** a round port's tubes across the width: n side by side, tb.gap apart centre to centre (unset: spread evenly over
+ *  the width), the row moved tb.zo off the middle */
 function tubeAcross(tb) {
   const n = Math.max(1, Math.round(tb.n || 1)),
-    W = design.W;
-  return Array.from({ length: n }, (_, i) => (W * (i + 0.5)) / n);
+    W = design.W,
+    zo = tb.zo || 0;
+  if (tb.gap > 0 && n > 1) return Array.from({ length: n }, (_, i) => W / 2 + zo + (i - (n - 1) / 2) * tb.gap);
+  return Array.from({ length: n }, (_, i) => (W * (i + 0.5)) / n + zo);
+}
+/** a round port's outside diameter (its wall's outside) */
+const tubeOD = (tb) => (tb.d || 100) + 2 * TUBE_WALL;
+/** the tubes' spacing: closest (touching) and furthest (the outer two at the side panels) */
+function tubeGapRange(tb) {
+  const n = Math.max(1, Math.round(tb.n || 1)),
+    od = tubeOD(tb);
+  return { min: od, max: n > 1 ? Math.max(od, (design.W - od) / (n - 1)) : od };
+}
+/** how far the row of tubes can move off the middle, both ways, and zo kept within it */
+function tubeZClamp(tb, zo) {
+  const zs = tubeAcross({ ...tb, zo: 0 }),
+    half = Math.max(0, design.W / 2 - tubeOD(tb) / 2 - (Math.max(...zs) - Math.min(...zs)) / 2);
+  return Math.max(-half, Math.min(half, zo));
 }
 
 // ---- the other viewports showing a 2-D view ("panes"): each has its own canvas, view (zoom, pan) and 2-D view; it
@@ -34179,7 +34488,7 @@ function renderCabTabs() {
           `<button class="cab ${i === proj.active && !panSel() && !npcSel() ? 'on' : ''}" role="tab" aria-selected="${i === proj.active}" data-i="${i}" title="${i === proj.active ? 'Double-click to rename' : 'Switch to this cabinet'}">${esc(d.name || 'Cabinet ' + (i + 1))}</button><button class="eye ${d.hidden ? 'off' : ''}" data-eye="${i}" title="${d.hidden ? 'Hidden: not heard and not drawn. Click to show it again' : 'Hide this cabinet: leave it out of the sound and the picture'}" aria-label="${d.hidden ? 'Show' : 'Hide'} ${esc(d.name || 'cabinet')}" aria-pressed="${!!d.hidden}"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/>${d.hidden ? '<path d="M3 3l18 18" stroke="currentColor" stroke-width="2.4"/>' : ''}</svg></button>${proj.cabs.length > 1 ? `<button class="x" data-x="${i}" title="Remove this cabinet from the project" aria-label="Remove ${esc(d.name || 'cabinet')}">×</button>` : ''}`,
       )
       .join('') +
-    (appMode() === 'cabinet' ? '' : `<button id="cabAdd" title="Add a cabinet to this project">+ Cabinet</button>`) +
+    `<button id="cabAdd" title="Add a cabinet to this project">+ Cabinet</button>` + // (both modes)
     (appMode() === 'cabinet' ? [] : (proj.mic && proj.mic.panels) || [])
       .map(
         (q, i) =>
@@ -34196,6 +34505,11 @@ function renderCabTabs() {
       : '');
   el.querySelectorAll('[data-i]').forEach((b) => {
     b.onclick = () => {
+      if (sysNoPick) {
+        sysNoPick = false; // (picked again)
+        sync3d(true);
+        draw();
+      }
       if (panSel() || npcSel()) {
         activePan = null;
         activeNpc = null;
@@ -34227,7 +34541,7 @@ function renderCabTabs() {
         changed();
       }),
   );
-  if ($('cabAdd')) $('cabAdd').onclick = addCab; // (each only in its mode)
+  if ($('cabAdd')) $('cabAdd').onclick = addCab;
   if ($('panAdd')) $('panAdd').onclick = () => panelDialog(-1);
   const micSet = (on) => {
     proj.mic = proj.mic || {};
@@ -35652,6 +35966,7 @@ function roomUpdate() {
   );
   const absorb = absorberPanels(list, { xw, side, yf: y0, yc: y0 + H, Wr: Math.max(cabW + 50, mc.roomW || 4876.8) });
   const own = (mc.panels || [])
+      .map((q, pi) => ({ ...q, pi })) // (pi: which of the project's panels it is, for a click in the views)
       .filter((q) => !q.hidden)
       .flatMap((q) =>
         Array.from({ length: Math.max(1, Math.round(q.copies || 1)) }, (_, k) => ({
@@ -39260,6 +39575,7 @@ gpuInit();
 regenAutoPaths(); // a design saved or shipped without its paths (the default project) gets them before the first solve
 analyse();
 resize();
+roomCheck(); // (the room as it opens: the first change to it is an undo step back to this)
 renderCabTabs();
 npcKick();
 window.SHL = {
@@ -42440,13 +42756,15 @@ function flatDown(e, sx, sy) {
     else if (SIDE_ONLY.includes(tool)) flash('Side view only.');
     return;
   }
-  if (h.tubeSel) {
-    sel = [{ t: 'tube', id: h.tubeSel.id }];
-    refreshSide();
-    draw();
-    return;
-  }
   flatDrag = { hit: h, u, v, moved: false };
+  if (h.tubeSel) {
+    // a round port seen end-on: picked, and dragged along its board and across the width
+    sel = [{ t: 'tube', id: h.tubeSel.id }];
+    flatDrag.zo = h.tubeSel.zo || 0;
+    flatDrag.x0 = h.tubeSel.x;
+    flatDrag.y0 = h.tubeSel.y;
+    refreshSide();
+  }
   if (h.slat) {
     sel = [{ t: 'slat', id: h.slat.id }];
     flatDrag.o = slatSnap(h.slat);
@@ -42476,7 +42794,7 @@ function flatMove(sx, sy) {
       : h.tubeH
         ? flatTubeCursor(flatView(), h.tb, h.tubeH)
         : h.tubeSel
-          ? 'pointer'
+          ? 'move'
           : h.hole && (h.hole.k != null || h.hole.arc != null)
             ? 'crosshair'
             : 'move';
@@ -42495,7 +42813,13 @@ function flatMove(sx, sy) {
   const h = flatDrag.hit,
     M = plane(fv).inv(du, dv); // the move in the model
   if (h.tubeH) flatTubeDrag(h.tb, h.tubeH, u, v);
-  else if (h.hole) dragHole(h.hole, flatDrag, holeFace(fv, h.hole.p, u, v));
+  else if (h.tubeSel) {
+    const tb = h.tubeSel,
+      zo = tubeZClamp(tb, Math.round((flatDrag.zo + M.z) / snapStep()) * snapStep());
+    if (zo) tb.zo = zo;
+    else delete tb.zo;
+    if (M.x || M.y) moveDriverTo(tb, flatDrag.x0 + M.x, flatDrag.y0 + M.y, true);
+  } else if (h.hole) dragHole(h.hole, flatDrag, holeFace(fv, h.hole.p, u, v));
   else if (h.slat) moveSlat(h.slat, flatDrag.o, M.x, M.y, M.z);
   else if (h.drv) {
     // across the width (its offset from the middle, kept on the board), and along its board as in the side view
@@ -43133,7 +43457,8 @@ function viewPartsBack(g, ax) {
       return ax === 'x' ? -(p.y2 - p.y1) / L : (p.x2 - p.x1) / L; // (a model board's normal along the view's axis)
     },
     zClamp = (m, zo) => {
-      const R = (m.key ? driverDims(m.key).outer : m.d || 100) / 2,
+      if (!m.key) return tubeZClamp(m, Math.round(zo / snapStep()) * snapStep()); // (a round port's row of tubes)
+      const R = driverDims(m.key).outer / 2,
         zs = driverAcross({ ...m, zo: 0 }),
         half = Math.max(0, W / 2 - R - (Math.max(...zs) - Math.min(...zs)) / 2);
       return Math.max(-half, Math.min(half, roundStep(zo)));
@@ -43176,10 +43501,11 @@ function viewPartsBack(g, ax) {
       const q = a.find((c) => !same({ ...c, n: 0 }, { ...before.get(c.id), n: 0 })) || a[0],
         q0 = before.get(q.id),
         p = q.mount && design.panels.find((r) => r.id === q.mount.pid);
-      if (kind === 'drivers') {
+      {
+        // (moved across the width: the whole row, a driver's or a port's)
         const dz = viewInv(g.fv, q.x, q.y).z - viewInv(g.fv, q0.x, q0.y).z;
         m.zo = Math.abs(dz) > 0.01 ? zClamp(m, (m0.zo || 0) + dz) : m0.zo;
-        if (m.zo === undefined) delete m.zo;
+        if (!m.zo) delete m.zo;
       }
       if (p) {
         const side = Math.sign(viewInv(g.fv, q.nx, q.ny).a * nA(p)) || 1,
@@ -44838,9 +45164,10 @@ function bindOutliner(tree) {
       openTab('props');
     } else if (r.cab != null) {
       leaveRoomPick();
-      // (System mode, Ctrl + click: that cabinet, or copy, picked as well, or let go)
-      if (appMode() !== 'cabinet' && (e.ctrlKey || e.metaKey))
+      // (System mode, Shift or Ctrl + click: that cabinet, or copy, picked as well, or let go)
+      if (appMode() !== 'cabinet' && (e.ctrlKey || e.metaKey || e.shiftKey))
         return sysToggle(r.cab, r.place != null ? r.place : null);
+      sysNoPick = false; // (picked again)
       if (sysPicks.length) sysPicks = [];
       if (!r.cur) switchCab(r.cab);
       // (a copy's row: that copy picked on its own, its place in the Cabinet tab's System panel; the cabinet's own
@@ -45834,7 +46161,8 @@ function sysFlatScene(fv) {
   }
   // (the room's walls and the mic: from above, below, the front or the back as the 3-D scene has them; the side view
   // draws its own)
-  if (fv === 'Side') objs = objs.filter((o) => o.key !== 'room' && o.key !== 'mic');
+  const all = objs; // (the acoustic panels found from these, even where they aren't drawn)
+  if (fv === 'Side') objs = objs.filter((o) => !/^room/.test(o.key) && o.key !== 'mic');
   else {
     // (a wall wholly nearer than every cabinet, the ceiling from above, the floor from below, the back wall from
     // behind, is left out: it would only veil them)
@@ -45851,7 +46179,7 @@ function sysFlatScene(fv) {
         return [lo, hi];
       },
       near = Math.max(-Infinity, ...objs.filter((o) => !o.nofit).map((o) => dOf(o)[1]));
-    objs = objs.filter((o) => o.key !== 'room' || dOf(o)[0] < near);
+    objs = objs.filter((o) => !/^room/.test(o.key) || dOf(o)[0] < near);
   }
   const ax = sysAxes(fv),
     [U, V, D] = [ax.U, ax.V, ax.D],
@@ -45939,11 +46267,30 @@ function sysFlatScene(fv) {
     }
     hulls.push({ cab: g.cab, place: g.place, near: g.near, poly: pts.length >= 3 ? window.Horn3D.hull(pts) : [] });
   }
+  // (each acoustic panel's box from this side, and how near the viewer it comes: picked with a click)
+  const pans = [];
+  for (const o of all) {
+    if (!/^roompan:/.test(o.key)) continue;
+    const t = o.mesh.t,
+      p = { pi: +o.key.slice(8), u0: Infinity, u1: -Infinity, v0: Infinity, v1: -Infinity, near: -Infinity };
+    for (let i = 0; i < t.length; i += 6) {
+      const u = U[0] * t[i] + U[1] * t[i + 1] + U[2] * t[i + 2],
+        v = V[0] * t[i] + V[1] * t[i + 1] + V[2] * t[i + 2],
+        d = D[0] * t[i] + D[1] * t[i + 1] + D[2] * t[i + 2];
+      p.u0 = Math.min(p.u0, u);
+      p.u1 = Math.max(p.u1, u);
+      p.v0 = Math.min(p.v0, v);
+      p.v1 = Math.max(p.v1, v);
+      p.near = Math.max(p.near, d);
+    }
+    if (isFinite(p.u0)) pans.push(p);
+  }
   const out = {
     key,
     objs,
     ax,
     hulls,
+    pans,
     box: isFinite(u0) ? { u0, u1, v0, v1 } : null,
     dr: isFinite(d0) ? [d0 - 1, d1 + 1] : [0, 1],
   };
@@ -46149,11 +46496,12 @@ function sysFlatMove(i, du, dv, place) {
     put(q, s);
   }
 }
-// ---- several cabinets picked at once (Ctrl + click in a view or the Outliner): the one the panel shows (proj.active,
+// ---- several cabinets picked at once (Shift or Ctrl + click in a view or the Outliner): the one the panel shows (proj.active,
 // and its copy, design.selPlace) and these others with it. They are outlined and dragged together.
 var sysPicks = []; // [{ cab, place }] besides the panel's (place null: the whole cabinet, every copy)
 /** is copy `place` of cabinet `cab` picked (the panel's, or one of the others)? */
 function sysIsPicked(cab, place) {
+  if (sysNoPick) return false;
   if (cab === proj.active) {
     const pk = pickedPlace(design);
     if (pk == null || pk === place) return true;
@@ -46162,6 +46510,7 @@ function sysIsPicked(cab, place) {
 }
 /** every pick, the panel's first: [{ cab, place }] */
 function sysAllPicks() {
+  if (sysNoPick) return [];
   return [{ cab: proj.active, place: pickedPlace(design) }, ...(sysPicks || [])];
 }
 /** Ctrl + click on copy `place` of cabinet `cab` (place null: a cabinet without copies, or its whole row): picked
@@ -46169,6 +46518,14 @@ function sysAllPicks() {
 function sysToggle(cab, place) {
   const d = cab === proj.active ? design : proj.cabs[cab];
   if (!d) return;
+  if (sysNoPick) {
+    // (nothing picked: this one, on its own)
+    sysNoPick = false;
+    sysPicks = [];
+    if (cab !== proj.active) switchCab(cab);
+    design.selPlace = copiesOf(design) > 1 ? place : null;
+    return sysPicksChanged();
+  }
   if (copiesOf(d) < 2) place = null;
   const i = sysPicks.findIndex((q) => q.cab === cab && (q.place == null || place == null || q.place === place));
   if (i >= 0) sysPicks.splice(i, 1);
@@ -46179,6 +46536,35 @@ function sysToggle(cab, place) {
     design.selPlace = nx.place;
   } else sysPicks.push({ cab, place });
   sysPicksChanged();
+}
+/** nothing picked (a click on empty space in a view): no cabinet, copy, panel or NPC; the Cabinet tab still shows the
+ *  last cabinet */
+var sysNoPick = false;
+function sysDeselect() {
+  if (sysNoPick && !sysPicks.length && !panSel() && !npcSel()) return;
+  sysNoPick = true;
+  sysPicks = [];
+  activePan = null;
+  activeNpc = null;
+  if (design) design.selPlace = null;
+  renderCabTabs();
+  refreshLegend();
+  sysPicksChanged();
+}
+/** an acoustic panel picked with a click in a view: its properties shown, it outlined */
+function pickPanel(i) {
+  sysPicks = [];
+  sysNoPick = false;
+  selectPanel(i);
+  if (typeof openTab === 'function') openTab('props');
+  sysPicksChanged();
+}
+/** the acoustic panel under view point (u, v) (its index in proj.mic.panels), or null */
+function sysPanHit(u, v) {
+  let best = null;
+  for (const p of sysFlatScene(sysFv()).pans || [])
+    if (u >= p.u0 && u <= p.u1 && v >= p.v0 && v <= p.v1 && (!best || p.near > best.near)) best = p;
+  return best ? best.pi : null;
 }
 /** the picks shown again everywhere: outlines, the Outliner, the panel */
 function sysPicksChanged() {

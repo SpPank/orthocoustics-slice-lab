@@ -148,6 +148,7 @@ gpuInit();
 regenAutoPaths(); // a design saved or shipped without its paths (the default project) gets them before the first solve
 analyse();
 resize();
+roomCheck(); // (the room as it opens: the first change to it is an undo step back to this)
 renderCabTabs();
 npcKick();
 window.SHL = {

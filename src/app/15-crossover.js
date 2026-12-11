@@ -490,6 +490,8 @@ function solveCab(P, f, d, o) {
       biamp: { Ha, Hb },
       // (each way on its own, through its own amp and chain: the woofer's and the horn's own curves)
       ways: { lf: HC.mul(a.pff, Ha), hf: HC.mul(b.pff, Hb) },
+      // (and unfiltered: each on its own amp, the Power setting's watts into its own impedance, no DSP or amp level)
+      waysRaw: { lf: HC.scl(a.pff, Math.sqrt(Zw.lf / Zw.ref)), hf: HC.scl(b.pff, Math.sqrt(Zw.hf / Zw.ref)) },
     };
   }
   if (!N) {
@@ -1198,6 +1200,10 @@ function refreshLegend() {
     parts.push(
       `<span>${T && T.all > 1 ? `All ${T.all} cabinets together at the mic, in the room with its panels. ` : ''}Long bright streaks = ringing (pipe or chamber resonance).</span><label class="row decayrng" title="How much time the plot covers, from the first sound: 60 slices spread over it. Longer shows the room's and the pipes' slow decay; shorter shows the first moments in detail.">Range <input type="range" id="decayMs" min="20" max="1000" step="10" value="${decayMs()}"><input class="num" id="decayMs_t" type="text" inputmode="decimal" value="${decayMs()}" style="width:4em"><span class="u">ms</span></label>`,
     );
+  if (tab === 'gd')
+    parts.push(
+      `<label class="row" title="ms: how late each frequency comes out. Cycles: that delay times the frequency, how many of its own periods it is late (× 360 for degrees of phase)">Show <select id="gdUnit"><option value="ms">ms</option><option value="cyc" ${UI.gdCyc ? 'selected' : ''}>cycles</option></select></label>`,
+    );
   if (tab === 'step')
     parts.push(
       `<span>${dspActive() ? 'Through the DSP filters' : 'Unfiltered (DSP off)'} · time from amplifier.</span>`,
@@ -1381,6 +1387,12 @@ function refreshLegend() {
     };
   }
   bindDspBar();
+  if ($('gdUnit'))
+    $('gdUnit').onchange = (e) => {
+      UI.gdCyc = e.target.value === 'cyc' || undefined;
+      saveUI();
+      drawChart();
+    };
   if ($('decayMs')) {
     // the decay plot's range: re-slice the impulse response already worked out
     let raf = 0;
