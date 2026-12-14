@@ -439,6 +439,18 @@ const col01 = (hex) => rgbArr(hex).map((q) => q / 255);
 /** the boards' outlines as the Top and Front views lay them out (their round-overs and joint styles), back in the
  *  model: per axis (x: Top, y: Front) a Map board id (-1, -2: the side panels) -> [[z, a], ...], a along that axis */
 function flatOutlines() {
+  // (laid out straight, the side panels square: warpScene angles them after, every board with them, so the side
+  // panels' ends stay flush with the boards they meet and the top and bottom with the side panels)
+  const keepTaper = design.taper;
+  design.taper = undefined;
+  try {
+    return flatOutlinesStraight();
+  } finally {
+    design.taper = keepTaper;
+    if (keepTaper) HG.computeJoints(design);
+  }
+}
+function flatOutlinesStraight() {
   const out = { x: new Map(), y: new Map(), pieces: [], dados: [] };
   for (const [ax, fv] of [
     ['x', 'Top'],
@@ -2081,7 +2093,7 @@ function scene3dOnce() {
       } catch (e) {}
     }
     for (const ob of sub) {
-      if (!/^(panel|arc|side|driver|tube|slat):/.test(ob.key)) continue;
+      if (!/^(panel|arc|side|driver|tube|slat|lining):/.test(ob.key)) continue;
       const m = ob.mesh;
       if (off) {
         for (let i = 0; i < m.t.length; i += 6) m.t[i] += off;
@@ -2162,6 +2174,51 @@ function scene3dOnce() {
     for (const o of copyOffsets3(design))
       for (const cx of tubeAcross(tb)) mesh.add(H3.revolve(prof, [tb.x, tb.y], [tb.nx, tb.ny], cx + o));
     objs.push({ key: 'tube:' + tb.id, mesh, color: drvBody, edge: drvEdge, sel: isSel('tube', tb.id), mat: 'horn' });
+  }
+  // acoustic panels (fiberglass linings): a slab on a board's face as far as it runs, or on a side panel's inside face
+  // (only in the cabinet being worked on, in Cabinet mode: in the room they are inside the boxes, out of sight)
+  for (const ln of appMode() === 'cabinet' && !CAB_ONLY ? design.linings || [] : []) {
+    const W = design.W;
+    let poly, z0, z1;
+    if (ln.pid < 0) {
+      const r = linRect(ln);
+      if (!r) continue;
+      poly = [
+        [r.x0, r.y0],
+        [r.x1, r.y0],
+        [r.x1, r.y1],
+        [r.x0, r.y1],
+      ];
+      [z0, z1] = ln.pid === -1 ? [0, ln.d] : [W - ln.d, W];
+    } else {
+      const p = design.panels.find((q) => q.id === ln.pid);
+      if (!p || p.arc) continue;
+      const t = p.t || design.t,
+        L = hyp(p.x2 - p.x1, p.y2 - p.y1) || 1,
+        ux = (p.x2 - p.x1) / L,
+        uy = (p.y2 - p.y1) / L,
+        [a0, a1] = linSpan(ln, p),
+        o0 = (ln.side * t) / 2,
+        o1 = ln.side * (t / 2 + ln.d);
+      poly = [
+        [p.x1 + ux * a0 - uy * o0, p.y1 + uy * a0 + ux * o0],
+        [p.x1 + ux * a1 - uy * o0, p.y1 + uy * a1 + ux * o0],
+        [p.x1 + ux * a1 - uy * o1, p.y1 + uy * a1 + ux * o1],
+        [p.x1 + ux * a0 - uy * o1, p.y1 + uy * a0 + ux * o1],
+      ];
+      z0 = ln.z0 != null ? ln.z0 : 0;
+      z1 = ln.z1 != null ? ln.z1 : W;
+    }
+    const mesh = new H3.Mesh();
+    for (const o of copyOffsets3(design)) mesh.add(H3.prism(poly, z0 + o, z1 + o));
+    objs.push({
+      key: 'lining:' + ln.id,
+      mesh,
+      color: [0.82, 0.62, 0.32],
+      edge: [0.62, 0.45, 0.2],
+      sel: isSel('lining', ln.id),
+      mat: 'fiber',
+    });
   }
   // turned boards and angled side panels (32-flat-views.js)
   try {
@@ -2261,10 +2318,10 @@ function scene3dOnce() {
       objs.push(...out);
     };
     if (CAB_ONLY) return objs; // (another cabinet's model, built for the scene: placed there)
-    place(/^(panel|arc|side|driver|tube|slat):/, design, W / 2);
+    place(/^(panel|arc|side|driver|tube|slat|lining):/, design, W / 2);
     if (design.hidden)
       for (const ob of objs)
-        if (/^(panel|arc|side|driver):/.test(ob.key)) ob.alpha = Math.min(ob.alpha == null ? 1 : ob.alpha, 0.15);
+        if (/^(panel|arc|side|driver|lining):/.test(ob.key)) ob.alpha = Math.min(ob.alpha == null ? 1 : ob.alpha, 0.15);
     proj.cabs.forEach((d, i) => {
       if (i === proj.active || !d) return;
       place(new RegExp('^other:' + i + '$'), d, W / 2, sd3 * (cabZ(d) - cabZ(design)));
@@ -2569,7 +2626,7 @@ function scene3dOnce() {
   // System mode: the cabinet picked (the one being looked at) outlined; the others picked by a click
   if (appMode() !== 'cabinet' && !CAB_ONLY)
     for (const o of objs) {
-      if (/^(panel|arc|side|driver|tube|slat):/.test(o.key)) {
+      if (/^(panel|arc|side|driver|tube|slat|lining):/.test(o.key)) {
         // (a copy picked on its own: only it)
         o.hl = sysIsPicked(proj.active, o.place || 0);
         o.sel = false;

@@ -745,10 +745,33 @@
       Lt = (r * (1 - s)) / s;
     return { kg: rho, wt: (8 * 2.16e-5) / (Lt * Lt), sigma: (27.3 * Math.pow(s, 1.53) * 1.81e-5) / (6e-6 * 6e-6) };
   }
+  /** a side panel's lining (pid -1 / -2): its rectangle on the panel in the side view's x and y (unset: the cabinet's
+   *  whole inside, its boards' outline less a board's thickness) */
+  function linRectOf(design, ln) {
+    if (!(ln.pid < 0)) return null;
+    let x0 = Infinity,
+      x1 = -Infinity,
+      y0 = Infinity,
+      y1 = -Infinity;
+    for (const p of design.panels || [])
+      for (const v of panelOutline(p, design.t)) {
+        x0 = Math.min(x0, v.x);
+        x1 = Math.max(x1, v.x);
+        y0 = Math.min(y0, v.y);
+        y1 = Math.max(y1, v.y);
+      }
+    if (!isFinite(x0)) return null;
+    const t = design.t,
+      a = ln.x0 != null ? ln.x0 : x0 + t,
+      b = ln.x1 != null ? ln.x1 : x1 - t,
+      c = ln.y0 != null ? ln.y0 : y0 + t,
+      d = ln.y1 != null ? ln.y1 : y1 - t;
+    return { x0: Math.min(a, b), x1: Math.max(a, b), y0: Math.min(c, d), y1: Math.max(c, d) };
+  }
   /** lining thickness (mm, 0 = none) on the board face that a wall point (x, y) lies on, with its density */
   function liningAt(design, x, y) {
     for (const ln of design.linings || []) {
-      const p = design.panels.find((q) => q.id === ln.pid);
+      const p = ln.pid > 0 && design.panels.find((q) => q.id === ln.pid);
       if (!p) continue;
       const t = p.t || design.t,
         L = Math.hypot(p.x2 - p.x1, p.y2 - p.y1) || 1,
@@ -759,8 +782,11 @@
         o = (ln.side * t) / 2;
       const ax = p.x1 + nx * o,
         ay = p.y1 + ny * o,
-        u = (x - ax) * ux + (y - ay) * uy;
-      if (u < -2 || u > L + 2) continue;
+        u = (x - ax) * ux + (y - ay) * uy,
+        // (as far along its board as it runs)
+        a0 = ln.a0 != null ? ln.a0 : 0,
+        a1 = ln.a1 != null ? ln.a1 : L;
+      if (u < Math.min(a0, a1) - 2 || u > Math.max(a0, a1) + 2) continue;
       if (Math.abs((x - ax) * nx + (y - ay) * ny) < 4) return ln;
     }
     return null;
@@ -1391,13 +1417,294 @@
     return out;
   }
 
+  // ---------------- a chamber's cross modes ----------------
+  // The 1-D air line along a chamber's long axis gives its modes along that axis. Across it (the side view's other
+  // axis and the width, between the side panels as they are, angled or not) the cross-section has modes of its own:
+  // found here on a grid over that section (its Neumann Laplacian's eigenpairs), then combined with the line's
+  // axis (k^2 = (l pi / L)^2 + kappa^2) and coupled to whatever opens into the chamber by each mode's shape there.
+  /** eigenpairs of the symmetric n x n matrix a (row-major Float64Array, destroyed): Householder to tridiagonal, then
+   *  implicit QL (Numerical Recipes tred2 / tqli). Returns {d: eigenvalues, v: eigenvectors as columns (row-major)} */
+  function symEig(a, n) {
+    const d = new Float64Array(n),
+      e = new Float64Array(n),
+      A = (i, j) => a[i * n + j];
+    for (let i = n - 1; i > 0; i--) {
+      const l = i - 1;
+      let h = 0,
+        scale = 0;
+      if (l > 0) {
+        for (let k = 0; k <= l; k++) scale += Math.abs(A(i, k));
+        if (scale === 0) e[i] = A(i, l);
+        else {
+          for (let k = 0; k <= l; k++) {
+            a[i * n + k] /= scale;
+            h += A(i, k) * A(i, k);
+          }
+          let f = A(i, l);
+          const g0 = f >= 0 ? -Math.sqrt(h) : Math.sqrt(h);
+          e[i] = scale * g0;
+          h -= f * g0;
+          a[i * n + l] = f - g0;
+          f = 0;
+          for (let j = 0; j <= l; j++) {
+            a[j * n + i] = A(i, j) / h;
+            let g = 0;
+            for (let k = 0; k <= j; k++) g += A(j, k) * A(i, k);
+            for (let k = j + 1; k <= l; k++) g += A(k, j) * A(i, k);
+            e[j] = g / h;
+            f += e[j] * A(i, j);
+          }
+          const hh = f / (h + h);
+          for (let j = 0; j <= l; j++) {
+            const fj = A(i, j),
+              gj = (e[j] = e[j] - hh * fj);
+            for (let k = 0; k <= j; k++) a[j * n + k] -= fj * e[k] + gj * A(i, k);
+          }
+        }
+      } else e[i] = A(i, l);
+      d[i] = h;
+    }
+    d[0] = 0;
+    e[0] = 0;
+    for (let i = 0; i < n; i++) {
+      const l = i - 1;
+      if (d[i]) {
+        for (let j = 0; j <= l; j++) {
+          let g = 0;
+          for (let k = 0; k <= l; k++) g += A(i, k) * A(k, j);
+          for (let k = 0; k <= l; k++) a[k * n + j] -= g * A(k, i);
+        }
+      }
+      d[i] = A(i, i);
+      a[i * n + i] = 1;
+      for (let j = 0; j <= l; j++) a[j * n + i] = a[i * n + j] = 0;
+    }
+    for (let i = 1; i < n; i++) e[i - 1] = e[i];
+    e[n - 1] = 0;
+    for (let l = 0; l < n; l++) {
+      let iter = 0,
+        m;
+      do {
+        for (m = l; m < n - 1; m++) {
+          const dd = Math.abs(d[m]) + Math.abs(d[m + 1]);
+          if (Math.abs(e[m]) <= 1e-14 * dd) break;
+        }
+        if (m !== l) {
+          if (iter++ === 60) break;
+          let g = (d[l + 1] - d[l]) / (2 * e[l]),
+            r = Math.hypot(g, 1);
+          g = d[m] - d[l] + e[l] / (g + (g >= 0 ? Math.abs(r) : -Math.abs(r)));
+          let s = 1,
+            c = 1,
+            p = 0,
+            i;
+          for (i = m - 1; i >= l; i--) {
+            let f = s * e[i];
+            const b = c * e[i];
+            e[i + 1] = r = Math.hypot(f, g);
+            if (r === 0) {
+              d[i + 1] -= p;
+              e[m] = 0;
+              break;
+            }
+            s = f / r;
+            c = g / r;
+            g = d[i + 1] - p;
+            r = (d[i] - g) * s + 2 * c * b;
+            d[i + 1] = g + (p = s * r);
+            g = c * r - b;
+            for (let k = 0; k < n; k++) {
+              f = a[k * n + i + 1];
+              a[k * n + i + 1] = s * a[k * n + i] + c * f;
+              a[k * n + i] = c * a[k * n + i] - s * f;
+            }
+          }
+          if (r === 0 && i >= l) continue;
+          d[l] -= p;
+          e[l] = g;
+          e[m] = 0;
+        }
+      } while (m !== l);
+    }
+    return { d, v: a };
+  }
+  var crossKept = new Map(); // (a section -> its modes: the same box dragged elsewhere needs no new solve)
+  /** Gauss-Legendre nodes and weights on [0, 1] */
+  function gaussLeg(n) {
+    const x = new Float64Array(n),
+      w = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      let z = Math.cos((Math.PI * (i + 0.75)) / (n + 0.5)),
+        dp = 1;
+      for (let it = 0; it < 100; it++) {
+        let p1 = 1,
+          p2 = 0;
+        for (let j = 1; j <= n; j++) {
+          const p3 = p2;
+          p2 = p1;
+          p1 = ((2 * j - 1) * z * p2 - (j - 1) * p3) / j;
+        }
+        dp = (n * (z * p1 - p2)) / (z * z - 1);
+        const dz = p1 / dp;
+        z -= dz;
+        if (Math.abs(dz) < 1e-15) break;
+      }
+      x[i] = (1 - z) / 2;
+      w[i] = 1 / ((1 - z * z) * dp * dp);
+    }
+    return { x, w };
+  }
+  /** The cross modes of a section given as rows (t, mm, across the side view, at the cells' centres) each open from z
+   *  a to b (mm: the side panels' faces there, angled or not). Rayleigh-Ritz: the section mapped to the unit square
+   *  (xi along t, eta = (z - a(t)) / w(t)), trial functions cos(p pi xi) cos(q pi eta), stiffness and mass by
+   *  Gauss-Legendre quadrature with the map's Jacobian, K v = lambda M v (the walls' Neumann condition is natural:
+   *  nothing of the basis). Checked against a converged reference for Cabinet 2's trapezoid. Returns {modes: [{k2
+   *  (1/m^2), v}], phi(mode, t, z): its shape there, mean square 1 over the section}, up to fmax */
+  function sectionModes(rows, t0, T, fmax, c) {
+    const on = rows.filter((q) => q.on);
+    if (on.length < 2) return null;
+    // (the grid's cells next to a board count as board: the air reaches about a cell and a half past the outermost
+    // cells' centres)
+    const hc = T / rows.length,
+      tA = on[0].t - 1.5 * hc,
+      D = on[on.length - 1].t + 1.5 * hc - tA,
+      // a(t), w(t): straight between the rows' centres, carried on straight past the end ones
+      seg = (t) => {
+        let i = 0;
+        while (i < on.length - 2 && t > on[i + 1].t) i++;
+        const p = on[i],
+          q = on[i + 1],
+          f = (t - p.t) / (q.t - p.t || 1);
+        return {
+          a: p.a + f * (q.a - p.a),
+          w: p.b - p.a + f * (q.b - q.a - (p.b - p.a)),
+          da: (q.a - p.a) / (q.t - p.t || 1),
+          dw: (q.b - q.a - (p.b - p.a)) / (q.t - p.t || 1),
+        };
+      },
+      Wmax = Math.max(...on.map((q) => q.b - q.a));
+    if (!(D > 1 && Wmax > 1)) return null;
+    // enough terms for the modes up to fmax (their half-waves each way, and some over)
+    const halfW = (L) => (2 * L * fmax) / (c * 1000),
+      Pt = Math.min(12, Math.ceil(halfW(D)) + 4),
+      Pz = Math.min(12, Math.ceil(halfW(Wmax)) + 4),
+      key = [Pt, Pz, fmax, ...on.map((q) => [q.t, q.a, q.b].map((v) => v.toFixed(1)).join(','))].join('|');
+    let E = crossKept.get(key);
+    if (!E) {
+      const n = (Pt + 1) * (Pz + 1),
+        G1 = gaussLeg(Math.max(24, 2 * Pt + 10)),
+        G2 = gaussLeg(Math.max(24, 2 * Pz + 10)),
+        K = new Float64Array(n * n),
+        M = new Float64Array(n * n),
+        F = new Float64Array(n),
+        Ft = new Float64Array(n),
+        Fz = new Float64Array(n);
+      let area = 0;
+      for (let i = 0; i < G1.x.length; i++) {
+        const xi = G1.x[i],
+          s = seg(tA + xi * D),
+          w = s.w;
+        for (let j = 0; j < G2.x.length; j++) {
+          const eta = G2.x[j],
+            wq = G1.w[i] * G2.w[j] * D * w; // (dt dz = D w dxi deta)
+          area += wq;
+          let k = 0;
+          for (let p = 0; p <= Pt; p++) {
+            const cx = Math.cos(p * Math.PI * xi),
+              sx = Math.sin(p * Math.PI * xi);
+            for (let q = 0; q <= Pz; q++, k++) {
+              const ce = Math.cos(q * Math.PI * eta),
+                se = Math.sin(q * Math.PI * eta),
+                dxi = -p * Math.PI * sx * ce,
+                deta = -q * Math.PI * cx * se;
+              F[k] = cx * ce;
+              // d/dt = (1/D) d/dxi - (a' + eta w') / w d/deta ; d/dz = (1/w) d/deta
+              Ft[k] = dxi / D - ((s.da + eta * s.dw) / w) * deta;
+              Fz[k] = deta / w;
+            }
+          }
+          for (let r = 0; r < n; r++) {
+            const fr = F[r] * wq,
+              gr = Ft[r] * wq,
+              hr = Fz[r] * wq;
+            for (let col = r; col < n; col++) {
+              M[r * n + col] += fr * F[col];
+              K[r * n + col] += gr * Ft[col] + hr * Fz[col];
+            }
+          }
+        }
+      }
+      for (let r = 0; r < n; r++)
+        for (let col = 0; col < r; col++) {
+          M[r * n + col] = M[col * n + r];
+          K[r * n + col] = K[col * n + r];
+        }
+      // K v = l M v: M = L L^T, C = L^-1 K L^-T, C y = l y, v = L^-T y (v^T M v = 1)
+      const Lc = new Float64Array(n * n);
+      for (let r = 0; r < n; r++)
+        for (let col = 0; col <= r; col++) {
+          let s = M[r * n + col];
+          for (let k = 0; k < col; k++) s -= Lc[r * n + k] * Lc[col * n + k];
+          Lc[r * n + col] = r === col ? Math.sqrt(Math.max(s, 1e-300)) : s / Lc[col * n + col];
+        }
+      const X = new Float64Array(n * n); // L^-1 K
+      for (let col = 0; col < n; col++)
+        for (let r = 0; r < n; r++) {
+          let s = K[r * n + col];
+          for (let k = 0; k < r; k++) s -= Lc[r * n + k] * X[k * n + col];
+          X[r * n + col] = s / Lc[r * n + r];
+        }
+      const C = new Float64Array(n * n); // (L^-1 K) L^-T
+      for (let r = 0; r < n; r++)
+        for (let col = 0; col < n; col++) {
+          let s = X[r * n + col];
+          for (let k = 0; k < col; k++) s -= C[r * n + k] * Lc[col * n + k];
+          C[r * n + col] = s / Lc[col * n + col];
+        }
+      for (let r = 0; r < n; r++)
+        for (let col = 0; col < r; col++) C[r * n + col] = C[col * n + r] = (C[r * n + col] + C[col * n + r]) / 2;
+      const { d, v: Y } = symEig(C, n),
+        kmax = Math.pow((2 * Math.PI * fmax) / c, 2) / 1e6, // (1/mm^2)
+        order = Array.from(d.keys()).sort((p, q) => d[p] - d[q]),
+        modes = [],
+        nrm = Math.sqrt(area); // (int phi^2 = 1 -> mean square 1)
+      for (const k of order.slice(1)) {
+        if (d[k] > kmax || modes.length >= 24) break;
+        const v = new Float64Array(n);
+        for (let r = n - 1; r >= 0; r--) {
+          let s = Y[r * n + k];
+          for (let q = r + 1; q < n; q++) s -= Lc[q * n + r] * v[q];
+          v[r] = s / Lc[r * n + r];
+        }
+        for (let r = 0; r < n; r++) v[r] *= nrm;
+        modes.push({ k2: Math.max(0, d[k]) * 1e6, v });
+      }
+      E = { modes };
+      crossKept.set(key, E);
+      if (crossKept.size > 40) crossKept.delete(crossKept.keys().next().value);
+    }
+    const phi = (md, t, z) => {
+      const xi = Math.max(0, Math.min(1, (t - tA) / D)),
+        s = seg(tA + xi * D),
+        eta = Math.max(0, Math.min(1, (z - s.a) / (s.w || 1)));
+      let k = 0,
+        sum = 0;
+      for (let p = 0; p <= Pt; p++) {
+        const cx = Math.cos(p * Math.PI * xi);
+        for (let q = 0; q <= Pz; q++, k++) sum += md.v[k] * cx * Math.cos(q * Math.PI * eta);
+      }
+      return sum;
+    };
+    return { modes: E.modes, phi };
+  }
+
   // ---------------- the width: the side panels' inside faces, angled ----------------
   /** side panel k's inside face (0: the z = 0 side, 1: the far one) at (x, y): design.taper {x, y, s: [[gx, gy], [gx,
-   *  gy]]} angles each about the point (x, y), where the faces are 0 and W apart */
+   *  gy]], z} angles each about the point (x, y), where the faces are z and z + W apart (z: 0 unless the point moved) */
   function sideZ(design, k, x, y) {
     const T = design.taper,
       g = T && T.s && T.s[k];
-    return (k ? design.W : 0) + (g ? (g[0] || 0) * (x - T.x) + (g[1] || 0) * (y - T.y) : 0);
+    return (k ? design.W : 0) + (g ? (T.z || 0) + (g[0] || 0) * (x - T.x) + (g[1] || 0) * (y - T.y) : 0);
   }
   /** a rabbet's outside corner, bevelled: {C: the corner (the strip's outer corner), e1: along the holder's outside face
    *  into it, e2: along the other board's outside face into it, a, bisector, k (a per unit along it), most (the largest
@@ -2399,6 +2706,9 @@
     // the response, and where the driver and the port sit along the box matters. Otherwise a chamber is one lumped
     // volume, as in Hornresp.
     const modal = new Map(); // label -> {cx, cy, ux, uy, s0, s1, at: [{node, s}]}
+    // (the sound absorption of a cabinet's bare inside walls, wood panels at 100-1000 Hz: they flex and take in a
+    // little; with none the modes would ring on forever)
+    const BOX_ALPHA = 0.08;
     // every chamber's inside size along its own two axes (r.dims: L the longer, H across it), for its standing waves
     regions.forEach((r, l) => {
       if (!r || r.kind !== 'chamber') return;
@@ -2447,16 +2757,22 @@
         }
       r.dims = { L: s1 - s0 + g.c, H: t1 - t0 + g.c, ux, uy };
       if (!design.chamberModes) return;
-      if ((design.fills || []).some((f) => labelAt(g, f.x, f.y) === l) || (design.linings || []).length) return;
-      modal.set(l, { cx, cy, ux, uy, s0: s0 - g.c / 2, s1: s1 + g.c / 2, at: [] });
+      // (a fibre fill or lining keeps the modes: the line is filled, or its walls take in more, damping them as much as
+      // the fiberglass does)
+      // (its ends: about a cell and a half past the outermost cells' centres, as the cells by a board count as board)
+      modal.set(l, { cx, cy, ux, uy, s0: s0 - 1.5 * g.c, s1: s1 + 1.5 * g.c, at: [] });
     });
-    const chamberNode = (label, x, y) => {
+    // (smp: the opening's points [x, y, zf] (zf 0..1 across the width), A its area (m^2): the cross modes' coupling to
+    // it, the average of each mode's shape over it. It joins the line through them: its own node, ext)
+    const chamberNode = (label, x, y, smp, A) => {
       const M = modal.get(label);
       if (!M || !isFinite(x)) return mk(`C${label}`);
-      const node = mk(`C${label}#${M.at.length}`),
+      const k = M.at.length,
+        node = mk(`C${label}#${k}`),
+        ext = mk(`C${label}@${k}`),
         s = Math.max(M.s0, Math.min(M.s1, (x - M.cx) * M.ux + (y - M.cy) * M.uy));
-      M.at.push({ node, s });
-      return node;
+      M.at.push({ node, s, ext, smp: smp && smp.length ? smp : [[x, y, 0.5]], A: A > 0 ? A : 0.01 });
+      return ext;
     };
 
     const net = {
@@ -2470,6 +2786,7 @@
       radiators: [],
       drivers: [],
       lumped: [],
+      modal: [], // (a chamber's cross modes, between its air line and what opens into it: HornCore)
       splMode: design.splMode,
     };
     const used = new Set();
@@ -2576,7 +2893,14 @@
           const auto = e.h * e.W < 0.5 * Math.pow(reg.area * reg.W, 2 / 3); // narrow duct into big volume
           const on = mode === 'on' || ((!mode || mode === 'auto') && auto);
           e.endCorr = on;
-          const cn = chamberNode(e.label, e.x, e.y);
+          // (an air path runs the whole width: its opening there, across it)
+          const cn = chamberNode(
+            e.label,
+            e.x,
+            e.y,
+            Array.from({ length: 6 }, (_, i) => [e.x, e.y, (i + 0.5) / 6]),
+            e.S,
+          );
           if (on) {
             const a = Math.sqrt(e.S / Math.PI),
               dl = 0.64 * a;
@@ -2605,11 +2929,35 @@
     const dispByChamber = new Map();
     driverInfo.forEach((di) => {
       if (!di.spec) return;
+      // (its cone, each copy across the width: points over it, for the cross modes)
+      const cone = () => {
+        const Sd = (di.spec && di.spec.Sd) || 500, // cm^2
+          a = Math.sqrt((Sd * 100) / Math.PI), // mm
+          n = di.d.n || 1,
+          W = design.W || 1,
+          m = n * 2 * a <= W + 0.5 ? n : 1,
+          nl = len(di.d.nx, di.d.ny) || 1,
+          ux = -di.d.ny / nl,
+          uy = di.d.nx / nl,
+          out = [];
+        for (let i = 0; i < m; i++) {
+          const zc = (W * (i + 0.5)) / m + (di.d.zo || 0);
+          for (const [du, dz] of [
+            [0, 0],
+            [0.6, 0],
+            [-0.6, 0],
+            [0, 0.6],
+            [0, -0.6],
+          ])
+            out.push([di.d.x + ux * du * a, di.d.y + uy * du * a, (zc + dz * a) / W]);
+        }
+        return { pts: out, A: (Sd / 1e4) * n };
+      };
       const side = (sd) =>
         sd.kind === 'air'
           ? 'air'
           : sd.kind === 'chamber'
-            ? chamberNode(sd.label, di.d.x, di.d.y)
+            ? chamberNode(sd.label, di.d.x, di.d.y, cone().pts, cone().A)
             : sd.kind === 'path'
               ? nodeAt(sd.path, sd.s)
               : null;
@@ -2754,7 +3102,20 @@
           net.radiators.push({ node, S, label: `tube ${id} ${which}`, tube: id });
           used.add(node);
         } else if (sd.kind === 'chamber') {
-          const cn = chamberNode(sd.label, x, y);
+          // (each tube across the width, where it opens: tubeAcross's places)
+          const W = design.W || 1,
+            n = Math.max(1, Math.round(ti.tb.n || 1)),
+            zo = ti.tb.zo || 0,
+            zs = Array.from({ length: n }, (_, i) =>
+              ti.tb.gap > 0 && n > 1 ? W / 2 + zo + (i - (n - 1) / 2) * ti.tb.gap : (W * (i + 0.5)) / n + zo,
+            ),
+            cn = chamberNode(
+              sd.label,
+              x,
+              y,
+              zs.map((z) => [x, y, z / W]),
+              S,
+            );
           net.lumped.push({ a: cn, b: node, Z: (w) => ({ r: 0, i: (w * rho * dl) / S }) });
           if (!chamberPorts.has(sd.label)) chamberPorts.set(sd.label, []);
           chamberPorts.get(sd.label).push({ S, Leff: ti.L / 1000 + dl + far(other.kind), tube: id });
@@ -2791,6 +3152,11 @@
           S = ch.V / Lm,
           Wm = r.W / 1000,
           P = 2 * (Wm + S / Wm),
+          // the walls take in some of the sound (wood panels about BOX_ALPHA): its modes decay at c a Stot / 4V
+          // (Sabine), an attenuation along the line of a Stot / 8V Np/m
+          Hm = S / Wm,
+          Stot = 2 * (Lm * Wm + Lm * Hm + Wm * Hm),
+          ax = (BOX_ALPHA * Stot) / (8 * ch.V),
           pts = [{ s: M.s0, node: mk(`C${l}#a`) }, ...M.at, { s: M.s1, node: mk(`C${l}#b`) }].sort((p, q) => p.s - q.s),
           chain = [];
         for (const q of pts)
@@ -2800,7 +3166,7 @@
           net.ducts.push({
             a: chain[k - 1].node,
             b: chain[k].node,
-            pieces: [{ type: 'cyl', S1: S, S2: S, L: (chain[k].s - chain[k - 1].s) / 1000, P1: P, P2: P }],
+            pieces: [{ type: 'cyl', S1: S, S2: S, L: (chain[k].s - chain[k - 1].s) / 1000, P1: P, P2: P, ax }],
             loss: lossMul,
             chamber: l,
           });
@@ -2809,6 +3175,8 @@
         for (const q of chain) if (Math.abs(q.s) < Math.abs(mid.s)) mid = q;
         unite(id, mid.node);
         r.modes = { L: Lm * 1000, f1: 344 / (2 * Lm) };
+        M.ax = ax;
+        M.Lm = Lm;
       }
       const ports = chamberPorts.get(l);
       if (ports && ports.length) {
@@ -2833,23 +3201,61 @@
             dens = dens || f.dens;
           }
         const phiFill = Math.min(1, phi); // (the loose fill alone: the air has to get through it to the ports)
+        // (each lining facing into it: the area of it there (m^2), for its volume share and the sound it takes in)
+        const lins = [];
         for (const ln of design.linings || []) {
-          const p = design.panels.find((q) => q.id === ln.pid);
-          if (!p) continue;
-          const t = p.t || design.t,
-            L = Math.hypot(p.x2 - p.x1, p.y2 - p.y1) || 1,
-            ux = (p.x2 - p.x1) / L,
-            uy = (p.y2 - p.y1) / L,
-            o = ln.side * (t / 2 + ln.d / 2);
-          let hits = 0;
-          for (let k = 0; k < 10; k++) {
-            const u = (L * (k + 0.5)) / 10;
-            if (labelAt(g, p.x1 + ux * u - uy * o, p.y1 + uy * u + ux * o) === l) hits++;
+          let A = 0;
+          if (ln.pid < 0) {
+            // a side panel's: its rectangle over the chamber's cells
+            const b = linRectOf(design, ln);
+            if (!b) continue;
+            let n = 0;
+            for (let k = 0; k < g.lab.length; k++)
+              if (g.lab[k] === l) {
+                const i = k % g.nx,
+                  x = g.x0 + (i + 0.5) * g.c,
+                  y = g.y0 + ((k - i) / g.nx + 0.5) * g.c;
+                if (x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1) n++;
+              }
+            A = (n * g.c * g.c) / 1e6;
+          } else {
+            const p = design.panels.find((q) => q.id === ln.pid);
+            if (!p) continue;
+            const t = p.t || design.t,
+              L = Math.hypot(p.x2 - p.x1, p.y2 - p.y1) || 1,
+              ux = (p.x2 - p.x1) / L,
+              uy = (p.y2 - p.y1) / L,
+              o = ln.side * (t / 2 + ln.d / 2),
+              a0 = Math.max(0, Math.min(L, ln.a0 != null ? ln.a0 : 0)),
+              a1 = Math.max(a0, Math.min(L, ln.a1 != null ? ln.a1 : L)),
+              zw = Math.max(0, Math.min(r.W, (ln.z1 != null ? ln.z1 : r.W) - (ln.z0 != null ? ln.z0 : 0)));
+            let hits = 0;
+            for (let k = 0; k < 10; k++) {
+              const u = a0 + ((a1 - a0) * (k + 0.5)) / 10;
+              if (labelAt(g, p.x1 + ux * u - uy * o, p.y1 + uy * u + ux * o) === l) hits++;
+            }
+            A = ((hits / 10) * (a1 - a0) * zw) / 1e6;
           }
-          if (hits) {
-            phi += ((hits / 10) * L * ln.d * r.W) / (Vnet * 1e6);
+          if (A > 0) {
+            phi += (A * ln.d) / Vnet; // (m^2 x mm = L)
             dens = dens || ln.dens;
+            lins.push({ A, d: ln.d / 1000, sigma: fiberProps(ln.dens || 16).sigma });
           }
+        }
+        if (M && M.Lm && lins.length) {
+          // the lined walls take in sound by their own absorption (HornCore: from the fiberglass's thickness and flow
+          // resistivity, at each frequency) instead of bare wood's
+          const V8 = 8 * ch.V,
+            Al = lins.reduce((s, q) => s + q.A, 0),
+            lq = lins.map((q) => ({ A8: q.A / V8, d: q.d, sigma: q.sigma }));
+          M.ax = Math.max(0, (M.ax || 0) - (BOX_ALPHA * Al) / V8);
+          M.lins = lq;
+          for (const d of net.ducts)
+            if (d.chamber === l)
+              for (const pc of d.pieces) {
+                pc.ax = M.ax;
+                pc.lins = lq;
+              }
         }
         if (phi > 0) {
           const fp = fiberProps(dens),
@@ -2866,9 +3272,109 @@
             R: phiFill > 0 ? (fp.sigma * phiFill) / (2 * Math.cbrt(Vm3)) : 0,
           };
           r.fill = ch.fill.phi;
+          // a chamber carried as an air line: the fill is in the line, through its whole length (the line's density
+          // carries the flow resistance between where things join it, as R does for a lumped chamber)
+          if (M && M.at.length)
+            for (const d of net.ducts)
+              if (d.chamber === l)
+                for (const pc of d.pieces)
+                  pc.fill = { phi: ch.fill.phi, rphi: phiFill, sigma: fp.sigma, wt: fp.wt, s: ch.fill.s };
+          if (M) M.fill = { phi: ch.fill.phi, rphi: phiFill, sigma: fp.sigma, wt: fp.wt, s: ch.fill.s };
         }
       }
-      if (!(M && M.at.length)) net.chambers.push(ch); // (a chamber carried as an air line has its volume in the line)
+      if (M && M.at.length) {
+        // its cross modes: across the line's axis (the side view's other way and the width between the side panels as
+        // they stand, angled or not), each also with the line's own (l pi / L), up to 2 kHz; what opens into the
+        // chamber joins the line through them, by each mode's shape over its opening
+        const C = air.c,
+          fmax = 2000,
+          kmax = Math.pow((2 * Math.PI * fmax) / C, 2),
+          bins = new Map();
+        for (let k = 0; k < g.lab.length; k++)
+          if (g.lab[k] === l) {
+            const i = k % g.nx,
+              x = g.x0 + (i + 0.5) * g.c,
+              y = g.y0 + ((k - i) / g.nx + 0.5) * g.c,
+              t = -(x - M.cx) * M.uy + (y - M.cy) * M.ux,
+              b = Math.round(t / g.c),
+              q = bins.get(b) || { n: 0, a: 0, b: 0 };
+            q.n++;
+            q.a += sideZ(design, 0, x, y);
+            q.b += sideZ(design, 1, x, y);
+            bins.set(b, q);
+          }
+        const most = Math.max(0, ...[...bins.values()].map((q) => q.n)),
+          keys = [...bins.keys()].sort((p, q) => p - q),
+          rows = keys.map((b) => {
+            const q = bins.get(b);
+            return { t: b * g.c, on: q.n >= 0.25 * most, a: q.a / q.n, b: q.b / q.n };
+          }),
+          sm =
+            rows.length > 1
+              ? sectionModes(rows, keys[0] * g.c - g.c / 2, (keys[keys.length - 1] - keys[0] + 1) * g.c, fmax, C)
+              : null,
+          list = [];
+        if (sm)
+          for (const md of sm.modes)
+            for (let q = 0; q < 12; q++) {
+              const kn2 = Math.pow((q * Math.PI) / M.Lm, 2) + md.k2;
+              if (kn2 > kmax || list.length >= 80) break;
+              list.push({ kn2, md, q });
+            }
+        if (list.length) {
+          // a mode's shape at a point (mm; zf 0..1 across the width there)
+          const shape = (e, x, y, zf) => {
+            const s = (x - M.cx) * M.ux + (y - M.cy) * M.uy,
+              t = -(x - M.cx) * M.uy + (y - M.cy) * M.ux,
+              a = sideZ(design, 0, x, y),
+              z = a + zf * (sideZ(design, 1, x, y) - a),
+              ax = e.q ? Math.SQRT2 * Math.cos((e.q * Math.PI * (s - M.s0)) / (M.s1 - M.s0)) : 1;
+            return ax * sm.phi(e.md, t, z);
+          };
+          // (the line's own modes reach each opening at one point, where it joins the line; over a big cone they act
+          // as their average over it. The difference, for each: the average's coupling in, the point's out (sg -1))
+          const axial = [],
+            along = (q, s) => Math.SQRT2 * Math.cos((q * Math.PI * (s - M.s0)) / (M.s1 - M.s0));
+          for (let q = 1; q < 24; q++) {
+            const kn2 = Math.pow((q * Math.PI) / M.Lm, 2);
+            if (kn2 > kmax) break;
+            axial.push({ kn2, q, sg: 1 }, { kn2, q, sg: -1 });
+          }
+          const psiAt = (at, e) =>
+              e.md
+                ? at.smp.reduce((sum, p) => sum + shape(e, ...p), 0) / at.smp.length
+                : e.sg > 0
+                  ? at.smp.reduce((sum, p) => sum + along(e.q, (p[0] - M.cx) * M.ux + (p[1] - M.cy) * M.uy), 0) /
+                    at.smp.length
+                  : along(e.q, at.s),
+            all = [...list, ...axial];
+          net.modal.push({
+            pairs: M.at.map((q) => [q.node, q.ext]),
+            V: ch.V,
+            kn2: all.map((e) => e.kn2),
+            sg: all.map((e) => e.sg || 1),
+            psi: M.at.map((q) => all.map((e) => psiAt(q, e))),
+            area: M.at.map((q) => q.A),
+            ax: M.ax || 0,
+            lins: M.lins || null,
+            fill: M.fill || null,
+            chamber: l,
+          });
+          // (every mode the simulation has, for the Box modes list: the line's own, then the cross modes, by frequency;
+          // q: how many half-waves along the line's axis, x: across it or not)
+          const hz = (k2) => (C * Math.sqrt(k2)) / (2 * Math.PI);
+          r.modeList = [
+            ...Array.from({ length: 12 }, (_, q) => ({
+              f: hz(Math.pow(((q + 1) * Math.PI) / M.Lm, 2)),
+              q: q + 1,
+              x: false,
+            })),
+            ...list.map((e) => ({ f: hz(e.kn2), q: e.q, x: true })),
+          ]
+            .filter((e) => e.f <= fmax)
+            .sort((a, b) => a.f - b.f);
+        } else for (const q of M.at) unite(q.node, q.ext);
+      } else net.chambers.push(ch); // (a chamber carried as an air line has its volume in the line)
     });
     // finalise node ids via union-find
     const rename = (a) => (a === 'air' || a === 'gnd' ? a : find(a));
@@ -2886,6 +3392,7 @@
       l.a = rename(l.a);
       l.b = rename(l.b);
     }
+    for (const md of net.modal) md.pairs = md.pairs.map(([a, b]) => [rename(a), rename(b)]);
     const ids = new Set();
     for (const d of net.ducts) {
       ids.add(d.a);
@@ -2901,6 +3408,7 @@
       ids.add(l.a);
       if (l.b !== 'gnd') ids.add(l.b);
     }
+    for (const md of net.modal) for (const [a, b] of md.pairs) ids.add(a).add(b);
     net.nodes = [...ids];
     // drop self-loops
     net.ducts = net.ducts.filter((d) => d.a !== d.b);

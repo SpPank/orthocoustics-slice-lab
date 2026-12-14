@@ -168,9 +168,10 @@ function markTool() {
   document.querySelectorAll('#tools [data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === on));
 }
 function setTool(t) {
-  // a tool that draws the side section, picked while the view is a flat one (Top, Bottom, Front, Back): the view
-  // turns to the side view, ready to draw (in a try: during start-up the viewports' code hasn't run yet)
-  if (['box', 'arc', 'path'].includes(t))
+  // a tool that draws the side section only, picked while the view is a flat one (Top, Bottom, Front, Back): the
+  // view turns to the side view, ready to draw (in a try: during start-up the viewports' code hasn't run yet). A box
+  // is drawn in any view
+  if (['arc', 'path'].includes(t))
     try {
       const flat = (id) => ['Top', 'Bottom', 'Front', 'Back'].includes(viewOf(id)),
         id = flat(activeVp) ? activeVp : flat('2d') && !is3d(vpRec(activeVp)) ? '2d' : null;

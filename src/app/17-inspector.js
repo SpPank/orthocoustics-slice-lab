@@ -1375,6 +1375,7 @@ function widthNote() {
 var sideRefreshes = 0; // (how many times the side panel has been redrawn: changed() skips its own if the solve just did)
 function refreshSide() {
   if (VIEW) return void (VIEW.want.side = true);
+  keepSideScroll(); // (the side panel stays where it was scrolled to through the rebuild)
   sideRefreshes++;
   drawChart();
   refreshLegend();
@@ -1387,6 +1388,7 @@ function refreshSide() {
     fid = a && a.type === 'range' ? a.id : '';
   widthBar();
   inspector();
+  restoreSideScroll();
   if (fid) {
     const e = $(fid);
     if (e && e !== document.activeElement) e.focus({ preventScroll: true });

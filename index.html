@@ -4327,6 +4327,21 @@ body[data-mode="system"] .cut3d {
     const den = add(ccos(kd), mul(cx(0, 0.5), mul(add(z, inv(z)), csin(kd))));
     return mul(inv(den), cexp(cx(0, (omega / air.c) * d)));
   }
+  /** a chamber's linings' share of its modes' decay (Np/m along it) at omega: each one's area over 8V (A8) times its
+   *  absorption, 1 - |R|^2 at normal incidence for a fibrous layer d (m) thick on the wall (Miki, flow resistivity
+   *  sigma), as Sabine's c a S / 4V for the energy */
+  function linAx(omega, lins, air = AIR) {
+    if (!lins || !lins.length) return 0;
+    const rc = air.rho * air.c;
+    let s = 0;
+    for (const q of lins) {
+      const Zs = layerZs(omega, q.d, q.sigma, 0, air),
+        R = div(sub(Zs, cx(rc)), add(Zs, cx(rc))),
+        a = 1 - (R.r * R.r + R.i * R.i);
+      s += q.A8 * Math.max(0, Math.min(1, a));
+    }
+    return s;
+  }
   /** ABCD of one segment. seg = {type:'cyl'|'con'|'exp', S1, S2, L, P1?, P2?}
    *  lossMul: multiplier on Kirchhoff losses (0 = lossless). */
   function segABCD(seg, omega, lossMul, air = AIR) {
@@ -4341,14 +4356,32 @@ body[data-mode="system"] .cut3d {
     }
     alpha += 1e-7 * k0; // tiny loss keeps exact resonances non-singular
     let k = cx(k0 + alpha, -alpha);
+    // (seg.ax, Np/m: sound the walls take in, a chamber's air line: its modes decay as in the box; seg.lins: its
+    // fiberglass linings', at this frequency)
+    if (seg.ax > 0 || seg.lins) k = cx(k.r, k.i - (seg.ax || 0) - linAx(omega, seg.lins, air));
     const kr = div(k, cx(k0)); // k'/k
-    const rhoE = scl(mul(kr, kr), air.rho); // effective density
-    const jwr = mul(cx(0, omega), rhoE); // j w rho'
+    let rhoE = scl(mul(kr, kr), air.rho); // effective density
+    let jwr = mul(cx(0, omega), rhoE); // j w rho'
     if (seg.lin && seg.lin.Pl > 0 && seg.lin.d > 0) {
       // lined walls: k^2 = k^2 - j k0 (Pl / S) beta (the walls take in and lose sound)
       const beta = linerBeta(omega, seg.lin.d, seg.lin.sigma || 9000, air);
       k = csqrt(sub(mul(k, k), mul(cx(0, (k0 * seg.lin.Pl) / Sm), beta)));
       if (k.i > 0) k = neg(k); // the decaying root
+    }
+    if (seg.fill && seg.fill.phi > 0) {
+      // fibre-filled share phi (a stuffed chamber's air line): the air is pushed through the fibres, density
+      // rho' - j rphi sigma / w (rphi: the loose fill's share, sigma its flow resistivity), and it is springier, as a
+      // filled chamber's compliance: x [gamma - (gamma-1) / (1 + wt/(jw))] for that share, less the fibres' volume s
+      const fl = seg.fill,
+        ph = Math.min(1, fl.phi),
+        g = air.gamma || 1.4,
+        F = sub(cx(g), scl(inv(cx(1, -(fl.wt || 0) / omega)), g - 1)),
+        yf = scl(add(cx(1 - ph), scl(F, ph)), 1 - (fl.s || 0)),
+        rho2 = add(rhoE, cx(0, (-Math.min(1, fl.rphi != null ? fl.rphi : ph) * (fl.sigma || 0)) / omega));
+      k = csqrt(mul(mul(k, k), mul(div(rho2, rhoE), yf)));
+      if (k.i > 0) k = neg(k); // the decaying root
+      rhoE = rho2;
+      jwr = mul(cx(0, omega), rhoE);
     }
     let type = seg.type;
     if (type !== 'exp' && Math.abs(seg.S2 / seg.S1 - 1) < 1e-6) type = 'cyl';
@@ -4585,7 +4618,10 @@ body[data-mode="system"] .cut3d {
     for (const x of [...ducts, ...chambers, ...radiators, ...lumped]) {
       if (x.ai === undefined && x.ni === undefined) throw new Error('bad node reference');
     }
-    return { N, idx, drivers, ducts, chambers, radiators, lumped, net, fillR };
+    const modal = (net.modal || []).map((m) => ({ ...m, ij: m.pairs.map(([a, b]) => [idx.get(a), idx.get(b)]) }));
+    for (const m of modal)
+      if (m.ij.some(([a, b]) => a === undefined || b === undefined)) throw new Error('bad node reference');
+    return { N, idx, drivers, ducts, chambers, radiators, lumped, modal, net, fillR };
   }
 
   function solveLinear(A, b, n) {
@@ -4622,6 +4658,78 @@ body[data-mode="system"] .cut3d {
       x[r] = div(s, A[r][r]);
     }
     return x;
+  }
+
+  /** a chamber's air at omega: k^2 (1/m^2) and its density, with the sound its walls take in (ax, Np/m) and a fibre
+   *  fill (as segABCD's) */
+  function boxAir(omega, ax, fill, air, lins) {
+    const k0 = omega / air.c,
+      k = cx(k0, -(ax || 0) - linAx(omega, lins, air)),
+      kr = div(k, cx(k0));
+    let rhoE = scl(mul(kr, kr), air.rho),
+      k2 = mul(k, k);
+    if (fill && fill.phi > 0) {
+      const ph = Math.min(1, fill.phi),
+        g = air.gamma || 1.4,
+        F = sub(cx(g), scl(inv(cx(1, -(fill.wt || 0) / omega)), g - 1)),
+        yf = scl(add(cx(1 - ph), scl(F, ph)), 1 - (fill.s || 0)),
+        rho2 = add(rhoE, cx(0, (-Math.min(1, fill.rphi != null ? fill.rphi : ph) * (fill.sigma || 0)) / omega));
+      k2 = mul(k2, mul(div(rho2, rhoE), yf));
+      rhoE = rho2;
+    }
+    return { k2, rhoE };
+  }
+  /** a chamber's cross modes (geom.js net.modal), stamped: between each opening's node and its air line's node a
+   *  series impedance, coupled to the others', Z_ij = sum_n psi_i,n psi_j,n Z_n + (a whisker of air mass on its own),
+   *  Z_n = j w rho' / (V (kn^2 - k^2)) (the modal sum with the n = 0 term, the volume, left to the line) */
+  function stampModal(md, w, air, addY) {
+    const { k2, rhoE } = boxAir(w, md.ax, md.fill, air, md.lins),
+      jwr = mul(cx(0, w), rhoE),
+      Zn = md.kn2.map((kn2) => div(jwr, scl(sub(cx(kn2), k2), md.V))),
+      n = md.ij.length,
+      Z = Array.from({ length: n }, (_, i) =>
+        Array.from({ length: n }, (_, j) => {
+          let s = i === j ? scl(jwr, 0.002 / (md.area[i] || 0.01)) : cx(0);
+          for (let q = 0; q < Zn.length; q++) {
+            const p = md.psi[i][q] * md.psi[j][q] * (md.sg ? md.sg[q] : 1);
+            if (p) s = add(s, scl(Zn[q], p));
+          }
+          return s;
+        }),
+      );
+    // Y = Z^-1 (Gauss-Jordan, small)
+    const Y = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => cx(i === j ? 1 : 0)));
+    for (let c = 0; c < n; c++) {
+      let p = c;
+      for (let r = c + 1; r < n; r++) if (abs(Z[r][c]) > abs(Z[p][c])) p = r;
+      [Z[p], Z[c]] = [Z[c], Z[p]];
+      [Y[p], Y[c]] = [Y[c], Y[p]];
+      const iv = inv(Z[c][c]);
+      for (let k = 0; k < n; k++) {
+        Z[c][k] = mul(Z[c][k], iv);
+        Y[c][k] = mul(Y[c][k], iv);
+      }
+      for (let r = 0; r < n; r++) {
+        if (r === c) continue;
+        const f = Z[r][c];
+        if (f.r === 0 && f.i === 0) continue;
+        for (let k = 0; k < n; k++) {
+          Z[r][k] = sub(Z[r][k], mul(f, Z[c][k]));
+          Y[r][k] = sub(Y[r][k], mul(f, Y[c][k]));
+        }
+      }
+    }
+    // branch i: from its opening's node e_i to the line's node l_i, I_i = sum_j Y_ij (p_e_j - p_l_j)
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < n; j++) {
+        const y = Y[i][j],
+          [li, ei] = md.ij[i],
+          [lj, ej] = md.ij[j];
+        addY(ei, ej, y);
+        addY(ei, lj, neg(y));
+        addY(li, ej, neg(y));
+        addY(li, lj, y);
+      }
   }
 
   /** Solve one frequency. Returns pressures, driver states, radiated flows. */
@@ -4698,6 +4806,7 @@ body[data-mode="system"] .cut3d {
         addY(l.bi, l.ai, neg(y));
       }
     }
+    for (const md of pre ? [] : P.modal || []) stampModal(md, w, air, addY);
     if (ser) {
       // the loop: eg = I (rg + sum Ze) + sum Bl u, with u = (Bl I - Sd dp) / Zm for each driver
       A[N][N] = cx(net.rg || 0);
@@ -5725,10 +5834,33 @@ body[data-mode="system"] .cut3d {
       Lt = (r * (1 - s)) / s;
     return { kg: rho, wt: (8 * 2.16e-5) / (Lt * Lt), sigma: (27.3 * Math.pow(s, 1.53) * 1.81e-5) / (6e-6 * 6e-6) };
   }
+  /** a side panel's lining (pid -1 / -2): its rectangle on the panel in the side view's x and y (unset: the cabinet's
+   *  whole inside, its boards' outline less a board's thickness) */
+  function linRectOf(design, ln) {
+    if (!(ln.pid < 0)) return null;
+    let x0 = Infinity,
+      x1 = -Infinity,
+      y0 = Infinity,
+      y1 = -Infinity;
+    for (const p of design.panels || [])
+      for (const v of panelOutline(p, design.t)) {
+        x0 = Math.min(x0, v.x);
+        x1 = Math.max(x1, v.x);
+        y0 = Math.min(y0, v.y);
+        y1 = Math.max(y1, v.y);
+      }
+    if (!isFinite(x0)) return null;
+    const t = design.t,
+      a = ln.x0 != null ? ln.x0 : x0 + t,
+      b = ln.x1 != null ? ln.x1 : x1 - t,
+      c = ln.y0 != null ? ln.y0 : y0 + t,
+      d = ln.y1 != null ? ln.y1 : y1 - t;
+    return { x0: Math.min(a, b), x1: Math.max(a, b), y0: Math.min(c, d), y1: Math.max(c, d) };
+  }
   /** lining thickness (mm, 0 = none) on the board face that a wall point (x, y) lies on, with its density */
   function liningAt(design, x, y) {
     for (const ln of design.linings || []) {
-      const p = design.panels.find((q) => q.id === ln.pid);
+      const p = ln.pid > 0 && design.panels.find((q) => q.id === ln.pid);
       if (!p) continue;
       const t = p.t || design.t,
         L = Math.hypot(p.x2 - p.x1, p.y2 - p.y1) || 1,
@@ -5739,8 +5871,11 @@ body[data-mode="system"] .cut3d {
         o = (ln.side * t) / 2;
       const ax = p.x1 + nx * o,
         ay = p.y1 + ny * o,
-        u = (x - ax) * ux + (y - ay) * uy;
-      if (u < -2 || u > L + 2) continue;
+        u = (x - ax) * ux + (y - ay) * uy,
+        // (as far along its board as it runs)
+        a0 = ln.a0 != null ? ln.a0 : 0,
+        a1 = ln.a1 != null ? ln.a1 : L;
+      if (u < Math.min(a0, a1) - 2 || u > Math.max(a0, a1) + 2) continue;
       if (Math.abs((x - ax) * nx + (y - ay) * ny) < 4) return ln;
     }
     return null;
@@ -6371,13 +6506,294 @@ body[data-mode="system"] .cut3d {
     return out;
   }
 
+  // ---------------- a chamber's cross modes ----------------
+  // The 1-D air line along a chamber's long axis gives its modes along that axis. Across it (the side view's other
+  // axis and the width, between the side panels as they are, angled or not) the cross-section has modes of its own:
+  // found here on a grid over that section (its Neumann Laplacian's eigenpairs), then combined with the line's
+  // axis (k^2 = (l pi / L)^2 + kappa^2) and coupled to whatever opens into the chamber by each mode's shape there.
+  /** eigenpairs of the symmetric n x n matrix a (row-major Float64Array, destroyed): Householder to tridiagonal, then
+   *  implicit QL (Numerical Recipes tred2 / tqli). Returns {d: eigenvalues, v: eigenvectors as columns (row-major)} */
+  function symEig(a, n) {
+    const d = new Float64Array(n),
+      e = new Float64Array(n),
+      A = (i, j) => a[i * n + j];
+    for (let i = n - 1; i > 0; i--) {
+      const l = i - 1;
+      let h = 0,
+        scale = 0;
+      if (l > 0) {
+        for (let k = 0; k <= l; k++) scale += Math.abs(A(i, k));
+        if (scale === 0) e[i] = A(i, l);
+        else {
+          for (let k = 0; k <= l; k++) {
+            a[i * n + k] /= scale;
+            h += A(i, k) * A(i, k);
+          }
+          let f = A(i, l);
+          const g0 = f >= 0 ? -Math.sqrt(h) : Math.sqrt(h);
+          e[i] = scale * g0;
+          h -= f * g0;
+          a[i * n + l] = f - g0;
+          f = 0;
+          for (let j = 0; j <= l; j++) {
+            a[j * n + i] = A(i, j) / h;
+            let g = 0;
+            for (let k = 0; k <= j; k++) g += A(j, k) * A(i, k);
+            for (let k = j + 1; k <= l; k++) g += A(k, j) * A(i, k);
+            e[j] = g / h;
+            f += e[j] * A(i, j);
+          }
+          const hh = f / (h + h);
+          for (let j = 0; j <= l; j++) {
+            const fj = A(i, j),
+              gj = (e[j] = e[j] - hh * fj);
+            for (let k = 0; k <= j; k++) a[j * n + k] -= fj * e[k] + gj * A(i, k);
+          }
+        }
+      } else e[i] = A(i, l);
+      d[i] = h;
+    }
+    d[0] = 0;
+    e[0] = 0;
+    for (let i = 0; i < n; i++) {
+      const l = i - 1;
+      if (d[i]) {
+        for (let j = 0; j <= l; j++) {
+          let g = 0;
+          for (let k = 0; k <= l; k++) g += A(i, k) * A(k, j);
+          for (let k = 0; k <= l; k++) a[k * n + j] -= g * A(k, i);
+        }
+      }
+      d[i] = A(i, i);
+      a[i * n + i] = 1;
+      for (let j = 0; j <= l; j++) a[j * n + i] = a[i * n + j] = 0;
+    }
+    for (let i = 1; i < n; i++) e[i - 1] = e[i];
+    e[n - 1] = 0;
+    for (let l = 0; l < n; l++) {
+      let iter = 0,
+        m;
+      do {
+        for (m = l; m < n - 1; m++) {
+          const dd = Math.abs(d[m]) + Math.abs(d[m + 1]);
+          if (Math.abs(e[m]) <= 1e-14 * dd) break;
+        }
+        if (m !== l) {
+          if (iter++ === 60) break;
+          let g = (d[l + 1] - d[l]) / (2 * e[l]),
+            r = Math.hypot(g, 1);
+          g = d[m] - d[l] + e[l] / (g + (g >= 0 ? Math.abs(r) : -Math.abs(r)));
+          let s = 1,
+            c = 1,
+            p = 0,
+            i;
+          for (i = m - 1; i >= l; i--) {
+            let f = s * e[i];
+            const b = c * e[i];
+            e[i + 1] = r = Math.hypot(f, g);
+            if (r === 0) {
+              d[i + 1] -= p;
+              e[m] = 0;
+              break;
+            }
+            s = f / r;
+            c = g / r;
+            g = d[i + 1] - p;
+            r = (d[i] - g) * s + 2 * c * b;
+            d[i + 1] = g + (p = s * r);
+            g = c * r - b;
+            for (let k = 0; k < n; k++) {
+              f = a[k * n + i + 1];
+              a[k * n + i + 1] = s * a[k * n + i] + c * f;
+              a[k * n + i] = c * a[k * n + i] - s * f;
+            }
+          }
+          if (r === 0 && i >= l) continue;
+          d[l] -= p;
+          e[l] = g;
+          e[m] = 0;
+        }
+      } while (m !== l);
+    }
+    return { d, v: a };
+  }
+  var crossKept = new Map(); // (a section -> its modes: the same box dragged elsewhere needs no new solve)
+  /** Gauss-Legendre nodes and weights on [0, 1] */
+  function gaussLeg(n) {
+    const x = new Float64Array(n),
+      w = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      let z = Math.cos((Math.PI * (i + 0.75)) / (n + 0.5)),
+        dp = 1;
+      for (let it = 0; it < 100; it++) {
+        let p1 = 1,
+          p2 = 0;
+        for (let j = 1; j <= n; j++) {
+          const p3 = p2;
+          p2 = p1;
+          p1 = ((2 * j - 1) * z * p2 - (j - 1) * p3) / j;
+        }
+        dp = (n * (z * p1 - p2)) / (z * z - 1);
+        const dz = p1 / dp;
+        z -= dz;
+        if (Math.abs(dz) < 1e-15) break;
+      }
+      x[i] = (1 - z) / 2;
+      w[i] = 1 / ((1 - z * z) * dp * dp);
+    }
+    return { x, w };
+  }
+  /** The cross modes of a section given as rows (t, mm, across the side view, at the cells' centres) each open from z
+   *  a to b (mm: the side panels' faces there, angled or not). Rayleigh-Ritz: the section mapped to the unit square
+   *  (xi along t, eta = (z - a(t)) / w(t)), trial functions cos(p pi xi) cos(q pi eta), stiffness and mass by
+   *  Gauss-Legendre quadrature with the map's Jacobian, K v = lambda M v (the walls' Neumann condition is natural:
+   *  nothing of the basis). Checked against a converged reference for Cabinet 2's trapezoid. Returns {modes: [{k2
+   *  (1/m^2), v}], phi(mode, t, z): its shape there, mean square 1 over the section}, up to fmax */
+  function sectionModes(rows, t0, T, fmax, c) {
+    const on = rows.filter((q) => q.on);
+    if (on.length < 2) return null;
+    // (the grid's cells next to a board count as board: the air reaches about a cell and a half past the outermost
+    // cells' centres)
+    const hc = T / rows.length,
+      tA = on[0].t - 1.5 * hc,
+      D = on[on.length - 1].t + 1.5 * hc - tA,
+      // a(t), w(t): straight between the rows' centres, carried on straight past the end ones
+      seg = (t) => {
+        let i = 0;
+        while (i < on.length - 2 && t > on[i + 1].t) i++;
+        const p = on[i],
+          q = on[i + 1],
+          f = (t - p.t) / (q.t - p.t || 1);
+        return {
+          a: p.a + f * (q.a - p.a),
+          w: p.b - p.a + f * (q.b - q.a - (p.b - p.a)),
+          da: (q.a - p.a) / (q.t - p.t || 1),
+          dw: (q.b - q.a - (p.b - p.a)) / (q.t - p.t || 1),
+        };
+      },
+      Wmax = Math.max(...on.map((q) => q.b - q.a));
+    if (!(D > 1 && Wmax > 1)) return null;
+    // enough terms for the modes up to fmax (their half-waves each way, and some over)
+    const halfW = (L) => (2 * L * fmax) / (c * 1000),
+      Pt = Math.min(12, Math.ceil(halfW(D)) + 4),
+      Pz = Math.min(12, Math.ceil(halfW(Wmax)) + 4),
+      key = [Pt, Pz, fmax, ...on.map((q) => [q.t, q.a, q.b].map((v) => v.toFixed(1)).join(','))].join('|');
+    let E = crossKept.get(key);
+    if (!E) {
+      const n = (Pt + 1) * (Pz + 1),
+        G1 = gaussLeg(Math.max(24, 2 * Pt + 10)),
+        G2 = gaussLeg(Math.max(24, 2 * Pz + 10)),
+        K = new Float64Array(n * n),
+        M = new Float64Array(n * n),
+        F = new Float64Array(n),
+        Ft = new Float64Array(n),
+        Fz = new Float64Array(n);
+      let area = 0;
+      for (let i = 0; i < G1.x.length; i++) {
+        const xi = G1.x[i],
+          s = seg(tA + xi * D),
+          w = s.w;
+        for (let j = 0; j < G2.x.length; j++) {
+          const eta = G2.x[j],
+            wq = G1.w[i] * G2.w[j] * D * w; // (dt dz = D w dxi deta)
+          area += wq;
+          let k = 0;
+          for (let p = 0; p <= Pt; p++) {
+            const cx = Math.cos(p * Math.PI * xi),
+              sx = Math.sin(p * Math.PI * xi);
+            for (let q = 0; q <= Pz; q++, k++) {
+              const ce = Math.cos(q * Math.PI * eta),
+                se = Math.sin(q * Math.PI * eta),
+                dxi = -p * Math.PI * sx * ce,
+                deta = -q * Math.PI * cx * se;
+              F[k] = cx * ce;
+              // d/dt = (1/D) d/dxi - (a' + eta w') / w d/deta ; d/dz = (1/w) d/deta
+              Ft[k] = dxi / D - ((s.da + eta * s.dw) / w) * deta;
+              Fz[k] = deta / w;
+            }
+          }
+          for (let r = 0; r < n; r++) {
+            const fr = F[r] * wq,
+              gr = Ft[r] * wq,
+              hr = Fz[r] * wq;
+            for (let col = r; col < n; col++) {
+              M[r * n + col] += fr * F[col];
+              K[r * n + col] += gr * Ft[col] + hr * Fz[col];
+            }
+          }
+        }
+      }
+      for (let r = 0; r < n; r++)
+        for (let col = 0; col < r; col++) {
+          M[r * n + col] = M[col * n + r];
+          K[r * n + col] = K[col * n + r];
+        }
+      // K v = l M v: M = L L^T, C = L^-1 K L^-T, C y = l y, v = L^-T y (v^T M v = 1)
+      const Lc = new Float64Array(n * n);
+      for (let r = 0; r < n; r++)
+        for (let col = 0; col <= r; col++) {
+          let s = M[r * n + col];
+          for (let k = 0; k < col; k++) s -= Lc[r * n + k] * Lc[col * n + k];
+          Lc[r * n + col] = r === col ? Math.sqrt(Math.max(s, 1e-300)) : s / Lc[col * n + col];
+        }
+      const X = new Float64Array(n * n); // L^-1 K
+      for (let col = 0; col < n; col++)
+        for (let r = 0; r < n; r++) {
+          let s = K[r * n + col];
+          for (let k = 0; k < r; k++) s -= Lc[r * n + k] * X[k * n + col];
+          X[r * n + col] = s / Lc[r * n + r];
+        }
+      const C = new Float64Array(n * n); // (L^-1 K) L^-T
+      for (let r = 0; r < n; r++)
+        for (let col = 0; col < n; col++) {
+          let s = X[r * n + col];
+          for (let k = 0; k < col; k++) s -= C[r * n + k] * Lc[col * n + k];
+          C[r * n + col] = s / Lc[col * n + col];
+        }
+      for (let r = 0; r < n; r++)
+        for (let col = 0; col < r; col++) C[r * n + col] = C[col * n + r] = (C[r * n + col] + C[col * n + r]) / 2;
+      const { d, v: Y } = symEig(C, n),
+        kmax = Math.pow((2 * Math.PI * fmax) / c, 2) / 1e6, // (1/mm^2)
+        order = Array.from(d.keys()).sort((p, q) => d[p] - d[q]),
+        modes = [],
+        nrm = Math.sqrt(area); // (int phi^2 = 1 -> mean square 1)
+      for (const k of order.slice(1)) {
+        if (d[k] > kmax || modes.length >= 24) break;
+        const v = new Float64Array(n);
+        for (let r = n - 1; r >= 0; r--) {
+          let s = Y[r * n + k];
+          for (let q = r + 1; q < n; q++) s -= Lc[q * n + r] * v[q];
+          v[r] = s / Lc[r * n + r];
+        }
+        for (let r = 0; r < n; r++) v[r] *= nrm;
+        modes.push({ k2: Math.max(0, d[k]) * 1e6, v });
+      }
+      E = { modes };
+      crossKept.set(key, E);
+      if (crossKept.size > 40) crossKept.delete(crossKept.keys().next().value);
+    }
+    const phi = (md, t, z) => {
+      const xi = Math.max(0, Math.min(1, (t - tA) / D)),
+        s = seg(tA + xi * D),
+        eta = Math.max(0, Math.min(1, (z - s.a) / (s.w || 1)));
+      let k = 0,
+        sum = 0;
+      for (let p = 0; p <= Pt; p++) {
+        const cx = Math.cos(p * Math.PI * xi);
+        for (let q = 0; q <= Pz; q++, k++) sum += md.v[k] * cx * Math.cos(q * Math.PI * eta);
+      }
+      return sum;
+    };
+    return { modes: E.modes, phi };
+  }
+
   // ---------------- the width: the side panels' inside faces, angled ----------------
   /** side panel k's inside face (0: the z = 0 side, 1: the far one) at (x, y): design.taper {x, y, s: [[gx, gy], [gx,
-   *  gy]]} angles each about the point (x, y), where the faces are 0 and W apart */
+   *  gy]], z} angles each about the point (x, y), where the faces are z and z + W apart (z: 0 unless the point moved) */
   function sideZ(design, k, x, y) {
     const T = design.taper,
       g = T && T.s && T.s[k];
-    return (k ? design.W : 0) + (g ? (g[0] || 0) * (x - T.x) + (g[1] || 0) * (y - T.y) : 0);
+    return (k ? design.W : 0) + (g ? (T.z || 0) + (g[0] || 0) * (x - T.x) + (g[1] || 0) * (y - T.y) : 0);
   }
   /** a rabbet's outside corner, bevelled: {C: the corner (the strip's outer corner), e1: along the holder's outside face
    *  into it, e2: along the other board's outside face into it, a, bisector, k (a per unit along it), most (the largest
@@ -7379,6 +7795,9 @@ body[data-mode="system"] .cut3d {
     // the response, and where the driver and the port sit along the box matters. Otherwise a chamber is one lumped
     // volume, as in Hornresp.
     const modal = new Map(); // label -> {cx, cy, ux, uy, s0, s1, at: [{node, s}]}
+    // (the sound absorption of a cabinet's bare inside walls, wood panels at 100-1000 Hz: they flex and take in a
+    // little; with none the modes would ring on forever)
+    const BOX_ALPHA = 0.08;
     // every chamber's inside size along its own two axes (r.dims: L the longer, H across it), for its standing waves
     regions.forEach((r, l) => {
       if (!r || r.kind !== 'chamber') return;
@@ -7427,16 +7846,22 @@ body[data-mode="system"] .cut3d {
         }
       r.dims = { L: s1 - s0 + g.c, H: t1 - t0 + g.c, ux, uy };
       if (!design.chamberModes) return;
-      if ((design.fills || []).some((f) => labelAt(g, f.x, f.y) === l) || (design.linings || []).length) return;
-      modal.set(l, { cx, cy, ux, uy, s0: s0 - g.c / 2, s1: s1 + g.c / 2, at: [] });
+      // (a fibre fill or lining keeps the modes: the line is filled, or its walls take in more, damping them as much as
+      // the fiberglass does)
+      // (its ends: about a cell and a half past the outermost cells' centres, as the cells by a board count as board)
+      modal.set(l, { cx, cy, ux, uy, s0: s0 - 1.5 * g.c, s1: s1 + 1.5 * g.c, at: [] });
     });
-    const chamberNode = (label, x, y) => {
+    // (smp: the opening's points [x, y, zf] (zf 0..1 across the width), A its area (m^2): the cross modes' coupling to
+    // it, the average of each mode's shape over it. It joins the line through them: its own node, ext)
+    const chamberNode = (label, x, y, smp, A) => {
       const M = modal.get(label);
       if (!M || !isFinite(x)) return mk(`C${label}`);
-      const node = mk(`C${label}#${M.at.length}`),
+      const k = M.at.length,
+        node = mk(`C${label}#${k}`),
+        ext = mk(`C${label}@${k}`),
         s = Math.max(M.s0, Math.min(M.s1, (x - M.cx) * M.ux + (y - M.cy) * M.uy));
-      M.at.push({ node, s });
-      return node;
+      M.at.push({ node, s, ext, smp: smp && smp.length ? smp : [[x, y, 0.5]], A: A > 0 ? A : 0.01 });
+      return ext;
     };
 
     const net = {
@@ -7450,6 +7875,7 @@ body[data-mode="system"] .cut3d {
       radiators: [],
       drivers: [],
       lumped: [],
+      modal: [], // (a chamber's cross modes, between its air line and what opens into it: HornCore)
       splMode: design.splMode,
     };
     const used = new Set();
@@ -7556,7 +7982,14 @@ body[data-mode="system"] .cut3d {
           const auto = e.h * e.W < 0.5 * Math.pow(reg.area * reg.W, 2 / 3); // narrow duct into big volume
           const on = mode === 'on' || ((!mode || mode === 'auto') && auto);
           e.endCorr = on;
-          const cn = chamberNode(e.label, e.x, e.y);
+          // (an air path runs the whole width: its opening there, across it)
+          const cn = chamberNode(
+            e.label,
+            e.x,
+            e.y,
+            Array.from({ length: 6 }, (_, i) => [e.x, e.y, (i + 0.5) / 6]),
+            e.S,
+          );
           if (on) {
             const a = Math.sqrt(e.S / Math.PI),
               dl = 0.64 * a;
@@ -7585,11 +8018,35 @@ body[data-mode="system"] .cut3d {
     const dispByChamber = new Map();
     driverInfo.forEach((di) => {
       if (!di.spec) return;
+      // (its cone, each copy across the width: points over it, for the cross modes)
+      const cone = () => {
+        const Sd = (di.spec && di.spec.Sd) || 500, // cm^2
+          a = Math.sqrt((Sd * 100) / Math.PI), // mm
+          n = di.d.n || 1,
+          W = design.W || 1,
+          m = n * 2 * a <= W + 0.5 ? n : 1,
+          nl = len(di.d.nx, di.d.ny) || 1,
+          ux = -di.d.ny / nl,
+          uy = di.d.nx / nl,
+          out = [];
+        for (let i = 0; i < m; i++) {
+          const zc = (W * (i + 0.5)) / m + (di.d.zo || 0);
+          for (const [du, dz] of [
+            [0, 0],
+            [0.6, 0],
+            [-0.6, 0],
+            [0, 0.6],
+            [0, -0.6],
+          ])
+            out.push([di.d.x + ux * du * a, di.d.y + uy * du * a, (zc + dz * a) / W]);
+        }
+        return { pts: out, A: (Sd / 1e4) * n };
+      };
       const side = (sd) =>
         sd.kind === 'air'
           ? 'air'
           : sd.kind === 'chamber'
-            ? chamberNode(sd.label, di.d.x, di.d.y)
+            ? chamberNode(sd.label, di.d.x, di.d.y, cone().pts, cone().A)
             : sd.kind === 'path'
               ? nodeAt(sd.path, sd.s)
               : null;
@@ -7734,7 +8191,20 @@ body[data-mode="system"] .cut3d {
           net.radiators.push({ node, S, label: `tube ${id} ${which}`, tube: id });
           used.add(node);
         } else if (sd.kind === 'chamber') {
-          const cn = chamberNode(sd.label, x, y);
+          // (each tube across the width, where it opens: tubeAcross's places)
+          const W = design.W || 1,
+            n = Math.max(1, Math.round(ti.tb.n || 1)),
+            zo = ti.tb.zo || 0,
+            zs = Array.from({ length: n }, (_, i) =>
+              ti.tb.gap > 0 && n > 1 ? W / 2 + zo + (i - (n - 1) / 2) * ti.tb.gap : (W * (i + 0.5)) / n + zo,
+            ),
+            cn = chamberNode(
+              sd.label,
+              x,
+              y,
+              zs.map((z) => [x, y, z / W]),
+              S,
+            );
           net.lumped.push({ a: cn, b: node, Z: (w) => ({ r: 0, i: (w * rho * dl) / S }) });
           if (!chamberPorts.has(sd.label)) chamberPorts.set(sd.label, []);
           chamberPorts.get(sd.label).push({ S, Leff: ti.L / 1000 + dl + far(other.kind), tube: id });
@@ -7771,6 +8241,11 @@ body[data-mode="system"] .cut3d {
           S = ch.V / Lm,
           Wm = r.W / 1000,
           P = 2 * (Wm + S / Wm),
+          // the walls take in some of the sound (wood panels about BOX_ALPHA): its modes decay at c a Stot / 4V
+          // (Sabine), an attenuation along the line of a Stot / 8V Np/m
+          Hm = S / Wm,
+          Stot = 2 * (Lm * Wm + Lm * Hm + Wm * Hm),
+          ax = (BOX_ALPHA * Stot) / (8 * ch.V),
           pts = [{ s: M.s0, node: mk(`C${l}#a`) }, ...M.at, { s: M.s1, node: mk(`C${l}#b`) }].sort((p, q) => p.s - q.s),
           chain = [];
         for (const q of pts)
@@ -7780,7 +8255,7 @@ body[data-mode="system"] .cut3d {
           net.ducts.push({
             a: chain[k - 1].node,
             b: chain[k].node,
-            pieces: [{ type: 'cyl', S1: S, S2: S, L: (chain[k].s - chain[k - 1].s) / 1000, P1: P, P2: P }],
+            pieces: [{ type: 'cyl', S1: S, S2: S, L: (chain[k].s - chain[k - 1].s) / 1000, P1: P, P2: P, ax }],
             loss: lossMul,
             chamber: l,
           });
@@ -7789,6 +8264,8 @@ body[data-mode="system"] .cut3d {
         for (const q of chain) if (Math.abs(q.s) < Math.abs(mid.s)) mid = q;
         unite(id, mid.node);
         r.modes = { L: Lm * 1000, f1: 344 / (2 * Lm) };
+        M.ax = ax;
+        M.Lm = Lm;
       }
       const ports = chamberPorts.get(l);
       if (ports && ports.length) {
@@ -7813,23 +8290,61 @@ body[data-mode="system"] .cut3d {
             dens = dens || f.dens;
           }
         const phiFill = Math.min(1, phi); // (the loose fill alone: the air has to get through it to the ports)
+        // (each lining facing into it: the area of it there (m^2), for its volume share and the sound it takes in)
+        const lins = [];
         for (const ln of design.linings || []) {
-          const p = design.panels.find((q) => q.id === ln.pid);
-          if (!p) continue;
-          const t = p.t || design.t,
-            L = Math.hypot(p.x2 - p.x1, p.y2 - p.y1) || 1,
-            ux = (p.x2 - p.x1) / L,
-            uy = (p.y2 - p.y1) / L,
-            o = ln.side * (t / 2 + ln.d / 2);
-          let hits = 0;
-          for (let k = 0; k < 10; k++) {
-            const u = (L * (k + 0.5)) / 10;
-            if (labelAt(g, p.x1 + ux * u - uy * o, p.y1 + uy * u + ux * o) === l) hits++;
+          let A = 0;
+          if (ln.pid < 0) {
+            // a side panel's: its rectangle over the chamber's cells
+            const b = linRectOf(design, ln);
+            if (!b) continue;
+            let n = 0;
+            for (let k = 0; k < g.lab.length; k++)
+              if (g.lab[k] === l) {
+                const i = k % g.nx,
+                  x = g.x0 + (i + 0.5) * g.c,
+                  y = g.y0 + ((k - i) / g.nx + 0.5) * g.c;
+                if (x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1) n++;
+              }
+            A = (n * g.c * g.c) / 1e6;
+          } else {
+            const p = design.panels.find((q) => q.id === ln.pid);
+            if (!p) continue;
+            const t = p.t || design.t,
+              L = Math.hypot(p.x2 - p.x1, p.y2 - p.y1) || 1,
+              ux = (p.x2 - p.x1) / L,
+              uy = (p.y2 - p.y1) / L,
+              o = ln.side * (t / 2 + ln.d / 2),
+              a0 = Math.max(0, Math.min(L, ln.a0 != null ? ln.a0 : 0)),
+              a1 = Math.max(a0, Math.min(L, ln.a1 != null ? ln.a1 : L)),
+              zw = Math.max(0, Math.min(r.W, (ln.z1 != null ? ln.z1 : r.W) - (ln.z0 != null ? ln.z0 : 0)));
+            let hits = 0;
+            for (let k = 0; k < 10; k++) {
+              const u = a0 + ((a1 - a0) * (k + 0.5)) / 10;
+              if (labelAt(g, p.x1 + ux * u - uy * o, p.y1 + uy * u + ux * o) === l) hits++;
+            }
+            A = ((hits / 10) * (a1 - a0) * zw) / 1e6;
           }
-          if (hits) {
-            phi += ((hits / 10) * L * ln.d * r.W) / (Vnet * 1e6);
+          if (A > 0) {
+            phi += (A * ln.d) / Vnet; // (m^2 x mm = L)
             dens = dens || ln.dens;
+            lins.push({ A, d: ln.d / 1000, sigma: fiberProps(ln.dens || 16).sigma });
           }
+        }
+        if (M && M.Lm && lins.length) {
+          // the lined walls take in sound by their own absorption (HornCore: from the fiberglass's thickness and flow
+          // resistivity, at each frequency) instead of bare wood's
+          const V8 = 8 * ch.V,
+            Al = lins.reduce((s, q) => s + q.A, 0),
+            lq = lins.map((q) => ({ A8: q.A / V8, d: q.d, sigma: q.sigma }));
+          M.ax = Math.max(0, (M.ax || 0) - (BOX_ALPHA * Al) / V8);
+          M.lins = lq;
+          for (const d of net.ducts)
+            if (d.chamber === l)
+              for (const pc of d.pieces) {
+                pc.ax = M.ax;
+                pc.lins = lq;
+              }
         }
         if (phi > 0) {
           const fp = fiberProps(dens),
@@ -7846,9 +8361,109 @@ body[data-mode="system"] .cut3d {
             R: phiFill > 0 ? (fp.sigma * phiFill) / (2 * Math.cbrt(Vm3)) : 0,
           };
           r.fill = ch.fill.phi;
+          // a chamber carried as an air line: the fill is in the line, through its whole length (the line's density
+          // carries the flow resistance between where things join it, as R does for a lumped chamber)
+          if (M && M.at.length)
+            for (const d of net.ducts)
+              if (d.chamber === l)
+                for (const pc of d.pieces)
+                  pc.fill = { phi: ch.fill.phi, rphi: phiFill, sigma: fp.sigma, wt: fp.wt, s: ch.fill.s };
+          if (M) M.fill = { phi: ch.fill.phi, rphi: phiFill, sigma: fp.sigma, wt: fp.wt, s: ch.fill.s };
         }
       }
-      if (!(M && M.at.length)) net.chambers.push(ch); // (a chamber carried as an air line has its volume in the line)
+      if (M && M.at.length) {
+        // its cross modes: across the line's axis (the side view's other way and the width between the side panels as
+        // they stand, angled or not), each also with the line's own (l pi / L), up to 2 kHz; what opens into the
+        // chamber joins the line through them, by each mode's shape over its opening
+        const C = air.c,
+          fmax = 2000,
+          kmax = Math.pow((2 * Math.PI * fmax) / C, 2),
+          bins = new Map();
+        for (let k = 0; k < g.lab.length; k++)
+          if (g.lab[k] === l) {
+            const i = k % g.nx,
+              x = g.x0 + (i + 0.5) * g.c,
+              y = g.y0 + ((k - i) / g.nx + 0.5) * g.c,
+              t = -(x - M.cx) * M.uy + (y - M.cy) * M.ux,
+              b = Math.round(t / g.c),
+              q = bins.get(b) || { n: 0, a: 0, b: 0 };
+            q.n++;
+            q.a += sideZ(design, 0, x, y);
+            q.b += sideZ(design, 1, x, y);
+            bins.set(b, q);
+          }
+        const most = Math.max(0, ...[...bins.values()].map((q) => q.n)),
+          keys = [...bins.keys()].sort((p, q) => p - q),
+          rows = keys.map((b) => {
+            const q = bins.get(b);
+            return { t: b * g.c, on: q.n >= 0.25 * most, a: q.a / q.n, b: q.b / q.n };
+          }),
+          sm =
+            rows.length > 1
+              ? sectionModes(rows, keys[0] * g.c - g.c / 2, (keys[keys.length - 1] - keys[0] + 1) * g.c, fmax, C)
+              : null,
+          list = [];
+        if (sm)
+          for (const md of sm.modes)
+            for (let q = 0; q < 12; q++) {
+              const kn2 = Math.pow((q * Math.PI) / M.Lm, 2) + md.k2;
+              if (kn2 > kmax || list.length >= 80) break;
+              list.push({ kn2, md, q });
+            }
+        if (list.length) {
+          // a mode's shape at a point (mm; zf 0..1 across the width there)
+          const shape = (e, x, y, zf) => {
+            const s = (x - M.cx) * M.ux + (y - M.cy) * M.uy,
+              t = -(x - M.cx) * M.uy + (y - M.cy) * M.ux,
+              a = sideZ(design, 0, x, y),
+              z = a + zf * (sideZ(design, 1, x, y) - a),
+              ax = e.q ? Math.SQRT2 * Math.cos((e.q * Math.PI * (s - M.s0)) / (M.s1 - M.s0)) : 1;
+            return ax * sm.phi(e.md, t, z);
+          };
+          // (the line's own modes reach each opening at one point, where it joins the line; over a big cone they act
+          // as their average over it. The difference, for each: the average's coupling in, the point's out (sg -1))
+          const axial = [],
+            along = (q, s) => Math.SQRT2 * Math.cos((q * Math.PI * (s - M.s0)) / (M.s1 - M.s0));
+          for (let q = 1; q < 24; q++) {
+            const kn2 = Math.pow((q * Math.PI) / M.Lm, 2);
+            if (kn2 > kmax) break;
+            axial.push({ kn2, q, sg: 1 }, { kn2, q, sg: -1 });
+          }
+          const psiAt = (at, e) =>
+              e.md
+                ? at.smp.reduce((sum, p) => sum + shape(e, ...p), 0) / at.smp.length
+                : e.sg > 0
+                  ? at.smp.reduce((sum, p) => sum + along(e.q, (p[0] - M.cx) * M.ux + (p[1] - M.cy) * M.uy), 0) /
+                    at.smp.length
+                  : along(e.q, at.s),
+            all = [...list, ...axial];
+          net.modal.push({
+            pairs: M.at.map((q) => [q.node, q.ext]),
+            V: ch.V,
+            kn2: all.map((e) => e.kn2),
+            sg: all.map((e) => e.sg || 1),
+            psi: M.at.map((q) => all.map((e) => psiAt(q, e))),
+            area: M.at.map((q) => q.A),
+            ax: M.ax || 0,
+            lins: M.lins || null,
+            fill: M.fill || null,
+            chamber: l,
+          });
+          // (every mode the simulation has, for the Box modes list: the line's own, then the cross modes, by frequency;
+          // q: how many half-waves along the line's axis, x: across it or not)
+          const hz = (k2) => (C * Math.sqrt(k2)) / (2 * Math.PI);
+          r.modeList = [
+            ...Array.from({ length: 12 }, (_, q) => ({
+              f: hz(Math.pow(((q + 1) * Math.PI) / M.Lm, 2)),
+              q: q + 1,
+              x: false,
+            })),
+            ...list.map((e) => ({ f: hz(e.kn2), q: e.q, x: true })),
+          ]
+            .filter((e) => e.f <= fmax)
+            .sort((a, b) => a.f - b.f);
+        } else for (const q of M.at) unite(q.node, q.ext);
+      } else net.chambers.push(ch); // (a chamber carried as an air line has its volume in the line)
     });
     // finalise node ids via union-find
     const rename = (a) => (a === 'air' || a === 'gnd' ? a : find(a));
@@ -7866,6 +8481,7 @@ body[data-mode="system"] .cut3d {
       l.a = rename(l.a);
       l.b = rename(l.b);
     }
+    for (const md of net.modal) md.pairs = md.pairs.map(([a, b]) => [rename(a), rename(b)]);
     const ids = new Set();
     for (const d of net.ducts) {
       ids.add(d.a);
@@ -7881,6 +8497,7 @@ body[data-mode="system"] .cut3d {
       ids.add(l.a);
       if (l.b !== 'gnd') ids.add(l.b);
     }
+    for (const md of net.modal) for (const [a, b] of md.pairs) ids.add(a).add(b);
     net.nodes = [...ids];
     // drop self-loops
     net.ducts = net.ducts.filter((d) => d.a !== d.b);
@@ -10754,8 +11371,35 @@ function widthRange(d) {
   // the limits come from what is mounted (drivers, their horns, round ports side by side), not the driver picked in
   // the search box: with nothing mounted, any width from 1" to 48"
   const placed = Math.max(0, ...(d.drivers || []).map((q) => driverDims(q.key).outer).filter(isFinite), ...hs),
-    tubes = Math.max(0, ...(d.tubes || []).map((t) => Math.max(1, Math.round(t.n || 1)) * ((t.d || 100) + 2 * 3 + 6)));
-  const min = Math.round(Math.max(placed ? placed + 1 * IN : 1 * IN, tubes)),
+    // (with the side panels angled, W is the width at their pivot, the biggest driver: a part needs its room there and
+    // where it is, the narrowest the side panels are across its reach along its board)
+    T = d.taper,
+    gain = (x, y) => {
+      if (!T || !T.s) return 0;
+      const a = T.s[0] || [0, 0],
+        b = T.s[1] || [0, 0];
+      return ((b[0] || 0) - (a[0] || 0)) * (x - T.x) + ((b[1] || 0) - (a[1] || 0)) * (y - T.y);
+    },
+    lack = (o, size) => {
+      const l = Math.hypot(o.nx || 0, o.ny || 0) || 1,
+        ux = -(o.ny || 0) / l,
+        uy = (o.nx || 0) / l,
+        h = size / 2;
+      // (and W itself: the straight model, before it is angled, holds it at W)
+      return size - Math.min(0, gain(o.x - ux * h, o.y - uy * h), gain(o.x + ux * h, o.y + uy * h));
+    },
+    need = Math.max(
+      0,
+      ...(d.drivers || []).map((q, i) => {
+        const s = Math.max(driverDims(q.key).outer || 0, hs[i] || 0);
+        return isFinite(s) && s ? lack(q, s + 1 * IN) : 0;
+      }),
+    ),
+    tubes = Math.max(
+      0,
+      ...(d.tubes || []).map((t) => lack(t, Math.max(1, Math.round(t.n || 1)) * ((t.d || 100) + 2 * 3 + 6))),
+    );
+  const min = Math.round(Math.max(1 * IN, need, tubes)),
     max = Math.round(Math.max(placed ? 2 * placed : 48 * IN, min));
   // the default: one driver size up from the biggest driver (a 12" gets 15", 15" gets 18"); a compression driver on
   // its horn, or no driver yet: the horn or frame + 3"
@@ -15026,9 +15670,10 @@ function markTool() {
   document.querySelectorAll('#tools [data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === on));
 }
 function setTool(t) {
-  // a tool that draws the side section, picked while the view is a flat one (Top, Bottom, Front, Back): the view
-  // turns to the side view, ready to draw (in a try: during start-up the viewports' code hasn't run yet)
-  if (['box', 'arc', 'path'].includes(t))
+  // a tool that draws the side section only, picked while the view is a flat one (Top, Bottom, Front, Back): the
+  // view turns to the side view, ready to draw (in a try: during start-up the viewports' code hasn't run yet). A box
+  // is drawn in any view
+  if (['arc', 'path'].includes(t))
     try {
       const flat = (id) => ['Top', 'Bottom', 'Front', 'Back'].includes(viewOf(id)),
         id = flat(activeVp) ? activeVp : flat('2d') && !is3d(vpRec(activeVp)) ? '2d' : null;
@@ -15747,6 +16392,30 @@ cv.addEventListener('pointerdown', (e) => {
       draw();
       return;
     }
+    if (fb && fb.t === 'lining' && !h) {
+      // an acoustic panel (a lining): moved along its board like a board (onto another board's face too), or one end
+      // pulled; on a side panel, its outline moved or an edge pulled
+      const ln = (design.linings || []).find((q) => q.id === fb.id);
+      if (ln) {
+        sel = [{ t: 'lining', id: ln.id }];
+        commit();
+        const p = ln.pid > 0 || flatView() ? design.panels.find((q) => q.id === ln.pid) : null;
+        drag = {
+          kind: 'linmove',
+          ln,
+          end: fb.end,
+          edges: fb.edges,
+          span: p ? linSpan(ln, p) : null,
+          rect: !p ? linRect(ln) : null,
+          wx,
+          wy,
+          moved: false,
+        };
+        refreshSide();
+        draw();
+        return;
+      }
+    }
     if (fb && fb.t === 'fill' && !h) {
       // a chamber's fill: dragged by its seed (into another chamber, it fills that one)
       const f = design.fills.find((q) => q.id === fb.id);
@@ -16170,6 +16839,12 @@ cv.addEventListener('pointermove', (e) => {
       drag.y2 = wy;
       if (hyp(sx - w2s(drag.wx, drag.wy)[0], sy - w2s(drag.wx, drag.wy)[1]) > 3) drag.click = false;
       draw();
+      return;
+    }
+    if (drag.kind === 'linmove') {
+      dragLining(drag, wx, wy);
+      drag.moved = true;
+      liveChanged();
       return;
     }
     if (drag.kind === 'fillmove') {
@@ -16723,7 +17398,10 @@ cv.addEventListener('pointerup', (e) => {
   // (a right-click that didn't drag: the menu, as from a pan)
   if (drag && drag.kind === 'marquee' && drag.button === 2 && drag.click)
     drag = { kind: 'pan', button: 2, click: true };
-  if (drag && (drag.kind === 'shole' || drag.kind === 'slatmove' || drag.kind === 'fillmove')) {
+  if (
+    drag &&
+    (drag.kind === 'shole' || drag.kind === 'slatmove' || drag.kind === 'fillmove' || drag.kind === 'linmove')
+  ) {
     const was = drag;
     drag = null;
     if (was.moved) changed();
@@ -18667,15 +19345,34 @@ function placeFiber(x, y) {
         f.side = cx * -uy + cy * ux >= 0 ? 1 : -1;
       }
     } // fabric: line its inside
-    const ex = design.linings.find((q) => q.pid === f.p.id && q.side === f.side);
+    const on = design.linings.filter((q) => q.pid === f.p.id && q.side === f.side),
+      ex = on.find((q) => {
+        const [a0, a1] = linSpan(q, p);
+        return u >= a0 && u <= a1;
+      });
     if (ex) {
       sel = [{ t: 'lining', id: ex.id }];
       refreshSide();
       draw();
       return;
     }
+    // (a face partly lined already: the new one fills the free stretch round the click)
+    let g0 = 0,
+      g1 = L;
+    for (const q of on) {
+      const [a0, a1] = linSpan(q, p);
+      if (a1 <= u) g0 = Math.max(g0, a1);
+      if (a0 >= u) g1 = Math.min(g1, a0);
+    }
     const onFab = !!f.p.fabric,
-      ln = { id: nid(), pid: f.p.id, side: f.side, d: onFab ? 50.8 : 25.4, dens: onFab ? 48 : 16 };
+      ln = {
+        id: nid(),
+        pid: f.p.id,
+        side: f.side,
+        d: onFab ? 50.8 : 25.4,
+        dens: onFab ? 48 : 16,
+        ...(on.length ? { a0: r1(g0), a1: r1(g1) } : {}),
+      };
     commit();
     design.linings.push(ln);
     sel = [{ t: 'lining', id: ln.id }];
@@ -18738,22 +19435,143 @@ function placeFiber(x, y) {
 /** the fiberglass under a point of the side view, for the Select tool: a lining (its band on the board face) or the
  *  fill of the chamber there: {t: 'lining' | 'fill', id}, or null */
 function fiberAt(x, y) {
-  if (flatView()) return null; // (the flat views show a chamber's fill only as dots in the section)
+  const near = 6 / view.k;
   for (const ln of design.linings || []) {
-    const p = design.panels.find((q) => q.id === ln.pid);
+    const p = ln.pid > 0 || flatView() ? design.panels.find((q) => q.id === ln.pid) : null;
     if (!p) continue;
     const t = p.t || design.t,
       L = hyp(p.x2 - p.x1, p.y2 - p.y1) || 1,
       ux = (p.x2 - p.x1) / L,
       uy = (p.y2 - p.y1) / L,
       u = (x - p.x1) * ux + (y - p.y1) * uy,
-      v = ((x - p.x1) * -uy + (y - p.y1) * ux) * ln.side; // (out from the lined face)
-    if (u >= 0 && u <= L && v >= t / 2 - 1 && v <= t / 2 + ln.d + 1) return { t: 'lining', id: ln.id };
+      v = ((x - p.x1) * -uy + (y - p.y1) * ux) * ln.side, // (out from the lined face)
+      [a0, a1] = linSpan(ln, p);
+    // (its ends: within 12 px or an eighth of its length, whichever is more, as a board's end handles)
+    const ez = Math.min((a1 - a0) / 3, Math.max(12 / view.k, (a1 - a0) / 8));
+    if (u >= a0 - near && u <= a1 + near && v >= t / 2 - 1 && v <= t / 2 + ln.d + near)
+      return { t: 'lining', id: ln.id, end: u - a0 < ez ? 0 : a1 - u < ez ? 1 : null };
   }
-  const l = regionAtPt(x, y);
-  if (l < 0) return null;
-  const f = (design.fills || []).find((q) => regionAtPt(q.x, q.y) === l);
-  return f ? { t: 'fill', id: f.id } : null;
+  if (flatView()) return null; // (the flat views show a chamber's fill only as dots in the section)
+  const l = regionAtPt(x, y),
+    f = l >= 0 && (design.fills || []).find((q) => regionAtPt(q.x, q.y) === l);
+  if (f) return { t: 'fill', id: f.id };
+  // a side panel's lining (its outline over the section): by its edge, or anywhere inside where nothing else is
+  for (const ln of design.linings || []) {
+    const r = ln.pid < 0 && linRect(ln);
+    if (!r || x < r.x0 - near || x > r.x1 + near || y < r.y0 - near || y > r.y1 + near) continue;
+    const e = {
+      l: Math.abs(x - r.x0) < near,
+      r: Math.abs(x - r.x1) < near,
+      b: Math.abs(y - r.y0) < near,
+      t: Math.abs(y - r.y1) < near,
+    };
+    return { t: 'lining', id: ln.id, edges: e.l || e.r || e.b || e.t ? e : null };
+  }
+  return null;
+}
+/** a lining's run along its board (mm from p1): [a0, a1], the whole board when unset */
+function linSpan(ln, p) {
+  const L = hyp(p.x2 - p.x1, p.y2 - p.y1) || 1,
+    a0 = clamp(ln.a0 != null ? ln.a0 : 0, 0, L),
+    a1 = clamp(ln.a1 != null ? ln.a1 : L, 0, L);
+  return a0 <= a1 ? [a0, a1] : [a1, a0];
+}
+/** a side panel's lining (pid -1: the z = 0 side, -2: the far one): its rectangle on the panel, in the side view's
+ *  x and y (unset: the whole inside of the cabinet) */
+function linRect(ln) {
+  if (ln.pid > 0) return null;
+  const b = boxOf(design),
+    t = design.t;
+  if (!b) return null;
+  const x0 = ln.x0 != null ? ln.x0 : b.x0 + t,
+    x1 = ln.x1 != null ? ln.x1 : b.x1 - t,
+    y0 = ln.y0 != null ? ln.y0 : b.y0 + t,
+    y1 = ln.y1 != null ? ln.y1 : b.y1 - t;
+  return { x0: Math.min(x0, x1), x1: Math.max(x0, x1), y0: Math.min(y0, y1), y1: Math.max(y0, y1) };
+}
+/** an acoustic panel (a lining) dragged (g: the drag, from 09-pointer.js): along its board like a board, onto another
+ *  board's face when pulled off it, or by one end (g.end); a side panel's, its outline moved or an edge pulled */
+function dragLining(g, wx, wy) {
+  const ln = g.ln,
+    st = snapStep(),
+    sn = (v) => Math.round(v / st) * st,
+    dx = wx - g.wx,
+    dy = wy - g.wy,
+    min = 10;
+  if (g.rect) {
+    const r = g.rect,
+      e = g.edges;
+    let { x0, x1, y0, y1 } = r;
+    if (e) {
+      if (e.l) x0 = Math.min(sn(r.x0 + dx), x1 - min);
+      if (e.r) x1 = Math.max(sn(r.x1 + dx), x0 + min);
+      if (e.b) y0 = Math.min(sn(r.y0 + dy), y1 - min);
+      if (e.t) y1 = Math.max(sn(r.y1 + dy), y0 + min);
+    } else {
+      x0 = sn(r.x0 + dx);
+      x1 = x0 + (r.x1 - r.x0);
+      y0 = sn(r.y0 + dy);
+      y1 = y0 + (r.y1 - r.y0);
+    }
+    Object.assign(ln, { x0: r1(x0), x1: r1(x1), y0: r1(y0), y1: r1(y1) });
+    return;
+  }
+  let p = design.panels.find((q) => q.id === ln.pid);
+  if (!p) return;
+  const frame = (b) => {
+    const L = hyp(b.x2 - b.x1, b.y2 - b.y1) || 1;
+    return { L, ux: (b.x2 - b.x1) / L, uy: (b.y2 - b.y1) / L, t: b.t || design.t };
+  };
+  let F = frame(p);
+  const [s0, s1] = g.span,
+    len = s1 - s0;
+  if (g.end == null) {
+    // pulled well off its board onto another board's face: it goes there, as long as it was, centred on the pointer
+    const v = (wx - p.x1) * -F.uy + (wy - p.y1) * F.ux,
+      f = Math.abs(v) > F.t / 2 + ln.d + 20 / view.k && boardFaceAt(wx, wy);
+    if (f && (f.p.id !== ln.pid || f.side !== ln.side)) {
+      p = f.p;
+      F = frame(p);
+      const u = (wx - p.x1) * F.ux + (wy - p.y1) * F.uy,
+        l2 = Math.min(len, F.L),
+        a0 = clamp(sn(u - l2 / 2), 0, F.L - l2);
+      Object.assign(ln, { pid: p.id, side: f.side, a0: r1(a0), a1: r1(a0 + l2) });
+      Object.assign(g, { span: [a0, a0 + l2], wx, wy });
+      return;
+    }
+  }
+  const du = dx * F.ux + dy * F.uy;
+  let a0 = s0,
+    a1 = s1;
+  if (g.end === 0) a0 = clamp(sn(s0 + du), 0, s1 - min);
+  else if (g.end === 1) a1 = clamp(sn(s1 + du), s0 + min, F.L);
+  else {
+    a0 = clamp(sn(s0 + du), 0, F.L - len);
+    a1 = a0 + len;
+  }
+  // (the whole board: no ends kept, so it follows the board's length)
+  if (a0 <= 0.05 && a1 >= F.L - 0.05) {
+    delete ln.a0;
+    delete ln.a1;
+  } else Object.assign(ln, { a0: r1(a0), a1: r1(a1) });
+}
+/** line side panel k (0 or 1) with fiberglass: its whole inside face (drag its edges to make it smaller) */
+function placeSideLining(k) {
+  design.linings = design.linings || [];
+  const pid = k ? -2 : -1,
+    ex = design.linings.find((q) => q.pid === pid);
+  if (ex) {
+    sel = [{ t: 'lining', id: ex.id }];
+    refreshSide();
+    draw();
+    return;
+  }
+  commit();
+  const ln = { id: nid(), pid, side: 1, d: 25.4, dens: 48 };
+  design.linings.push(ln);
+  sel = [{ t: 'lining', id: ln.id }];
+  changed();
+  flash('Lined that side panel with 1" of 48 kg/m³ fiberglass board: drag its ends to size it.');
 }
 /** A fill is a seed point in its chamber (the side view), not tied to any board: when the boards round it all move by
  *  the same amount (the cabinet dragged, nudged, moved by command or in a flat view), the seed goes with them. Checked
@@ -18865,6 +19683,22 @@ function drawFiber() {
     }
   }
   for (const ln of design.linings || []) {
+    const s = isSel('lining', ln.id);
+    if (ln.pid < 0 && !flatView()) {
+      // on a side panel (the face in front of or behind the section): its outline over the section, faint
+      const r = linRect(ln);
+      if (!r) continue;
+      const [ax, ay] = w2s(r.x0, r.y1),
+        [bx, by] = w2s(r.x1, r.y0);
+      ctx.fillStyle = rgba(col, s ? 0.22 : 0.1);
+      ctx.fillRect(ax, ay, bx - ax, by - ay);
+      ctx.strokeStyle = col;
+      ctx.lineWidth = s ? 2 : 1;
+      ctx.setLineDash([6, 4]);
+      ctx.strokeRect(ax, ay, bx - ax, by - ay);
+      ctx.setLineDash([]);
+      continue;
+    }
     const p = design.panels.find((q) => q.id === ln.pid);
     if (!p) continue;
     const t = p.t || design.t,
@@ -18872,15 +19706,15 @@ function drawFiber() {
       ux = (p.x2 - p.x1) / L,
       uy = (p.y2 - p.y1) / L,
       nx = -uy,
-      ny = ux;
+      ny = ux,
+      [a0, a1] = linSpan(ln, p);
     const o0 = (ln.side * t) / 2,
-      o1 = ln.side * (t / 2 + ln.d),
-      s = isSel('lining', ln.id);
+      o1 = ln.side * (t / 2 + ln.d);
     const q = [
-      [p.x1 + nx * o0, p.y1 + ny * o0],
-      [p.x2 + nx * o0, p.y2 + ny * o0],
-      [p.x2 + nx * o1, p.y2 + ny * o1],
-      [p.x1 + nx * o1, p.y1 + ny * o1],
+      [p.x1 + ux * a0 + nx * o0, p.y1 + uy * a0 + ny * o0],
+      [p.x1 + ux * a1 + nx * o0, p.y1 + uy * a1 + ny * o0],
+      [p.x1 + ux * a1 + nx * o1, p.y1 + uy * a1 + ny * o1],
+      [p.x1 + ux * a0 + nx * o1, p.y1 + uy * a0 + ny * o1],
     ].map(([x, y]) => w2s(x, y));
     ctx.beginPath();
     q.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
@@ -18892,6 +19726,18 @@ function drawFiber() {
     ctx.setLineDash([3, 2]);
     ctx.stroke();
     ctx.setLineDash([]);
+    if (s) {
+      // (picked: a handle on each end, to pull it longer or shorter)
+      ctx.fillStyle = col;
+      for (const [i, j] of [
+        [0, 3],
+        [1, 2],
+      ]) {
+        const hx = (q[i][0] + q[j][0]) / 2,
+          hy = (q[i][1] + q[j][1]) / 2;
+        ctx.fillRect(hx - 4, hy - 4, 8, 8);
+      }
+    }
   }
 }
 function deleteSel() {
@@ -24388,7 +25234,23 @@ function boxModesHtml() {
           modes.push({ f, n, used, kind });
         }
     modes.sort((a, b) => a.f - b.f);
-    const sim = r.modes ? `the ${along} modes are in the simulation; the rest are listed only` : 'listed only';
+    // (the simulation's own, when it has the cross modes too: those, from the box as it is, side panels angled or not)
+    if (r.modeList && r.modeList.length) {
+      modes.length = 0;
+      for (const e of r.modeList)
+        modes.push({
+          f: e.f,
+          n: [e.q, e.x ? 1 : 0],
+          used: [...(e.q ? [along] : []), ...(e.x ? [across + ' / width'] : [])],
+          nk: [...(e.q ? [e.q] : []), ...(e.x ? [1] : [])],
+          kind: !e.x ? 'axial' : e.q ? 'oblique' : 'across',
+        });
+    }
+    const sim = r.modeList
+      ? 'all in the simulation'
+      : r.modes
+        ? `the ${along} modes are in the simulation; the rest are listed only`
+        : 'listed only';
     return (
       `<div class="note">${chs.length > 1 ? `Chamber ${ci + 1}: ` : ''}inside ${fmtL(L)} ${along} × ${fmtL(H)} ${across} × ${fmtL(W)} width (${sim})</div>` +
       // a small table: each mode's frequency, the directions it runs in, its kind, and whether the box plays there
@@ -24398,7 +25260,7 @@ function boxModesHtml() {
           (m) =>
             `<tr class="${m.f <= top ? 'in' : ''}" title="${m.kind} mode (${m.n.join(', ')})"><td>${Math.round(m.f)}</td><td>${m.used
               .map((u, k) => {
-                const nk = m.n.filter((v) => v)[k];
+                const nk = (m.nk || m.n.filter((v) => v))[k];
                 return (nk > 1 ? nk + '× ' : '') + u;
               })
               .join(' + ')}</td><td>${m.kind}</td><td>${m.f <= top ? 'yes' : ''}</td></tr>`,
@@ -28126,6 +28988,7 @@ function widthNote() {
 var sideRefreshes = 0; // (how many times the side panel has been redrawn: changed() skips its own if the solve just did)
 function refreshSide() {
   if (VIEW) return void (VIEW.want.side = true);
+  keepSideScroll(); // (the side panel stays where it was scrolled to through the rebuild)
   sideRefreshes++;
   drawChart();
   refreshLegend();
@@ -28138,6 +29001,7 @@ function refreshSide() {
     fid = a && a.type === 'range' ? a.id : '';
   widthBar();
   inspector();
+  restoreSideScroll();
   if (fid) {
     const e = $(fid);
     if (e && e !== document.activeElement) e.focus({ preventScroll: true });
@@ -30025,6 +30889,8 @@ function loadDesign(d) {
     commit();
     proj.cabs = d.cabs.map((c) => Object.assign(baseDesign('Cabinet'), c));
     for (const c of proj.cabs) foldAcross(c); // (a one-copy cabinet's place across the room: all in its Off centre)
+    for (const c of proj.cabs) if (c.taper) withDesign(c, repivotTaper); // (angled side panels: about the driver)
+    for (const c of proj.cabs) dropSlipPulls(c);
     proj.hist = [];
     proj.stack = d.stack !== false;
     proj.meas = Array.isArray(d.meas) ? d.meas : [];
@@ -30791,6 +31657,18 @@ const col01 = (hex) => rgbArr(hex).map((q) => q / 255);
 /** the boards' outlines as the Top and Front views lay them out (their round-overs and joint styles), back in the
  *  model: per axis (x: Top, y: Front) a Map board id (-1, -2: the side panels) -> [[z, a], ...], a along that axis */
 function flatOutlines() {
+  // (laid out straight, the side panels square: warpScene angles them after, every board with them, so the side
+  // panels' ends stay flush with the boards they meet and the top and bottom with the side panels)
+  const keepTaper = design.taper;
+  design.taper = undefined;
+  try {
+    return flatOutlinesStraight();
+  } finally {
+    design.taper = keepTaper;
+    if (keepTaper) HG.computeJoints(design);
+  }
+}
+function flatOutlinesStraight() {
   const out = { x: new Map(), y: new Map(), pieces: [], dados: [] };
   for (const [ax, fv] of [
     ['x', 'Top'],
@@ -32433,7 +33311,7 @@ function scene3dOnce() {
       } catch (e) {}
     }
     for (const ob of sub) {
-      if (!/^(panel|arc|side|driver|tube|slat):/.test(ob.key)) continue;
+      if (!/^(panel|arc|side|driver|tube|slat|lining):/.test(ob.key)) continue;
       const m = ob.mesh;
       if (off) {
         for (let i = 0; i < m.t.length; i += 6) m.t[i] += off;
@@ -32514,6 +33392,51 @@ function scene3dOnce() {
     for (const o of copyOffsets3(design))
       for (const cx of tubeAcross(tb)) mesh.add(H3.revolve(prof, [tb.x, tb.y], [tb.nx, tb.ny], cx + o));
     objs.push({ key: 'tube:' + tb.id, mesh, color: drvBody, edge: drvEdge, sel: isSel('tube', tb.id), mat: 'horn' });
+  }
+  // acoustic panels (fiberglass linings): a slab on a board's face as far as it runs, or on a side panel's inside face
+  // (only in the cabinet being worked on, in Cabinet mode: in the room they are inside the boxes, out of sight)
+  for (const ln of appMode() === 'cabinet' && !CAB_ONLY ? design.linings || [] : []) {
+    const W = design.W;
+    let poly, z0, z1;
+    if (ln.pid < 0) {
+      const r = linRect(ln);
+      if (!r) continue;
+      poly = [
+        [r.x0, r.y0],
+        [r.x1, r.y0],
+        [r.x1, r.y1],
+        [r.x0, r.y1],
+      ];
+      [z0, z1] = ln.pid === -1 ? [0, ln.d] : [W - ln.d, W];
+    } else {
+      const p = design.panels.find((q) => q.id === ln.pid);
+      if (!p || p.arc) continue;
+      const t = p.t || design.t,
+        L = hyp(p.x2 - p.x1, p.y2 - p.y1) || 1,
+        ux = (p.x2 - p.x1) / L,
+        uy = (p.y2 - p.y1) / L,
+        [a0, a1] = linSpan(ln, p),
+        o0 = (ln.side * t) / 2,
+        o1 = ln.side * (t / 2 + ln.d);
+      poly = [
+        [p.x1 + ux * a0 - uy * o0, p.y1 + uy * a0 + ux * o0],
+        [p.x1 + ux * a1 - uy * o0, p.y1 + uy * a1 + ux * o0],
+        [p.x1 + ux * a1 - uy * o1, p.y1 + uy * a1 + ux * o1],
+        [p.x1 + ux * a0 - uy * o1, p.y1 + uy * a0 + ux * o1],
+      ];
+      z0 = ln.z0 != null ? ln.z0 : 0;
+      z1 = ln.z1 != null ? ln.z1 : W;
+    }
+    const mesh = new H3.Mesh();
+    for (const o of copyOffsets3(design)) mesh.add(H3.prism(poly, z0 + o, z1 + o));
+    objs.push({
+      key: 'lining:' + ln.id,
+      mesh,
+      color: [0.82, 0.62, 0.32],
+      edge: [0.62, 0.45, 0.2],
+      sel: isSel('lining', ln.id),
+      mat: 'fiber',
+    });
   }
   // turned boards and angled side panels (32-flat-views.js)
   try {
@@ -32613,10 +33536,10 @@ function scene3dOnce() {
       objs.push(...out);
     };
     if (CAB_ONLY) return objs; // (another cabinet's model, built for the scene: placed there)
-    place(/^(panel|arc|side|driver|tube|slat):/, design, W / 2);
+    place(/^(panel|arc|side|driver|tube|slat|lining):/, design, W / 2);
     if (design.hidden)
       for (const ob of objs)
-        if (/^(panel|arc|side|driver):/.test(ob.key)) ob.alpha = Math.min(ob.alpha == null ? 1 : ob.alpha, 0.15);
+        if (/^(panel|arc|side|driver|lining):/.test(ob.key)) ob.alpha = Math.min(ob.alpha == null ? 1 : ob.alpha, 0.15);
     proj.cabs.forEach((d, i) => {
       if (i === proj.active || !d) return;
       place(new RegExp('^other:' + i + '$'), d, W / 2, sd3 * (cabZ(d) - cabZ(design)));
@@ -32921,7 +33844,7 @@ function scene3dOnce() {
   // System mode: the cabinet picked (the one being looked at) outlined; the others picked by a click
   if (appMode() !== 'cabinet' && !CAB_ONLY)
     for (const o of objs) {
-      if (/^(panel|arc|side|driver|tube|slat):/.test(o.key)) {
+      if (/^(panel|arc|side|driver|tube|slat|lining):/.test(o.key)) {
         // (a copy picked on its own: only it)
         o.hl = sysIsPicked(proj.active, o.place || 0);
         o.sel = false;
@@ -39528,6 +40451,8 @@ try {
 }
 if (!proj.cabs.length) proj.cabs = [design];
 for (const c of proj.cabs) foldAcross(c); // (a one-copy cabinet's place across the room: all in its Off centre)
+for (const c of proj.cabs) if (c && c.taper) withDesign(c, repivotTaper); // (angled side panels: about the driver)
+for (const c of proj.cabs) if (c) dropSlipPulls(c);
 if (!SNAPS[design.snap]) design.snap = design.units === 'in' ? 'in01' : 'mm';
 if (design.showLabels == null) design.showLabels = true;
 if (design.autoPaths == null) design.autoPaths = true;
@@ -42127,6 +43052,44 @@ function warp3(T, x, y, zn, id) {
     [dx, dy] = id == null ? [0, 0] : tiltAt(T, id, x, y, z);
   return [x + dx, y + dy, z];
 }
+/** the parts that keep their shape when the cabinet bends, each copy across the width: {key, pid, x, y, zc, r (its
+ *  reach on its board: the hole and rebate it sits in)} */
+function rigidCopies() {
+  const out = [];
+  for (const d of design.drivers) {
+    if (!d.mount) continue;
+    let r;
+    try {
+      r = driverDims(d.key).outer / 2 + 1;
+      const h = hornFor(d); // (a compression driver on its horn: the horn's flange, corner to corner)
+      if (h) r = Math.max(r, Math.hypot(h.flangeW || 0, h.flangeH || 0) / 2 + 1);
+    } catch (e) {
+      continue;
+    }
+    for (const zc of driverAcross(d)) out.push({ key: 'driver:' + d.id, pid: d.mount.pid, x: d.x, y: d.y, zc, r });
+  }
+  for (const tb of design.tubes || [])
+    if (tb.mount)
+      for (const zc of tubeAcross(tb))
+        out.push({ key: 'tube:' + tb.id, pid: tb.mount.pid, x: tb.x, y: tb.y, zc, r: tubeOD(tb) / 2 + 1 });
+  return out;
+}
+/** a point (x, y, zn of the straight model) of rigid copy c where it is: c's centre placed as warp3 places it, the
+ *  offset from it turned with its board, never stretched */
+function warpRigid(T, c, x, y, zn) {
+  const C = warp3(T, c.x, c.y, c.zc, c.pid),
+    B = T.get(c.pid),
+    ax = x - c.x,
+    ay = y - c.y,
+    az = zn - c.zc;
+  if (!B || !B.tw) return [C[0] + ax, C[1] + ay, C[2] + az];
+  const f = B.f,
+    an = ax * f.nx + ay * f.ny,
+    h = Math.hypot(1, B.tw),
+    an2 = (an + az * B.tw) / h,
+    az2 = (az - an * B.tw) / h;
+  return [C[0] + ax + (an2 - an) * f.nx, C[1] + ay + (an2 - an) * f.ny, C[2] + az2];
+}
 /** the board nearest side-view point (x, y), for the side panels' outline: its id (the one whose corner it is, else
  *  the one whose centre-line is nearest) */
 function boardNear(x, y) {
@@ -42174,28 +43137,43 @@ function warpScene(objs, offs) {
             : k === 'tube'
               ? (design.tubes || []).find((d) => String(d.id) === v)
               : null;
+      if (k === 'lining') {
+        // (an acoustic panel goes with its board; a side panel's, with the side panel)
+        const ln = (design.linings || []).find((q) => String(q.id) === v);
+        return ln && ln.pid > 0 ? ln.pid : null;
+      }
       return k === 'panel' ? +v : o && o.mount ? o.mount.pid : null;
     };
+  const rig = rigidCopies();
   for (const ob of objs) {
-    if (!/^(panel|arc|side|driver|tube|slat):/.test(ob.key)) continue;
+    if (!/^(panel|arc|side|driver|tube|slat|lining):/.test(ob.key)) continue;
     // (bent point by point: its exact surfaces can't follow, so its triangles are drawn)
     ob.mesh.parts = null;
     const side = ob.key.startsWith('side:'),
       id = side ? null : pidOf(ob.key),
+      // (a driver or a port moves whole, never stretched; so does the hole it sits in on its board)
+      own = rig.filter((c) => c.key === ob.key),
+      holes = ob.key.startsWith('panel:') ? rig.filter((c) => c.pid === id && T.get(id)) : [],
       near = new Map(),
       f = (arr, stride) => {
         for (let i = 0; i < arr.length; i += stride) {
           const X = arr[i],
             o = offs.reduce((b, c) => (Math.abs(X - c - W / 2) < Math.abs(X - b - W / 2) ? c : b), offs[0]),
             x = arr[i + 1],
-            y = arr[i + 2];
+            y = arr[i + 2],
+            zn = X - o;
           let b = id;
           if (side) {
             const k = Math.round(x) + ',' + Math.round(y);
             if (!near.has(k)) near.set(k, boardNear(x, y));
             b = near.get(k);
           }
-          const q = warp3(T, x, y, X - o, b);
+          let c = own.length ? own.reduce((a, e) => (Math.abs(e.zc - zn) < Math.abs(a.zc - zn) ? e : a)) : null;
+          if (!c && holes.length) {
+            const g = T.get(id).f;
+            c = holes.find((e) => hyp((x - e.x) * g.ux + (y - e.y) * g.uy, zn - e.zc) <= e.r) || null;
+          }
+          const q = c ? warpRigid(T, c, x, y, zn) : warp3(T, x, y, zn, b);
           arr[i] = q[2] + o;
           arr[i + 1] = q[0];
           arr[i + 2] = q[1];
@@ -42215,14 +43193,63 @@ function warpScene(objs, offs) {
     }
   }
 }
+/** where the side panels angle about (the faces W apart there): the biggest driver's place on its board, so W is the
+ *  width it sits in and the rest can narrow past its size; with none, the cabinet's middle */
+function taperPivot() {
+  let best = null,
+    bs = 0;
+  for (const d of design.drivers || []) {
+    if (!d.mount) continue;
+    let s = 0;
+    try {
+      s = driverDims(d.key).outer || 0;
+    } catch (e) {}
+    if (s > bs) {
+      bs = s;
+      best = d;
+    }
+  }
+  if (best) return { x: r1(best.x), y: r1(best.y) };
+  const cb = cabBounds();
+  return { x: cb ? r1((cb.x0 + cb.x1) / 2) : 0, y: cb ? r1((cb.y0 + cb.y1) / 2) : 0 };
+}
+/** the side panels' angles moved to pivot about taperPivot(), the cabinet the same shape and place (W and taper.z
+ *  taken up) */
+function repivotTaper() {
+  const T = design.taper;
+  if (!T || !T.s || T.x == null) return;
+  const P = taperPivot(),
+    dx = P.x - T.x,
+    dy = P.y - T.y;
+  if (Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05) return;
+  const g0 = T.s[0] || [0, 0],
+    g1 = T.s[1] || [0, 0],
+    z0 = (g0[0] || 0) * dx + (g0[1] || 0) * dy,
+    z1 = (g1[0] || 0) * dx + (g1[1] || 0) * dy;
+  T.z = (T.z || 0) + z0;
+  design.W += z1 - z0;
+  T.x = P.x;
+  T.y = P.y;
+}
+/** once per cabinet: side panel ends pulled past the boards by less than a board's thickness, left by angling a side
+ *  panel before that stopped counting as a pull, taken back to the boards (d.sideExtV marks it done) */
+function dropSlipPulls(d) {
+  if (d.sideExtV) return;
+  d.sideExtV = 1;
+  const X = d.sideExt;
+  if (!X) return;
+  const t = d.t || 18;
+  for (const k of Object.keys(X)) if ((X[k] || []).every((v) => Math.abs(+v || 0) < t)) delete X[k];
+  if (!Object.keys(X).length) delete d.sideExt;
+}
 /** a side panel's angle (k 0 or 1; ax 'x': seen from above, 'y': from the front), as the slope of its face */
 function setSideSlope(k, ax, g) {
-  const T = design.taper || {},
-    cb = cabBounds();
+  const T = design.taper || {};
   if (T.x == null) {
-    // (about the cabinet's middle as it first angles, where the faces stay W apart)
-    T.x = cb ? r1((cb.x0 + cb.x1) / 2) : 0;
-    T.y = cb ? r1((cb.y0 + cb.y1) / 2) : 0;
+    // (about the biggest driver as it first angles, where the faces stay W apart)
+    const P = taperPivot();
+    T.x = P.x;
+    T.y = P.y;
     T.s = [
       [0, 0],
       [0, 0],
@@ -42412,12 +43439,22 @@ function drawFlat() {
       if (c0) rect(r, `rgba(${c0[0]},${c0[1]},${c0[2]},${c0[3] / 255})`);
       if (f0) {
         const sp = 14 / view.k;
+        // (only inside the strip: between angled side panels it is no rectangle)
+        ctx.save();
+        ctx.beginPath();
+        poly.forEach((q, i) => {
+          const [px, py] = w2s(...q);
+          i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+        });
+        ctx.closePath();
+        ctx.clip();
         ctx.fillStyle = rgba('#e0a85a', 0.55);
         for (let u = r.u0 + sp / 2; u < r.u1; u += sp)
           for (let v = r.v0 + sp / 2; v < r.v1; v += sp) {
             const [px, py] = w2s(u, v);
             ctx.fillRect(px - 1, py - 1, 2, 2);
           }
+        ctx.restore();
       }
       k0 = k;
       c0 = c;
@@ -42509,7 +43546,9 @@ function drawFlat() {
   if (dropFace && dropFace.where === whereKey()) {
     const p = dropFace.p,
       R = driverDims(design.driverKey).outer / 2,
-      [cx, cy] = w2s(...plane(fv).uv(p.x1 + (p.x2 - p.x1) * dropFace.f, p.y1 + (p.y2 - p.y1) * dropFace.f, dropFace.z));
+      px = p.x1 + (p.x2 - p.x1) * dropFace.f,
+      py = p.y1 + (p.y2 - p.y1) * dropFace.f,
+      [cx, cy] = w2s(...plane(fv).uv(px, py, taperZ(px, py, dropFace.z))); // (z across the straight model: where it is)
     ctx.fillStyle = rgba(C.driver, 0.18);
     ctx.strokeStyle = rgba(C.driver, 0.8);
     ctx.lineWidth = 1.2;
@@ -42579,9 +43618,12 @@ function flatDriverShapes(fv, d) {
     side = flatSideOn(fv, d);
   return driverAcross(d).map((z) => {
     if (!side) return { c: P(d.x, d.y, z), R };
-    const q = [loc.front, loc.back].flatMap((w) =>
-      [z - R, z + R].map((zz) => P(d.x + (d.nx / nl) * w, d.y + (d.ny / nl) * w, zz)),
-    );
+    // (moved whole with its board, never stretched across the width)
+    const T = shaped3d() ? tiltField() : new Map(),
+      c = { pid: d.mount ? d.mount.pid : null, x: d.x, y: d.y, zc: z },
+      q = [loc.front, loc.back].flatMap((w) =>
+        [z - R, z + R].map((zz) => plane(fv).uv(...warpRigid(T, c, d.x + (d.nx / nl) * w, d.y + (d.ny / nl) * w, zz))),
+      );
     return { r: [0, 1, 0, 1].map((k, i) => (i < 2 ? Math.min : Math.max)(...q.map((p) => p[k]))) };
   });
 }
@@ -42725,7 +43767,10 @@ function flatHit(sx, sy) {
   }
   return null;
 }
-const SIDE_ONLY = ['box', 'arc', 'path']; // (a section of the cabinet: drawn in the side view)
+// (a curved board and an air path bend or run in the side view's plane only: the cabinet is its side view run across
+// the width. A box drawn here is its boards as this view sees them: those across the width boards of the model, those
+// along the view's axis boards parallel to the side panels)
+const SIDE_ONLY = ['arc', 'path'];
 /** right-click a driver or port seen end-on: its menu, as in the side view (false: nothing there) */
 function flatMenu(sx, sy) {
   const h = flatHit(sx, sy),
@@ -42750,13 +43795,14 @@ function flatDown(e, sx, sy) {
             : null;
     if (it) return toggleSel(it);
   }
-  if (!h && tool === 'fiber') return flatFiber(fv, u, v);
+  // (the fiberglass tool fills where it is clicked, over a driver or a port drawn there too, as in the side view)
+  if (tool === 'fiber') return flatFiber(fv, u, v);
   if (!h) {
     const F = faceAt(fv, u, v);
     if ((tool === 'driver' || tool === 'tube') && F) placeOnFace(tool, fv, F);
     else if (tool === 'hole' && F) addHole(F.p, F.f * hyp(F.p.x2 - F.p.x1, F.p.y2 - F.p.y1), F.z);
     else if (tool === 'hole') flash('Click a board seen face-on here, or in the side view.');
-    else if (SIDE_ONLY.includes(tool)) flash('Side view only.');
+    else if (SIDE_ONLY.includes(tool)) flash('Side view only: the cabinet is its side view run across the width.');
     return;
   }
   flatDrag = { hit: h, u, v, moved: false };
@@ -43153,16 +44199,89 @@ function viewDesign(fv) {
       }),
     fills: [],
     linings: (design.linings || []).flatMap((ln) => {
-      // the same face of the board: its side flips where the view's board runs the other way round
-      const p = design.panels.find((r) => r.id === ln.pid),
-        q = panels.find((r) => r.id === ln.pid);
-      if (!p || !q) return [];
-      const nA = ax === 'x' ? -(p.y2 - p.y1) : p.x2 - p.x1,
+      // (its run along the view's board, a0..a1 from that board's first end, where the view's slice cuts it)
+      const q = panels.find((r) => r.id === ln.pid);
+      if (!q) return [];
+      const qL = hyp(q.x2 - q.x1, q.y2 - q.y1) || 1,
+        along = (P) => ((P[0] - q.x1) * (q.x2 - q.x1) + (P[1] - q.y1) * (q.y2 - q.y1)) / qL,
+        sv = viewHid(ax),
+        span = (u0, u1) => (u0 <= u1 ? [u0, u1] : [u1, u0]);
+      if (ln.pid < 0) {
+        // a side panel's: its rectangle's run along the view's axis, where the slice crosses it, on the inside face
+        const r = linRect(ln),
+          k = ln.pid === -1 ? 0 : 1;
+        if (!r) return [];
+        const [h0, h1] = ax === 'x' ? [r.y0, r.y1] : [r.x0, r.x1],
+          [c0, c1] = ax === 'x' ? [r.x0, r.x1] : [r.y0, r.y1];
+        if (sv < h0 - 0.5 || sv > h1 + 0.5) return [];
+        const at = (a) => along(pt(a, HG.sideZ(design, k, ...viewXY(ax, a)))),
+          n = [-(q.y2 - q.y1), q.x2 - q.x1],
+          inward = F(0, 0, k ? -1 : 1),
+          [a0, a1] = span(at(c0), at(c1));
+        return [{ ...ln, a0, a1, side: Math.sign(n[0] * inward[0] + n[1] * inward[1]) || 1 }];
+      }
+      // a board's: the same face (its side flips where the view's board runs the other way round), across the
+      // width as far as it reaches (z0..z1 of the straight model), if the slice cuts it along its own board
+      const p = design.panels.find((r) => r.id === ln.pid);
+      if (!p) return [];
+      const xy = viewXY(ax, p[ax + 1]),
+        pL = hyp(p.x2 - p.x1, p.y2 - p.y1) || 1,
+        sAt = ((xy[0] - p.x1) * (p.x2 - p.x1) + (xy[1] - p.y1) * (p.y2 - p.y1)) / pL,
+        [s0, s1] = linSpan(ln, p);
+      if (sAt < s0 - 0.5 || sAt > s1 + 0.5) return [];
+      const zA = taperZ(...xy, ln.z0 != null ? ln.z0 : 0),
+        zB = taperZ(...xy, ln.z1 != null ? ln.z1 : W),
+        [a0, a1] = span(along(pt(crossA(p, ax, zA), zA)), along(pt(crossA(p, ax, zB), zB))),
+        nA = ax === 'x' ? -(p.y2 - p.y1) : p.x2 - p.x1,
         qA = -(q.y2 - q.y1) * aDir[0] + (q.x2 - q.x1) * aDir[1];
-      return [{ ...ln, side: ln.side * Math.sign(nA * qA || 1) }];
+      return [{ ...ln, a0, a1, side: ln.side * Math.sign(nA * qA || 1) }];
     }),
     autoPaths: false,
   };
+}
+/** the acoustic panels (linings) moved, pulled or carried to another board in a flat view, written back to the
+ *  model: on a board, across the width (z0..z1 of the straight model); on a side panel, its rectangle along the
+ *  view's axis. Only those the gesture changed */
+function viewLiningsBack(g, ax) {
+  const W = design.W;
+  for (const ql of g.vd.linings || []) {
+    const ln = (design.linings || []).find((q) => q.id === ql.id),
+      o = g.lin0 && g.lin0.get(ql.id);
+    if (!ln || !o) continue;
+    if (o.pid === ql.pid && o.side === ql.side && Math.abs(o.a0 - ql.a0) < 0.01 && Math.abs(o.a1 - ql.a1) < 0.01)
+      continue;
+    const q = g.vd.panels.find((r) => r.id === ql.pid);
+    if (!q) continue;
+    const qL = hyp(q.x2 - q.x1, q.y2 - q.y1) || 1,
+      at = (a) => viewInv(g.fv, q.x1 + ((q.x2 - q.x1) * a) / qL, q.y1 + ((q.y2 - q.y1) * a) / qL),
+      m0 = at(Math.min(ql.a0, ql.a1)),
+      m1 = at(Math.max(ql.a0, ql.a1)),
+      moved = o.pid !== ql.pid;
+    if (ql.pid < 0) {
+      // on a side panel: its run along the view's axis
+      if (moved) for (const k of ['a0', 'a1', 'z0', 'z1']) delete ln[k];
+      ln.pid = ql.pid;
+      ln.side = 1;
+      const [lo, hi] = [Math.min(m0.a, m1.a), Math.max(m0.a, m1.a)].map(r1);
+      if (ax === 'x') Object.assign(ln, { x0: lo, x1: hi });
+      else Object.assign(ln, { y0: lo, y1: hi });
+      continue;
+    }
+    const p = design.panels.find((r) => r.id === ql.pid);
+    if (!p) continue;
+    if (moved) for (const k of ['a0', 'a1', 'x0', 'x1', 'y0', 'y1']) delete ln[k];
+    // (the same face: the view's board may run the other way round)
+    const nA = ax === 'x' ? -(p.y2 - p.y1) : p.x2 - p.x1,
+      aDir = viewFrame(g.fv)(ax === 'x' ? 1 : 0, ax === 'y' ? 1 : 0, 0),
+      qA = -(q.y2 - q.y1) * aDir[0] + (q.x2 - q.x1) * aDir[1];
+    ln.pid = ql.pid;
+    ln.side = ql.side * Math.sign(nA * qA || 1);
+    const z = [m0, m1].map((m) => clamp(untaperZ(...viewXY(ax, m.a), m.z), 0, W)).sort((a, b) => a - b);
+    if (z[0] < 0.5 && z[1] > W - 0.5) {
+      delete ln.z0;
+      delete ln.z1;
+    } else Object.assign(ln, { z0: r1(z[0]), z1: r1(z[1]) });
+  }
 }
 /** a point of the view's plane back in the model: a along the view's axis, z across the width */
 function viewInv(fv, u, v) {
@@ -43175,6 +44294,7 @@ function flatInv(fv, u, v) {
 /** a gesture's starting state: the view's boards, the model's width, each crossing board's position and the model
  *  board ends joined to it (they follow its move, as the side view's joints do) */
 function viewStart(fv) {
+  repivotTaper(); // (an older cabinet's angles about its middle: about its driver now, the shape unchanged)
   const vd = viewDesign(fv),
     ax = plane(fv).cross,
     base = new Map(vd.panels.map((q) => [q.id, { ...q }])),
@@ -43214,6 +44334,7 @@ function viewStart(fv) {
     tp0: design.taper ? JSON.parse(JSON.stringify(design.taper)) : null, // (the side panels' angles)
     ext0: JSON.parse(JSON.stringify(design.sideExt || {})), // (how far the side panels' ends run past the boards)
     tw0: new Map(design.panels.map((p) => [p.id, p.tw || 0])), // (the boards' turns)
+    lin0: new Map((vd.linings || []).map((q) => [q.id, { ...q }])), // (the acoustic panels as the view showed them)
     made: new Map(), // (what this gesture has already added to the model: written back once)
   };
 }
@@ -43239,10 +44360,12 @@ function viewWriteBack(g) {
       return { m: (B.z - A.z) / da, at: (a) => A.z + ((B.z - A.z) * (a - A.a)) / da };
     },
     tp = g.tp0 || {},
-    cb0 = cabBounds(),
-    piv = tp.x != null ? tp[ax] : cb0 ? r1(ax === 'x' ? (cb0.x0 + cb0.x1) / 2 : (cb0.y0 + cb0.y1) / 2) : 0;
+    piv = tp.x != null ? tp[ax] : taperPivot()[ax];
   let dW = 0;
   design.taper = g.tp0 ? JSON.parse(JSON.stringify(g.tp0)) : undefined;
+  // (the side panels' pulls as the gesture began: set again below only by a pull)
+  if (Object.keys(g.ext0 || {}).length) design.sideExt = JSON.parse(JSON.stringify(g.ext0));
+  else delete design.sideExt;
   // (how far the boards reach along the side panels, before and now: a side panel's end that only moved with a board
   // it is joined to, a front or back board dragged, is not pulled past the boards)
   const aSpan = (list) => {
@@ -43272,8 +44395,9 @@ function viewWriteBack(g) {
         L1 = sline(q),
         L0 = sline(o);
       dW += (L1.at(piv) - L0.at(piv)) * (k ? 1 : -1);
-      // an end pulled along the side panel: it runs that much further past the boards (or less, back to them)
-      {
+      // an end pulled along the side panel: it runs that much further past the boards (or less, back to them). Not
+      // while it is being angled: its ends slide along it then, and that isn't a pull
+      if (Math.abs(L1.m - L0.m) <= 1e-3) {
         const ends = (b) => [viewInv(g.fv, b.x1, b.y1).a, viewInv(g.fv, b.x2, b.y2).a],
           across = (b) => [viewInv(g.fv, b.x1, b.y1).z, viewInv(g.fv, b.x2, b.y2).z],
           n = ends(q),
@@ -43289,6 +44413,7 @@ function viewWriteBack(g) {
             E0 = (g.ext0 || {})[key] || [0, 0],
             E = [Math.max(0, r1(E0[0] + dLo)), Math.max(0, r1(E0[1] + dHi))];
           design.sideExt = { ...(design.sideExt || {}) };
+          design.sideExtV = 1; // (a pull made on purpose: dropSlipPulls leaves it)
           if (E[0] || E[1]) design.sideExt[key] = E;
           else delete design.sideExt[key];
           if (!Object.keys(design.sideExt).length) delete design.sideExt;
@@ -43364,6 +44489,7 @@ function viewWriteBack(g) {
     if (a0 <= 0 && a1 >= W) delete p.zr;
     else if (a1 - a0 >= 1) p.zr = [a0, a1];
   }
+  viewLiningsBack(g, ax);
   design.views = { ...(design.views || {}), [ax]: st };
   // a crossing board deleted here goes from the model too (the side panels stay)
   const gone = [...g.base.keys()].filter((id) => id > 0 && !g.vd.panels.some((q) => q.id === id));
@@ -43629,8 +44755,14 @@ function flatFiber(fv, u, v) {
     { a, z } = flatInv(fv, u, v),
     s = viewHid(ax),
     t = design.t,
-    at = (along, hid) => (ax === 'x' ? { x: along, y: hid } : { x: hid, y: along });
-  if (z < -1 || z > design.W + 1) return void flash('The side panels can’t be lined yet: click inside, or on a board.');
+    at = (along, hid) => (ax === 'x' ? { x: along, y: hid } : { x: hid, y: along }),
+    P0 = at(a, s),
+    zn = untaperZ(P0.x, P0.y, z); // (across the straight model: between the side panels, angled or not)
+  // (on a side panel: line it)
+  if (zn < -1 || zn > design.W + 1) {
+    if (zn > -t - 14 / view.k && zn < design.W + t + 14 / view.k) return placeSideLining(zn > design.W / 2 ? 1 : 0);
+    return void flash('Click inside the cabinet, on a board or on a side panel.');
+  }
   // a board crossing the view under the click: a point just off its face, at the slice (or the nearest part of it)
   const p = design.panels
     .filter((q) => !q.arc && viewCrossing(fv, q))
@@ -43656,7 +44788,6 @@ function faceAt(fv, u, v) {
     across = ax === 'x' ? 'Front' : 'Top',
     { a, z } = flatInv(fv, u, v),
     t = design.t;
-  if (z < 0 || z > design.W) return null;
   if (design.panels.some((p) => viewCrossing(fv, p) && Math.abs(p[ax + 1] - a) < (p.t || t) / 2 + 6 / view.k))
     return null;
   const near = (p) => (fv === 'Front' || fv === 'Bottom' ? -1 : 1) * p[ax2 + 1], // (the viewer's side first)
@@ -43666,7 +44797,11 @@ function faceAt(fv, u, v) {
       )
       .sort((p, q) => near(q) - near(p))[0];
   if (!p) return null;
-  return { p, f: clamp((a - p[ax + 1]) / (p[ax + 2] - p[ax + 1] || 1), 0, 1), z };
+  const f = clamp((a - p[ax + 1]) / (p[ax + 2] - p[ax + 1] || 1), 0, 1),
+    // (across the straight model, where the point is on that board: between the side panels, angled or not)
+    zn = untaperZ(p.x1 + (p.x2 - p.x1) * f, p.y1 + (p.y2 - p.y1) * f, z);
+  if (zn < 0 || zn > design.W) return null;
+  return { p, f, z: zn };
 }
 /** a driver (the one picked) or a round port (4" by 8") on a face seen in a flat view, facing the viewer, where the
  *  pointer is across the width (a port's copies spread evenly) */
@@ -43751,7 +44886,21 @@ function sideBev(key) {
 function flatTube(fv, tb) {
   const G = tubeGeom(tb),
     inPlane = plane(fv).cross === 'x' ? Math.abs(G.nx) : Math.abs(G.ny),
-    at = (v, z) => flatPt(fv, tb, tb.x + G.nx * v, tb.y + G.ny * v, z);
+    T = shaped3d() ? tiltField() : new Map(),
+    zcs = tubeAcross(tb),
+    // (moved whole with the copy it is on, never stretched across the width)
+    at = (v, z) => {
+      const zc = zcs.reduce((a, e) => (Math.abs(e - z) < Math.abs(a - z) ? e : a));
+      return plane(fv).uv(
+        ...warpRigid(
+          T,
+          { pid: tb.mount ? tb.mount.pid : null, x: tb.x, y: tb.y, zc },
+          tb.x + G.nx * v,
+          tb.y + G.ny * v,
+          z,
+        ),
+      );
+    };
   // from the front (-x) or the top (+y) you look at the end whose direction points at you
   const toward = fv === 'Front' ? -G.nx : fv === 'Back' ? G.nx : fv === 'Top' ? G.ny : -G.ny;
   return { G, mode: inPlane >= 0.5 ? 'side' : 'end', at, facesOpen: toward > 0 };
@@ -44893,7 +46042,7 @@ function outlineGroups() {
           t: 'lining',
           id: ln.id,
           name: 'Lining ' + (i + 1),
-          note: `${fmtL(ln.d)} · ${fiberKg(ln.dens)} kg/m³ · on ${names.get(ln.pid) || 'board'}`,
+          note: `${fmtL(ln.d)} · ${fiberKg(ln.dens)} kg/m³ · on ${ln.pid === -1 ? 'Side 1' : ln.pid === -2 ? 'Side 2' : names.get(ln.pid) || 'board'}`,
         })),
       ],
     ],
@@ -45288,6 +46437,45 @@ var propsQueued = false,
   lastSelKey = null; // (the selection last time: a new one brings Properties forward; none, as the app opens, Cabinet)
 /** sections change often (every redraw of the graph's settings, every inspector): sort them into the tabs once, after
  *  the code that changed them has finished */
+/** The side panel's scroll positions, kept through every rebuild. A change rebuilds its contents (the inspector's
+ *  parts, then the tabs: organizeProps), and while a page is short the browser drops its scroll to the top. So where
+ *  each was scrolled to is noted as it is scrolled (not the browser's own drops: those come just after a rebuild),
+ *  and put back after each rebuild and again once it has laid out. */
+var SIDE_SCROLLERS = '#propsEd, #propsEd .pmid, #propsEd .ppage, #propsEd .oltree', // (var: in use at start-up)
+  sideScrollAt = new Map(), // key -> scrollTop, as last scrolled
+  sideRebuiltAt = 0; // (when the panel was last rebuilt: scrolls just after are the browser's, not the user's)
+function sideScrollKey(el) {
+  if (el.id) return '#' + el.id;
+  const c = el.classList.contains('pmid') ? 'mid' : el.classList.contains('oltree') ? 'ol' : 'page';
+  return c + ':' + (el.dataset.sub || el.dataset.tab || '');
+}
+document.addEventListener(
+  'scroll',
+  (e) => {
+    const el = e.target;
+    if (!(el instanceof Element) || !el.matches(SIDE_SCROLLERS)) return;
+    if (performance.now() - sideRebuiltAt < 300) return;
+    sideScrollAt.set(sideScrollKey(el), el.scrollTop);
+  },
+  true,
+);
+/** the side panel is being rebuilt: its scroll positions are put back after (now, and once it has laid out) */
+function keepSideScroll() {
+  sideRebuiltAt = performance.now();
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      restoreSideScroll();
+    }),
+  );
+}
+function restoreSideScroll() {
+  if (!sideScrollAt || !sideScrollAt.size) return;
+  sideRebuiltAt = performance.now();
+  for (const el of document.querySelectorAll(SIDE_SCROLLERS)) {
+    const v = sideScrollAt.get(sideScrollKey(el));
+    if (v != null && Math.abs(el.scrollTop - v) > 1) el.scrollTop = v;
+  }
+}
 function scheduleProps() {
   if (propsQueued) return;
   propsQueued = true;
@@ -45333,6 +46521,7 @@ function objWords() {
 function organizeProps() {
   const ed = $('propsEd');
   if (!ed) return;
+  keepSideScroll(); // (rebuilt: its scroll positions put back after)
   if (!layoutReset) {
     // (the app opens with the default arrangement, whatever it was dragged to last time)
     layoutReset = true;
@@ -45579,6 +46768,7 @@ function organizeProps() {
   ed.scrollTop = top;
   if (ed.querySelector('.pmid')) ed.querySelector('.pmid').scrollTop = midTop;
   for (const pg of ed.querySelectorAll('.ppage')) pg.scrollTop = pageTop[pg.dataset.sub || pg.dataset.tab] || 0;
+  restoreSideScroll(); // (where they were before the change's rebuild, when one is under way)
   if (fo && fo !== document.activeElement && fo.isConnected) {
     fo.focus({ preventScroll: true });
     if (fsel) fo.setSelectionRange(fsel[0], fsel[1]);
@@ -46187,7 +47377,7 @@ function sysFlatScene(fv) {
   const ax = sysAxes(fv),
     [U, V, D] = [ax.U, ax.V, ax.D],
     cabOf = (k) =>
-      k.startsWith('other:') ? +k.slice(6) : /^(panel|arc|side|driver|tube|slat):/.test(k) ? proj.active : null,
+      k.startsWith('other:') ? +k.slice(6) : /^(panel|arc|side|driver|tube|slat|lining):/.test(k) ? proj.active : null,
     // (each copy's outline from this side: only each column's lowest and highest point and each row's leftmost and
     // rightmost go to the hull, so it is made from a few hundred points, not every one)
     N = 256,
@@ -46307,7 +47497,7 @@ function drawSystemFlat() {
     S = sysFlatScene(fv),
     D = drag && drag.kind === 'sysmove' && (drag.ax || drag.ay) ? drag : null,
     cabOf = (k) =>
-      k.startsWith('other:') ? +k.slice(6) : /^(panel|arc|side|driver|tube|slat):/.test(k) ? proj.active : null,
+      k.startsWith('other:') ? +k.slice(6) : /^(panel|arc|side|driver|tube|slat|lining):/.test(k) ? proj.active : null,
     moving = (cab, place) =>
       D && (D.list || [{ i: D.i, place: D.place }]).some((q) => cab === q.i && (q.place == null || place === q.place)),
     items = S.objs.map((o) => {
@@ -46841,7 +48031,7 @@ fn seg(o: u32, w: f32, lossMul: f32) -> M2 {
     alpha = lossMul * wallAlpha(w, Sm, Pm);
   }
   alpha = alpha + 1e-7 * k0;
-  var k = vec2<f32>(k0 + alpha, -alpha);
+  var k = vec2<f32>(k0 + alpha, -alpha - pcs[o + 9u]);
   let kr = k / k0;
   let rhoE = cm(kr, kr) * P.rho;
   let jwr = cm(vec2<f32>(0.0, w), rhoE);
@@ -46950,7 +48140,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let q = di * 8u; let ai = u32(ducts[q]); let bi = u32(ducts[q + 1u]);
     var T = ident();
     let p0 = u32(ducts[q + 5u]); let np = u32(ducts[q + 6u]);
-    for (var k = 0u; k < np; k = k + 1u) { T = mm(T, seg((p0 + k) * 9u, w, ducts[q + 2u])); }
+    for (var k = 0u; k < np; k = k + 1u) { T = mm(T, seg((p0 + k) * 10u, w, ducts[q + 2u])); }
     if (ducts[q + 3u] > 0.0) { T = mm(M2(vec2<f32>(1.0, 0.0), vec2<f32>(ducts[q + 3u], 0.0), vec2<f32>(0.0, 0.0), vec2<f32>(1.0, 0.0)), T); }
     if (ducts[q + 4u] > 0.0) { T = mm(T, M2(vec2<f32>(1.0, 0.0), vec2<f32>(ducts[q + 4u], 0.0), vec2<f32>(0.0, 0.0), vec2<f32>(1.0, 0.0))); }
     let y11 = cd(T.d, T.b); let y12 = -cd(vec2<f32>(1.0, 0.0), T.b); let y22 = cd(T.a, T.b);
@@ -47046,6 +48236,8 @@ function gaSolve(P, freqs, sigs) {
     return 'cpu';
   }
   if (!P.ducts.length) return 'cpu'; // (no duct to chain: nothing the GPU saves)
+  if (P.ducts.some((d) => d.pieces.some((s) => s.fill || s.lins))) return 'cpu'; // (a fibre-filled or lined chamber's air line: the CPU)
+  if (P.modal && P.modal.length) return 'cpu'; // (a chamber's cross modes: the CPU)
   gaCache = gaCache || new Map();
   gaPending = gaPending || new Set();
   // the inputs (the CPU's part: per frequency only what needs more than 32 bits or is given as a function): each
@@ -47126,7 +48318,7 @@ function gaSolve(P, freqs, sigs) {
       d.loss || 0,
       (P.fillR && P.fillR.get(d.ai)) || 0,
       (P.fillR && P.fillR.get(d.bi)) || 0,
-      pcs.length / 9,
+      pcs.length / 10,
       d.pieces.length,
       0,
     );
@@ -47141,11 +48333,12 @@ function gaSolve(P, freqs, sigs) {
         (s.lin && s.lin.Pl) || 0,
         (s.lin && s.lin.d) || 0,
         (s.lin && s.lin.sigma) || 0,
+        s.ax || 0, // (a chamber's air line: its walls' absorption, Np/m)
       );
   }
   const F = new Float32Array(freqs),
     D = new Float32Array(dts),
-    PC = new Float32Array(pcs.length ? pcs : [0, 0, 0, 0, 0, 0, 0, 0, 0]),
+    PC = new Float32Array(pcs.length ? pcs : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
     key = gaHash([hdr, F, vinf, ST, perF, D, PC]) + '|' + sigs.join(';'),
     hit = gaCache.get(key);
   if (hit) {
@@ -47851,7 +49044,7 @@ function physModel(cab, place) {
 /** the frame drawn: every 3-D view's meshes moved, the flat views redrawn (they ask physModel themselves) */
 function physShow() {
   const cabOf = (k) =>
-    k.startsWith('other:') ? +k.slice(6) : /^(panel|arc|side|driver|tube|slat):/.test(k) ? proj.active : null;
+    k.startsWith('other:') ? +k.slice(6) : /^(panel|arc|side|driver|tube|slat|lining):/.test(k) ? proj.active : null;
   for (const v of VPS)
     if (is3d(v) && v.v3 && v.v3.setModels) {
       v.v3.setModels((key, place) => {

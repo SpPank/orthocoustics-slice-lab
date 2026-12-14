@@ -70,7 +70,7 @@ function sysFlatScene(fv) {
   const ax = sysAxes(fv),
     [U, V, D] = [ax.U, ax.V, ax.D],
     cabOf = (k) =>
-      k.startsWith('other:') ? +k.slice(6) : /^(panel|arc|side|driver|tube|slat):/.test(k) ? proj.active : null,
+      k.startsWith('other:') ? +k.slice(6) : /^(panel|arc|side|driver|tube|slat|lining):/.test(k) ? proj.active : null,
     // (each copy's outline from this side: only each column's lowest and highest point and each row's leftmost and
     // rightmost go to the hull, so it is made from a few hundred points, not every one)
     N = 256,
@@ -190,7 +190,7 @@ function drawSystemFlat() {
     S = sysFlatScene(fv),
     D = drag && drag.kind === 'sysmove' && (drag.ax || drag.ay) ? drag : null,
     cabOf = (k) =>
-      k.startsWith('other:') ? +k.slice(6) : /^(panel|arc|side|driver|tube|slat):/.test(k) ? proj.active : null,
+      k.startsWith('other:') ? +k.slice(6) : /^(panel|arc|side|driver|tube|slat|lining):/.test(k) ? proj.active : null,
     moving = (cab, place) =>
       D && (D.list || [{ i: D.i, place: D.place }]).some((q) => cab === q.i && (q.place == null || place === q.place)),
     items = S.objs.map((o) => {

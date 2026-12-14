@@ -140,7 +140,7 @@ function outlineGroups() {
           t: 'lining',
           id: ln.id,
           name: 'Lining ' + (i + 1),
-          note: `${fmtL(ln.d)} · ${fiberKg(ln.dens)} kg/m³ · on ${names.get(ln.pid) || 'board'}`,
+          note: `${fmtL(ln.d)} · ${fiberKg(ln.dens)} kg/m³ · on ${ln.pid === -1 ? 'Side 1' : ln.pid === -2 ? 'Side 2' : names.get(ln.pid) || 'board'}`,
         })),
       ],
     ],
@@ -535,6 +535,45 @@ var propsQueued = false,
   lastSelKey = null; // (the selection last time: a new one brings Properties forward; none, as the app opens, Cabinet)
 /** sections change often (every redraw of the graph's settings, every inspector): sort them into the tabs once, after
  *  the code that changed them has finished */
+/** The side panel's scroll positions, kept through every rebuild. A change rebuilds its contents (the inspector's
+ *  parts, then the tabs: organizeProps), and while a page is short the browser drops its scroll to the top. So where
+ *  each was scrolled to is noted as it is scrolled (not the browser's own drops: those come just after a rebuild),
+ *  and put back after each rebuild and again once it has laid out. */
+var SIDE_SCROLLERS = '#propsEd, #propsEd .pmid, #propsEd .ppage, #propsEd .oltree', // (var: in use at start-up)
+  sideScrollAt = new Map(), // key -> scrollTop, as last scrolled
+  sideRebuiltAt = 0; // (when the panel was last rebuilt: scrolls just after are the browser's, not the user's)
+function sideScrollKey(el) {
+  if (el.id) return '#' + el.id;
+  const c = el.classList.contains('pmid') ? 'mid' : el.classList.contains('oltree') ? 'ol' : 'page';
+  return c + ':' + (el.dataset.sub || el.dataset.tab || '');
+}
+document.addEventListener(
+  'scroll',
+  (e) => {
+    const el = e.target;
+    if (!(el instanceof Element) || !el.matches(SIDE_SCROLLERS)) return;
+    if (performance.now() - sideRebuiltAt < 300) return;
+    sideScrollAt.set(sideScrollKey(el), el.scrollTop);
+  },
+  true,
+);
+/** the side panel is being rebuilt: its scroll positions are put back after (now, and once it has laid out) */
+function keepSideScroll() {
+  sideRebuiltAt = performance.now();
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      restoreSideScroll();
+    }),
+  );
+}
+function restoreSideScroll() {
+  if (!sideScrollAt || !sideScrollAt.size) return;
+  sideRebuiltAt = performance.now();
+  for (const el of document.querySelectorAll(SIDE_SCROLLERS)) {
+    const v = sideScrollAt.get(sideScrollKey(el));
+    if (v != null && Math.abs(el.scrollTop - v) > 1) el.scrollTop = v;
+  }
+}
 function scheduleProps() {
   if (propsQueued) return;
   propsQueued = true;
@@ -580,6 +619,7 @@ function objWords() {
 function organizeProps() {
   const ed = $('propsEd');
   if (!ed) return;
+  keepSideScroll(); // (rebuilt: its scroll positions put back after)
   if (!layoutReset) {
     // (the app opens with the default arrangement, whatever it was dragged to last time)
     layoutReset = true;
@@ -826,6 +866,7 @@ function organizeProps() {
   ed.scrollTop = top;
   if (ed.querySelector('.pmid')) ed.querySelector('.pmid').scrollTop = midTop;
   for (const pg of ed.querySelectorAll('.ppage')) pg.scrollTop = pageTop[pg.dataset.sub || pg.dataset.tab] || 0;
+  restoreSideScroll(); // (where they were before the change's rebuild, when one is under way)
   if (fo && fo !== document.activeElement && fo.isConnected) {
     fo.focus({ preventScroll: true });
     if (fsel) fo.setSelectionRange(fsel[0], fsel[1]);

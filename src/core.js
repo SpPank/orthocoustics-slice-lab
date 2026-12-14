@@ -203,6 +203,21 @@
     const den = add(ccos(kd), mul(cx(0, 0.5), mul(add(z, inv(z)), csin(kd))));
     return mul(inv(den), cexp(cx(0, (omega / air.c) * d)));
   }
+  /** a chamber's linings' share of its modes' decay (Np/m along it) at omega: each one's area over 8V (A8) times its
+   *  absorption, 1 - |R|^2 at normal incidence for a fibrous layer d (m) thick on the wall (Miki, flow resistivity
+   *  sigma), as Sabine's c a S / 4V for the energy */
+  function linAx(omega, lins, air = AIR) {
+    if (!lins || !lins.length) return 0;
+    const rc = air.rho * air.c;
+    let s = 0;
+    for (const q of lins) {
+      const Zs = layerZs(omega, q.d, q.sigma, 0, air),
+        R = div(sub(Zs, cx(rc)), add(Zs, cx(rc))),
+        a = 1 - (R.r * R.r + R.i * R.i);
+      s += q.A8 * Math.max(0, Math.min(1, a));
+    }
+    return s;
+  }
   /** ABCD of one segment. seg = {type:'cyl'|'con'|'exp', S1, S2, L, P1?, P2?}
    *  lossMul: multiplier on Kirchhoff losses (0 = lossless). */
   function segABCD(seg, omega, lossMul, air = AIR) {
@@ -217,14 +232,32 @@
     }
     alpha += 1e-7 * k0; // tiny loss keeps exact resonances non-singular
     let k = cx(k0 + alpha, -alpha);
+    // (seg.ax, Np/m: sound the walls take in, a chamber's air line: its modes decay as in the box; seg.lins: its
+    // fiberglass linings', at this frequency)
+    if (seg.ax > 0 || seg.lins) k = cx(k.r, k.i - (seg.ax || 0) - linAx(omega, seg.lins, air));
     const kr = div(k, cx(k0)); // k'/k
-    const rhoE = scl(mul(kr, kr), air.rho); // effective density
-    const jwr = mul(cx(0, omega), rhoE); // j w rho'
+    let rhoE = scl(mul(kr, kr), air.rho); // effective density
+    let jwr = mul(cx(0, omega), rhoE); // j w rho'
     if (seg.lin && seg.lin.Pl > 0 && seg.lin.d > 0) {
       // lined walls: k^2 = k^2 - j k0 (Pl / S) beta (the walls take in and lose sound)
       const beta = linerBeta(omega, seg.lin.d, seg.lin.sigma || 9000, air);
       k = csqrt(sub(mul(k, k), mul(cx(0, (k0 * seg.lin.Pl) / Sm), beta)));
       if (k.i > 0) k = neg(k); // the decaying root
+    }
+    if (seg.fill && seg.fill.phi > 0) {
+      // fibre-filled share phi (a stuffed chamber's air line): the air is pushed through the fibres, density
+      // rho' - j rphi sigma / w (rphi: the loose fill's share, sigma its flow resistivity), and it is springier, as a
+      // filled chamber's compliance: x [gamma - (gamma-1) / (1 + wt/(jw))] for that share, less the fibres' volume s
+      const fl = seg.fill,
+        ph = Math.min(1, fl.phi),
+        g = air.gamma || 1.4,
+        F = sub(cx(g), scl(inv(cx(1, -(fl.wt || 0) / omega)), g - 1)),
+        yf = scl(add(cx(1 - ph), scl(F, ph)), 1 - (fl.s || 0)),
+        rho2 = add(rhoE, cx(0, (-Math.min(1, fl.rphi != null ? fl.rphi : ph) * (fl.sigma || 0)) / omega));
+      k = csqrt(mul(mul(k, k), mul(div(rho2, rhoE), yf)));
+      if (k.i > 0) k = neg(k); // the decaying root
+      rhoE = rho2;
+      jwr = mul(cx(0, omega), rhoE);
     }
     let type = seg.type;
     if (type !== 'exp' && Math.abs(seg.S2 / seg.S1 - 1) < 1e-6) type = 'cyl';
@@ -461,7 +494,10 @@
     for (const x of [...ducts, ...chambers, ...radiators, ...lumped]) {
       if (x.ai === undefined && x.ni === undefined) throw new Error('bad node reference');
     }
-    return { N, idx, drivers, ducts, chambers, radiators, lumped, net, fillR };
+    const modal = (net.modal || []).map((m) => ({ ...m, ij: m.pairs.map(([a, b]) => [idx.get(a), idx.get(b)]) }));
+    for (const m of modal)
+      if (m.ij.some(([a, b]) => a === undefined || b === undefined)) throw new Error('bad node reference');
+    return { N, idx, drivers, ducts, chambers, radiators, lumped, modal, net, fillR };
   }
 
   function solveLinear(A, b, n) {
@@ -498,6 +534,78 @@
       x[r] = div(s, A[r][r]);
     }
     return x;
+  }
+
+  /** a chamber's air at omega: k^2 (1/m^2) and its density, with the sound its walls take in (ax, Np/m) and a fibre
+   *  fill (as segABCD's) */
+  function boxAir(omega, ax, fill, air, lins) {
+    const k0 = omega / air.c,
+      k = cx(k0, -(ax || 0) - linAx(omega, lins, air)),
+      kr = div(k, cx(k0));
+    let rhoE = scl(mul(kr, kr), air.rho),
+      k2 = mul(k, k);
+    if (fill && fill.phi > 0) {
+      const ph = Math.min(1, fill.phi),
+        g = air.gamma || 1.4,
+        F = sub(cx(g), scl(inv(cx(1, -(fill.wt || 0) / omega)), g - 1)),
+        yf = scl(add(cx(1 - ph), scl(F, ph)), 1 - (fill.s || 0)),
+        rho2 = add(rhoE, cx(0, (-Math.min(1, fill.rphi != null ? fill.rphi : ph) * (fill.sigma || 0)) / omega));
+      k2 = mul(k2, mul(div(rho2, rhoE), yf));
+      rhoE = rho2;
+    }
+    return { k2, rhoE };
+  }
+  /** a chamber's cross modes (geom.js net.modal), stamped: between each opening's node and its air line's node a
+   *  series impedance, coupled to the others', Z_ij = sum_n psi_i,n psi_j,n Z_n + (a whisker of air mass on its own),
+   *  Z_n = j w rho' / (V (kn^2 - k^2)) (the modal sum with the n = 0 term, the volume, left to the line) */
+  function stampModal(md, w, air, addY) {
+    const { k2, rhoE } = boxAir(w, md.ax, md.fill, air, md.lins),
+      jwr = mul(cx(0, w), rhoE),
+      Zn = md.kn2.map((kn2) => div(jwr, scl(sub(cx(kn2), k2), md.V))),
+      n = md.ij.length,
+      Z = Array.from({ length: n }, (_, i) =>
+        Array.from({ length: n }, (_, j) => {
+          let s = i === j ? scl(jwr, 0.002 / (md.area[i] || 0.01)) : cx(0);
+          for (let q = 0; q < Zn.length; q++) {
+            const p = md.psi[i][q] * md.psi[j][q] * (md.sg ? md.sg[q] : 1);
+            if (p) s = add(s, scl(Zn[q], p));
+          }
+          return s;
+        }),
+      );
+    // Y = Z^-1 (Gauss-Jordan, small)
+    const Y = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => cx(i === j ? 1 : 0)));
+    for (let c = 0; c < n; c++) {
+      let p = c;
+      for (let r = c + 1; r < n; r++) if (abs(Z[r][c]) > abs(Z[p][c])) p = r;
+      [Z[p], Z[c]] = [Z[c], Z[p]];
+      [Y[p], Y[c]] = [Y[c], Y[p]];
+      const iv = inv(Z[c][c]);
+      for (let k = 0; k < n; k++) {
+        Z[c][k] = mul(Z[c][k], iv);
+        Y[c][k] = mul(Y[c][k], iv);
+      }
+      for (let r = 0; r < n; r++) {
+        if (r === c) continue;
+        const f = Z[r][c];
+        if (f.r === 0 && f.i === 0) continue;
+        for (let k = 0; k < n; k++) {
+          Z[r][k] = sub(Z[r][k], mul(f, Z[c][k]));
+          Y[r][k] = sub(Y[r][k], mul(f, Y[c][k]));
+        }
+      }
+    }
+    // branch i: from its opening's node e_i to the line's node l_i, I_i = sum_j Y_ij (p_e_j - p_l_j)
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < n; j++) {
+        const y = Y[i][j],
+          [li, ei] = md.ij[i],
+          [lj, ej] = md.ij[j];
+        addY(ei, ej, y);
+        addY(ei, lj, neg(y));
+        addY(li, ej, neg(y));
+        addY(li, lj, y);
+      }
   }
 
   /** Solve one frequency. Returns pressures, driver states, radiated flows. */
@@ -574,6 +682,7 @@
         addY(l.bi, l.ai, neg(y));
       }
     }
+    for (const md of pre ? [] : P.modal || []) stampModal(md, w, air, addY);
     if (ser) {
       // the loop: eg = I (rg + sum Ze) + sum Bl u, with u = (Bl I - Sd dp) / Zm for each driver
       A[N][N] = cx(net.rg || 0);

@@ -46,8 +46,35 @@ function widthRange(d) {
   // the limits come from what is mounted (drivers, their horns, round ports side by side), not the driver picked in
   // the search box: with nothing mounted, any width from 1" to 48"
   const placed = Math.max(0, ...(d.drivers || []).map((q) => driverDims(q.key).outer).filter(isFinite), ...hs),
-    tubes = Math.max(0, ...(d.tubes || []).map((t) => Math.max(1, Math.round(t.n || 1)) * ((t.d || 100) + 2 * 3 + 6)));
-  const min = Math.round(Math.max(placed ? placed + 1 * IN : 1 * IN, tubes)),
+    // (with the side panels angled, W is the width at their pivot, the biggest driver: a part needs its room there and
+    // where it is, the narrowest the side panels are across its reach along its board)
+    T = d.taper,
+    gain = (x, y) => {
+      if (!T || !T.s) return 0;
+      const a = T.s[0] || [0, 0],
+        b = T.s[1] || [0, 0];
+      return ((b[0] || 0) - (a[0] || 0)) * (x - T.x) + ((b[1] || 0) - (a[1] || 0)) * (y - T.y);
+    },
+    lack = (o, size) => {
+      const l = Math.hypot(o.nx || 0, o.ny || 0) || 1,
+        ux = -(o.ny || 0) / l,
+        uy = (o.nx || 0) / l,
+        h = size / 2;
+      // (and W itself: the straight model, before it is angled, holds it at W)
+      return size - Math.min(0, gain(o.x - ux * h, o.y - uy * h), gain(o.x + ux * h, o.y + uy * h));
+    },
+    need = Math.max(
+      0,
+      ...(d.drivers || []).map((q, i) => {
+        const s = Math.max(driverDims(q.key).outer || 0, hs[i] || 0);
+        return isFinite(s) && s ? lack(q, s + 1 * IN) : 0;
+      }),
+    ),
+    tubes = Math.max(
+      0,
+      ...(d.tubes || []).map((t) => lack(t, Math.max(1, Math.round(t.n || 1)) * ((t.d || 100) + 2 * 3 + 6))),
+    );
+  const min = Math.round(Math.max(1 * IN, need, tubes)),
     max = Math.round(Math.max(placed ? 2 * placed : 48 * IN, min));
   // the default: one driver size up from the biggest driver (a 12" gets 15", 15" gets 18"); a compression driver on
   // its horn, or no driver yet: the horn or frame + 3"

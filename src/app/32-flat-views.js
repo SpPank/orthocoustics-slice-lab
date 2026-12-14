@@ -144,6 +144,44 @@ function warp3(T, x, y, zn, id) {
     [dx, dy] = id == null ? [0, 0] : tiltAt(T, id, x, y, z);
   return [x + dx, y + dy, z];
 }
+/** the parts that keep their shape when the cabinet bends, each copy across the width: {key, pid, x, y, zc, r (its
+ *  reach on its board: the hole and rebate it sits in)} */
+function rigidCopies() {
+  const out = [];
+  for (const d of design.drivers) {
+    if (!d.mount) continue;
+    let r;
+    try {
+      r = driverDims(d.key).outer / 2 + 1;
+      const h = hornFor(d); // (a compression driver on its horn: the horn's flange, corner to corner)
+      if (h) r = Math.max(r, Math.hypot(h.flangeW || 0, h.flangeH || 0) / 2 + 1);
+    } catch (e) {
+      continue;
+    }
+    for (const zc of driverAcross(d)) out.push({ key: 'driver:' + d.id, pid: d.mount.pid, x: d.x, y: d.y, zc, r });
+  }
+  for (const tb of design.tubes || [])
+    if (tb.mount)
+      for (const zc of tubeAcross(tb))
+        out.push({ key: 'tube:' + tb.id, pid: tb.mount.pid, x: tb.x, y: tb.y, zc, r: tubeOD(tb) / 2 + 1 });
+  return out;
+}
+/** a point (x, y, zn of the straight model) of rigid copy c where it is: c's centre placed as warp3 places it, the
+ *  offset from it turned with its board, never stretched */
+function warpRigid(T, c, x, y, zn) {
+  const C = warp3(T, c.x, c.y, c.zc, c.pid),
+    B = T.get(c.pid),
+    ax = x - c.x,
+    ay = y - c.y,
+    az = zn - c.zc;
+  if (!B || !B.tw) return [C[0] + ax, C[1] + ay, C[2] + az];
+  const f = B.f,
+    an = ax * f.nx + ay * f.ny,
+    h = Math.hypot(1, B.tw),
+    an2 = (an + az * B.tw) / h,
+    az2 = (az - an * B.tw) / h;
+  return [C[0] + ax + (an2 - an) * f.nx, C[1] + ay + (an2 - an) * f.ny, C[2] + az2];
+}
 /** the board nearest side-view point (x, y), for the side panels' outline: its id (the one whose corner it is, else
  *  the one whose centre-line is nearest) */
 function boardNear(x, y) {
@@ -191,28 +229,43 @@ function warpScene(objs, offs) {
             : k === 'tube'
               ? (design.tubes || []).find((d) => String(d.id) === v)
               : null;
+      if (k === 'lining') {
+        // (an acoustic panel goes with its board; a side panel's, with the side panel)
+        const ln = (design.linings || []).find((q) => String(q.id) === v);
+        return ln && ln.pid > 0 ? ln.pid : null;
+      }
       return k === 'panel' ? +v : o && o.mount ? o.mount.pid : null;
     };
+  const rig = rigidCopies();
   for (const ob of objs) {
-    if (!/^(panel|arc|side|driver|tube|slat):/.test(ob.key)) continue;
+    if (!/^(panel|arc|side|driver|tube|slat|lining):/.test(ob.key)) continue;
     // (bent point by point: its exact surfaces can't follow, so its triangles are drawn)
     ob.mesh.parts = null;
     const side = ob.key.startsWith('side:'),
       id = side ? null : pidOf(ob.key),
+      // (a driver or a port moves whole, never stretched; so does the hole it sits in on its board)
+      own = rig.filter((c) => c.key === ob.key),
+      holes = ob.key.startsWith('panel:') ? rig.filter((c) => c.pid === id && T.get(id)) : [],
       near = new Map(),
       f = (arr, stride) => {
         for (let i = 0; i < arr.length; i += stride) {
           const X = arr[i],
             o = offs.reduce((b, c) => (Math.abs(X - c - W / 2) < Math.abs(X - b - W / 2) ? c : b), offs[0]),
             x = arr[i + 1],
-            y = arr[i + 2];
+            y = arr[i + 2],
+            zn = X - o;
           let b = id;
           if (side) {
             const k = Math.round(x) + ',' + Math.round(y);
             if (!near.has(k)) near.set(k, boardNear(x, y));
             b = near.get(k);
           }
-          const q = warp3(T, x, y, X - o, b);
+          let c = own.length ? own.reduce((a, e) => (Math.abs(e.zc - zn) < Math.abs(a.zc - zn) ? e : a)) : null;
+          if (!c && holes.length) {
+            const g = T.get(id).f;
+            c = holes.find((e) => hyp((x - e.x) * g.ux + (y - e.y) * g.uy, zn - e.zc) <= e.r) || null;
+          }
+          const q = c ? warpRigid(T, c, x, y, zn) : warp3(T, x, y, zn, b);
           arr[i] = q[2] + o;
           arr[i + 1] = q[0];
           arr[i + 2] = q[1];
@@ -232,14 +285,63 @@ function warpScene(objs, offs) {
     }
   }
 }
+/** where the side panels angle about (the faces W apart there): the biggest driver's place on its board, so W is the
+ *  width it sits in and the rest can narrow past its size; with none, the cabinet's middle */
+function taperPivot() {
+  let best = null,
+    bs = 0;
+  for (const d of design.drivers || []) {
+    if (!d.mount) continue;
+    let s = 0;
+    try {
+      s = driverDims(d.key).outer || 0;
+    } catch (e) {}
+    if (s > bs) {
+      bs = s;
+      best = d;
+    }
+  }
+  if (best) return { x: r1(best.x), y: r1(best.y) };
+  const cb = cabBounds();
+  return { x: cb ? r1((cb.x0 + cb.x1) / 2) : 0, y: cb ? r1((cb.y0 + cb.y1) / 2) : 0 };
+}
+/** the side panels' angles moved to pivot about taperPivot(), the cabinet the same shape and place (W and taper.z
+ *  taken up) */
+function repivotTaper() {
+  const T = design.taper;
+  if (!T || !T.s || T.x == null) return;
+  const P = taperPivot(),
+    dx = P.x - T.x,
+    dy = P.y - T.y;
+  if (Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05) return;
+  const g0 = T.s[0] || [0, 0],
+    g1 = T.s[1] || [0, 0],
+    z0 = (g0[0] || 0) * dx + (g0[1] || 0) * dy,
+    z1 = (g1[0] || 0) * dx + (g1[1] || 0) * dy;
+  T.z = (T.z || 0) + z0;
+  design.W += z1 - z0;
+  T.x = P.x;
+  T.y = P.y;
+}
+/** once per cabinet: side panel ends pulled past the boards by less than a board's thickness, left by angling a side
+ *  panel before that stopped counting as a pull, taken back to the boards (d.sideExtV marks it done) */
+function dropSlipPulls(d) {
+  if (d.sideExtV) return;
+  d.sideExtV = 1;
+  const X = d.sideExt;
+  if (!X) return;
+  const t = d.t || 18;
+  for (const k of Object.keys(X)) if ((X[k] || []).every((v) => Math.abs(+v || 0) < t)) delete X[k];
+  if (!Object.keys(X).length) delete d.sideExt;
+}
 /** a side panel's angle (k 0 or 1; ax 'x': seen from above, 'y': from the front), as the slope of its face */
 function setSideSlope(k, ax, g) {
-  const T = design.taper || {},
-    cb = cabBounds();
+  const T = design.taper || {};
   if (T.x == null) {
-    // (about the cabinet's middle as it first angles, where the faces stay W apart)
-    T.x = cb ? r1((cb.x0 + cb.x1) / 2) : 0;
-    T.y = cb ? r1((cb.y0 + cb.y1) / 2) : 0;
+    // (about the biggest driver as it first angles, where the faces stay W apart)
+    const P = taperPivot();
+    T.x = P.x;
+    T.y = P.y;
     T.s = [
       [0, 0],
       [0, 0],
@@ -429,12 +531,22 @@ function drawFlat() {
       if (c0) rect(r, `rgba(${c0[0]},${c0[1]},${c0[2]},${c0[3] / 255})`);
       if (f0) {
         const sp = 14 / view.k;
+        // (only inside the strip: between angled side panels it is no rectangle)
+        ctx.save();
+        ctx.beginPath();
+        poly.forEach((q, i) => {
+          const [px, py] = w2s(...q);
+          i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+        });
+        ctx.closePath();
+        ctx.clip();
         ctx.fillStyle = rgba('#e0a85a', 0.55);
         for (let u = r.u0 + sp / 2; u < r.u1; u += sp)
           for (let v = r.v0 + sp / 2; v < r.v1; v += sp) {
             const [px, py] = w2s(u, v);
             ctx.fillRect(px - 1, py - 1, 2, 2);
           }
+        ctx.restore();
       }
       k0 = k;
       c0 = c;
@@ -526,7 +638,9 @@ function drawFlat() {
   if (dropFace && dropFace.where === whereKey()) {
     const p = dropFace.p,
       R = driverDims(design.driverKey).outer / 2,
-      [cx, cy] = w2s(...plane(fv).uv(p.x1 + (p.x2 - p.x1) * dropFace.f, p.y1 + (p.y2 - p.y1) * dropFace.f, dropFace.z));
+      px = p.x1 + (p.x2 - p.x1) * dropFace.f,
+      py = p.y1 + (p.y2 - p.y1) * dropFace.f,
+      [cx, cy] = w2s(...plane(fv).uv(px, py, taperZ(px, py, dropFace.z))); // (z across the straight model: where it is)
     ctx.fillStyle = rgba(C.driver, 0.18);
     ctx.strokeStyle = rgba(C.driver, 0.8);
     ctx.lineWidth = 1.2;
@@ -596,9 +710,12 @@ function flatDriverShapes(fv, d) {
     side = flatSideOn(fv, d);
   return driverAcross(d).map((z) => {
     if (!side) return { c: P(d.x, d.y, z), R };
-    const q = [loc.front, loc.back].flatMap((w) =>
-      [z - R, z + R].map((zz) => P(d.x + (d.nx / nl) * w, d.y + (d.ny / nl) * w, zz)),
-    );
+    // (moved whole with its board, never stretched across the width)
+    const T = shaped3d() ? tiltField() : new Map(),
+      c = { pid: d.mount ? d.mount.pid : null, x: d.x, y: d.y, zc: z },
+      q = [loc.front, loc.back].flatMap((w) =>
+        [z - R, z + R].map((zz) => plane(fv).uv(...warpRigid(T, c, d.x + (d.nx / nl) * w, d.y + (d.ny / nl) * w, zz))),
+      );
     return { r: [0, 1, 0, 1].map((k, i) => (i < 2 ? Math.min : Math.max)(...q.map((p) => p[k]))) };
   });
 }
@@ -742,7 +859,10 @@ function flatHit(sx, sy) {
   }
   return null;
 }
-const SIDE_ONLY = ['box', 'arc', 'path']; // (a section of the cabinet: drawn in the side view)
+// (a curved board and an air path bend or run in the side view's plane only: the cabinet is its side view run across
+// the width. A box drawn here is its boards as this view sees them: those across the width boards of the model, those
+// along the view's axis boards parallel to the side panels)
+const SIDE_ONLY = ['arc', 'path'];
 /** right-click a driver or port seen end-on: its menu, as in the side view (false: nothing there) */
 function flatMenu(sx, sy) {
   const h = flatHit(sx, sy),
@@ -767,13 +887,14 @@ function flatDown(e, sx, sy) {
             : null;
     if (it) return toggleSel(it);
   }
-  if (!h && tool === 'fiber') return flatFiber(fv, u, v);
+  // (the fiberglass tool fills where it is clicked, over a driver or a port drawn there too, as in the side view)
+  if (tool === 'fiber') return flatFiber(fv, u, v);
   if (!h) {
     const F = faceAt(fv, u, v);
     if ((tool === 'driver' || tool === 'tube') && F) placeOnFace(tool, fv, F);
     else if (tool === 'hole' && F) addHole(F.p, F.f * hyp(F.p.x2 - F.p.x1, F.p.y2 - F.p.y1), F.z);
     else if (tool === 'hole') flash('Click a board seen face-on here, or in the side view.');
-    else if (SIDE_ONLY.includes(tool)) flash('Side view only.');
+    else if (SIDE_ONLY.includes(tool)) flash('Side view only: the cabinet is its side view run across the width.');
     return;
   }
   flatDrag = { hit: h, u, v, moved: false };
@@ -1170,16 +1291,89 @@ function viewDesign(fv) {
       }),
     fills: [],
     linings: (design.linings || []).flatMap((ln) => {
-      // the same face of the board: its side flips where the view's board runs the other way round
-      const p = design.panels.find((r) => r.id === ln.pid),
-        q = panels.find((r) => r.id === ln.pid);
-      if (!p || !q) return [];
-      const nA = ax === 'x' ? -(p.y2 - p.y1) : p.x2 - p.x1,
+      // (its run along the view's board, a0..a1 from that board's first end, where the view's slice cuts it)
+      const q = panels.find((r) => r.id === ln.pid);
+      if (!q) return [];
+      const qL = hyp(q.x2 - q.x1, q.y2 - q.y1) || 1,
+        along = (P) => ((P[0] - q.x1) * (q.x2 - q.x1) + (P[1] - q.y1) * (q.y2 - q.y1)) / qL,
+        sv = viewHid(ax),
+        span = (u0, u1) => (u0 <= u1 ? [u0, u1] : [u1, u0]);
+      if (ln.pid < 0) {
+        // a side panel's: its rectangle's run along the view's axis, where the slice crosses it, on the inside face
+        const r = linRect(ln),
+          k = ln.pid === -1 ? 0 : 1;
+        if (!r) return [];
+        const [h0, h1] = ax === 'x' ? [r.y0, r.y1] : [r.x0, r.x1],
+          [c0, c1] = ax === 'x' ? [r.x0, r.x1] : [r.y0, r.y1];
+        if (sv < h0 - 0.5 || sv > h1 + 0.5) return [];
+        const at = (a) => along(pt(a, HG.sideZ(design, k, ...viewXY(ax, a)))),
+          n = [-(q.y2 - q.y1), q.x2 - q.x1],
+          inward = F(0, 0, k ? -1 : 1),
+          [a0, a1] = span(at(c0), at(c1));
+        return [{ ...ln, a0, a1, side: Math.sign(n[0] * inward[0] + n[1] * inward[1]) || 1 }];
+      }
+      // a board's: the same face (its side flips where the view's board runs the other way round), across the
+      // width as far as it reaches (z0..z1 of the straight model), if the slice cuts it along its own board
+      const p = design.panels.find((r) => r.id === ln.pid);
+      if (!p) return [];
+      const xy = viewXY(ax, p[ax + 1]),
+        pL = hyp(p.x2 - p.x1, p.y2 - p.y1) || 1,
+        sAt = ((xy[0] - p.x1) * (p.x2 - p.x1) + (xy[1] - p.y1) * (p.y2 - p.y1)) / pL,
+        [s0, s1] = linSpan(ln, p);
+      if (sAt < s0 - 0.5 || sAt > s1 + 0.5) return [];
+      const zA = taperZ(...xy, ln.z0 != null ? ln.z0 : 0),
+        zB = taperZ(...xy, ln.z1 != null ? ln.z1 : W),
+        [a0, a1] = span(along(pt(crossA(p, ax, zA), zA)), along(pt(crossA(p, ax, zB), zB))),
+        nA = ax === 'x' ? -(p.y2 - p.y1) : p.x2 - p.x1,
         qA = -(q.y2 - q.y1) * aDir[0] + (q.x2 - q.x1) * aDir[1];
-      return [{ ...ln, side: ln.side * Math.sign(nA * qA || 1) }];
+      return [{ ...ln, a0, a1, side: ln.side * Math.sign(nA * qA || 1) }];
     }),
     autoPaths: false,
   };
+}
+/** the acoustic panels (linings) moved, pulled or carried to another board in a flat view, written back to the
+ *  model: on a board, across the width (z0..z1 of the straight model); on a side panel, its rectangle along the
+ *  view's axis. Only those the gesture changed */
+function viewLiningsBack(g, ax) {
+  const W = design.W;
+  for (const ql of g.vd.linings || []) {
+    const ln = (design.linings || []).find((q) => q.id === ql.id),
+      o = g.lin0 && g.lin0.get(ql.id);
+    if (!ln || !o) continue;
+    if (o.pid === ql.pid && o.side === ql.side && Math.abs(o.a0 - ql.a0) < 0.01 && Math.abs(o.a1 - ql.a1) < 0.01)
+      continue;
+    const q = g.vd.panels.find((r) => r.id === ql.pid);
+    if (!q) continue;
+    const qL = hyp(q.x2 - q.x1, q.y2 - q.y1) || 1,
+      at = (a) => viewInv(g.fv, q.x1 + ((q.x2 - q.x1) * a) / qL, q.y1 + ((q.y2 - q.y1) * a) / qL),
+      m0 = at(Math.min(ql.a0, ql.a1)),
+      m1 = at(Math.max(ql.a0, ql.a1)),
+      moved = o.pid !== ql.pid;
+    if (ql.pid < 0) {
+      // on a side panel: its run along the view's axis
+      if (moved) for (const k of ['a0', 'a1', 'z0', 'z1']) delete ln[k];
+      ln.pid = ql.pid;
+      ln.side = 1;
+      const [lo, hi] = [Math.min(m0.a, m1.a), Math.max(m0.a, m1.a)].map(r1);
+      if (ax === 'x') Object.assign(ln, { x0: lo, x1: hi });
+      else Object.assign(ln, { y0: lo, y1: hi });
+      continue;
+    }
+    const p = design.panels.find((r) => r.id === ql.pid);
+    if (!p) continue;
+    if (moved) for (const k of ['a0', 'a1', 'x0', 'x1', 'y0', 'y1']) delete ln[k];
+    // (the same face: the view's board may run the other way round)
+    const nA = ax === 'x' ? -(p.y2 - p.y1) : p.x2 - p.x1,
+      aDir = viewFrame(g.fv)(ax === 'x' ? 1 : 0, ax === 'y' ? 1 : 0, 0),
+      qA = -(q.y2 - q.y1) * aDir[0] + (q.x2 - q.x1) * aDir[1];
+    ln.pid = ql.pid;
+    ln.side = ql.side * Math.sign(nA * qA || 1);
+    const z = [m0, m1].map((m) => clamp(untaperZ(...viewXY(ax, m.a), m.z), 0, W)).sort((a, b) => a - b);
+    if (z[0] < 0.5 && z[1] > W - 0.5) {
+      delete ln.z0;
+      delete ln.z1;
+    } else Object.assign(ln, { z0: r1(z[0]), z1: r1(z[1]) });
+  }
 }
 /** a point of the view's plane back in the model: a along the view's axis, z across the width */
 function viewInv(fv, u, v) {
@@ -1192,6 +1386,7 @@ function flatInv(fv, u, v) {
 /** a gesture's starting state: the view's boards, the model's width, each crossing board's position and the model
  *  board ends joined to it (they follow its move, as the side view's joints do) */
 function viewStart(fv) {
+  repivotTaper(); // (an older cabinet's angles about its middle: about its driver now, the shape unchanged)
   const vd = viewDesign(fv),
     ax = plane(fv).cross,
     base = new Map(vd.panels.map((q) => [q.id, { ...q }])),
@@ -1231,6 +1426,7 @@ function viewStart(fv) {
     tp0: design.taper ? JSON.parse(JSON.stringify(design.taper)) : null, // (the side panels' angles)
     ext0: JSON.parse(JSON.stringify(design.sideExt || {})), // (how far the side panels' ends run past the boards)
     tw0: new Map(design.panels.map((p) => [p.id, p.tw || 0])), // (the boards' turns)
+    lin0: new Map((vd.linings || []).map((q) => [q.id, { ...q }])), // (the acoustic panels as the view showed them)
     made: new Map(), // (what this gesture has already added to the model: written back once)
   };
 }
@@ -1256,10 +1452,12 @@ function viewWriteBack(g) {
       return { m: (B.z - A.z) / da, at: (a) => A.z + ((B.z - A.z) * (a - A.a)) / da };
     },
     tp = g.tp0 || {},
-    cb0 = cabBounds(),
-    piv = tp.x != null ? tp[ax] : cb0 ? r1(ax === 'x' ? (cb0.x0 + cb0.x1) / 2 : (cb0.y0 + cb0.y1) / 2) : 0;
+    piv = tp.x != null ? tp[ax] : taperPivot()[ax];
   let dW = 0;
   design.taper = g.tp0 ? JSON.parse(JSON.stringify(g.tp0)) : undefined;
+  // (the side panels' pulls as the gesture began: set again below only by a pull)
+  if (Object.keys(g.ext0 || {}).length) design.sideExt = JSON.parse(JSON.stringify(g.ext0));
+  else delete design.sideExt;
   // (how far the boards reach along the side panels, before and now: a side panel's end that only moved with a board
   // it is joined to, a front or back board dragged, is not pulled past the boards)
   const aSpan = (list) => {
@@ -1289,8 +1487,9 @@ function viewWriteBack(g) {
         L1 = sline(q),
         L0 = sline(o);
       dW += (L1.at(piv) - L0.at(piv)) * (k ? 1 : -1);
-      // an end pulled along the side panel: it runs that much further past the boards (or less, back to them)
-      {
+      // an end pulled along the side panel: it runs that much further past the boards (or less, back to them). Not
+      // while it is being angled: its ends slide along it then, and that isn't a pull
+      if (Math.abs(L1.m - L0.m) <= 1e-3) {
         const ends = (b) => [viewInv(g.fv, b.x1, b.y1).a, viewInv(g.fv, b.x2, b.y2).a],
           across = (b) => [viewInv(g.fv, b.x1, b.y1).z, viewInv(g.fv, b.x2, b.y2).z],
           n = ends(q),
@@ -1306,6 +1505,7 @@ function viewWriteBack(g) {
             E0 = (g.ext0 || {})[key] || [0, 0],
             E = [Math.max(0, r1(E0[0] + dLo)), Math.max(0, r1(E0[1] + dHi))];
           design.sideExt = { ...(design.sideExt || {}) };
+          design.sideExtV = 1; // (a pull made on purpose: dropSlipPulls leaves it)
           if (E[0] || E[1]) design.sideExt[key] = E;
           else delete design.sideExt[key];
           if (!Object.keys(design.sideExt).length) delete design.sideExt;
@@ -1381,6 +1581,7 @@ function viewWriteBack(g) {
     if (a0 <= 0 && a1 >= W) delete p.zr;
     else if (a1 - a0 >= 1) p.zr = [a0, a1];
   }
+  viewLiningsBack(g, ax);
   design.views = { ...(design.views || {}), [ax]: st };
   // a crossing board deleted here goes from the model too (the side panels stay)
   const gone = [...g.base.keys()].filter((id) => id > 0 && !g.vd.panels.some((q) => q.id === id));
@@ -1646,8 +1847,14 @@ function flatFiber(fv, u, v) {
     { a, z } = flatInv(fv, u, v),
     s = viewHid(ax),
     t = design.t,
-    at = (along, hid) => (ax === 'x' ? { x: along, y: hid } : { x: hid, y: along });
-  if (z < -1 || z > design.W + 1) return void flash('The side panels can’t be lined yet: click inside, or on a board.');
+    at = (along, hid) => (ax === 'x' ? { x: along, y: hid } : { x: hid, y: along }),
+    P0 = at(a, s),
+    zn = untaperZ(P0.x, P0.y, z); // (across the straight model: between the side panels, angled or not)
+  // (on a side panel: line it)
+  if (zn < -1 || zn > design.W + 1) {
+    if (zn > -t - 14 / view.k && zn < design.W + t + 14 / view.k) return placeSideLining(zn > design.W / 2 ? 1 : 0);
+    return void flash('Click inside the cabinet, on a board or on a side panel.');
+  }
   // a board crossing the view under the click: a point just off its face, at the slice (or the nearest part of it)
   const p = design.panels
     .filter((q) => !q.arc && viewCrossing(fv, q))
@@ -1673,7 +1880,6 @@ function faceAt(fv, u, v) {
     across = ax === 'x' ? 'Front' : 'Top',
     { a, z } = flatInv(fv, u, v),
     t = design.t;
-  if (z < 0 || z > design.W) return null;
   if (design.panels.some((p) => viewCrossing(fv, p) && Math.abs(p[ax + 1] - a) < (p.t || t) / 2 + 6 / view.k))
     return null;
   const near = (p) => (fv === 'Front' || fv === 'Bottom' ? -1 : 1) * p[ax2 + 1], // (the viewer's side first)
@@ -1683,7 +1889,11 @@ function faceAt(fv, u, v) {
       )
       .sort((p, q) => near(q) - near(p))[0];
   if (!p) return null;
-  return { p, f: clamp((a - p[ax + 1]) / (p[ax + 2] - p[ax + 1] || 1), 0, 1), z };
+  const f = clamp((a - p[ax + 1]) / (p[ax + 2] - p[ax + 1] || 1), 0, 1),
+    // (across the straight model, where the point is on that board: between the side panels, angled or not)
+    zn = untaperZ(p.x1 + (p.x2 - p.x1) * f, p.y1 + (p.y2 - p.y1) * f, z);
+  if (zn < 0 || zn > design.W) return null;
+  return { p, f, z: zn };
 }
 /** a driver (the one picked) or a round port (4" by 8") on a face seen in a flat view, facing the viewer, where the
  *  pointer is across the width (a port's copies spread evenly) */
@@ -1768,7 +1978,21 @@ function sideBev(key) {
 function flatTube(fv, tb) {
   const G = tubeGeom(tb),
     inPlane = plane(fv).cross === 'x' ? Math.abs(G.nx) : Math.abs(G.ny),
-    at = (v, z) => flatPt(fv, tb, tb.x + G.nx * v, tb.y + G.ny * v, z);
+    T = shaped3d() ? tiltField() : new Map(),
+    zcs = tubeAcross(tb),
+    // (moved whole with the copy it is on, never stretched across the width)
+    at = (v, z) => {
+      const zc = zcs.reduce((a, e) => (Math.abs(e - z) < Math.abs(a - z) ? e : a));
+      return plane(fv).uv(
+        ...warpRigid(
+          T,
+          { pid: tb.mount ? tb.mount.pid : null, x: tb.x, y: tb.y, zc },
+          tb.x + G.nx * v,
+          tb.y + G.ny * v,
+          z,
+        ),
+      );
+    };
   // from the front (-x) or the top (+y) you look at the end whose direction points at you
   const toward = fv === 'Front' ? -G.nx : fv === 'Back' ? G.nx : fv === 'Top' ? G.ny : -G.ny;
   return { G, mode: inPlane >= 0.5 ? 'side' : 'end', at, facesOpen: toward > 0 };

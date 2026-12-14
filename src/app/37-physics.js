@@ -579,7 +579,7 @@ function physModel(cab, place) {
 /** the frame drawn: every 3-D view's meshes moved, the flat views redrawn (they ask physModel themselves) */
 function physShow() {
   const cabOf = (k) =>
-    k.startsWith('other:') ? +k.slice(6) : /^(panel|arc|side|driver|tube|slat):/.test(k) ? proj.active : null;
+    k.startsWith('other:') ? +k.slice(6) : /^(panel|arc|side|driver|tube|slat|lining):/.test(k) ? proj.active : null;
   for (const v of VPS)
     if (is3d(v) && v.v3 && v.v3.setModels) {
       v.v3.setModels((key, place) => {

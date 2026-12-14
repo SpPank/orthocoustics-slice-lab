@@ -591,7 +591,23 @@ function boxModesHtml() {
           modes.push({ f, n, used, kind });
         }
     modes.sort((a, b) => a.f - b.f);
-    const sim = r.modes ? `the ${along} modes are in the simulation; the rest are listed only` : 'listed only';
+    // (the simulation's own, when it has the cross modes too: those, from the box as it is, side panels angled or not)
+    if (r.modeList && r.modeList.length) {
+      modes.length = 0;
+      for (const e of r.modeList)
+        modes.push({
+          f: e.f,
+          n: [e.q, e.x ? 1 : 0],
+          used: [...(e.q ? [along] : []), ...(e.x ? [across + ' / width'] : [])],
+          nk: [...(e.q ? [e.q] : []), ...(e.x ? [1] : [])],
+          kind: !e.x ? 'axial' : e.q ? 'oblique' : 'across',
+        });
+    }
+    const sim = r.modeList
+      ? 'all in the simulation'
+      : r.modes
+        ? `the ${along} modes are in the simulation; the rest are listed only`
+        : 'listed only';
     return (
       `<div class="note">${chs.length > 1 ? `Chamber ${ci + 1}: ` : ''}inside ${fmtL(L)} ${along} × ${fmtL(H)} ${across} × ${fmtL(W)} width (${sim})</div>` +
       // a small table: each mode's frequency, the directions it runs in, its kind, and whether the box plays there
@@ -601,7 +617,7 @@ function boxModesHtml() {
           (m) =>
             `<tr class="${m.f <= top ? 'in' : ''}" title="${m.kind} mode (${m.n.join(', ')})"><td>${Math.round(m.f)}</td><td>${m.used
               .map((u, k) => {
-                const nk = m.n.filter((v) => v)[k];
+                const nk = (m.nk || m.n.filter((v) => v))[k];
                 return (nk > 1 ? nk + '× ' : '') + u;
               })
               .join(' + ')}</td><td>${m.kind}</td><td>${m.f <= top ? 'yes' : ''}</td></tr>`,

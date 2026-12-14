@@ -73,7 +73,7 @@ fn seg(o: u32, w: f32, lossMul: f32) -> M2 {
     alpha = lossMul * wallAlpha(w, Sm, Pm);
   }
   alpha = alpha + 1e-7 * k0;
-  var k = vec2<f32>(k0 + alpha, -alpha);
+  var k = vec2<f32>(k0 + alpha, -alpha - pcs[o + 9u]);
   let kr = k / k0;
   let rhoE = cm(kr, kr) * P.rho;
   let jwr = cm(vec2<f32>(0.0, w), rhoE);
@@ -182,7 +182,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let q = di * 8u; let ai = u32(ducts[q]); let bi = u32(ducts[q + 1u]);
     var T = ident();
     let p0 = u32(ducts[q + 5u]); let np = u32(ducts[q + 6u]);
-    for (var k = 0u; k < np; k = k + 1u) { T = mm(T, seg((p0 + k) * 9u, w, ducts[q + 2u])); }
+    for (var k = 0u; k < np; k = k + 1u) { T = mm(T, seg((p0 + k) * 10u, w, ducts[q + 2u])); }
     if (ducts[q + 3u] > 0.0) { T = mm(M2(vec2<f32>(1.0, 0.0), vec2<f32>(ducts[q + 3u], 0.0), vec2<f32>(0.0, 0.0), vec2<f32>(1.0, 0.0)), T); }
     if (ducts[q + 4u] > 0.0) { T = mm(T, M2(vec2<f32>(1.0, 0.0), vec2<f32>(ducts[q + 4u], 0.0), vec2<f32>(0.0, 0.0), vec2<f32>(1.0, 0.0))); }
     let y11 = cd(T.d, T.b); let y12 = -cd(vec2<f32>(1.0, 0.0), T.b); let y22 = cd(T.a, T.b);
@@ -278,6 +278,8 @@ function gaSolve(P, freqs, sigs) {
     return 'cpu';
   }
   if (!P.ducts.length) return 'cpu'; // (no duct to chain: nothing the GPU saves)
+  if (P.ducts.some((d) => d.pieces.some((s) => s.fill || s.lins))) return 'cpu'; // (a fibre-filled or lined chamber's air line: the CPU)
+  if (P.modal && P.modal.length) return 'cpu'; // (a chamber's cross modes: the CPU)
   gaCache = gaCache || new Map();
   gaPending = gaPending || new Set();
   // the inputs (the CPU's part: per frequency only what needs more than 32 bits or is given as a function): each
@@ -358,7 +360,7 @@ function gaSolve(P, freqs, sigs) {
       d.loss || 0,
       (P.fillR && P.fillR.get(d.ai)) || 0,
       (P.fillR && P.fillR.get(d.bi)) || 0,
-      pcs.length / 9,
+      pcs.length / 10,
       d.pieces.length,
       0,
     );
@@ -373,11 +375,12 @@ function gaSolve(P, freqs, sigs) {
         (s.lin && s.lin.Pl) || 0,
         (s.lin && s.lin.d) || 0,
         (s.lin && s.lin.sigma) || 0,
+        s.ax || 0, // (a chamber's air line: its walls' absorption, Np/m)
       );
   }
   const F = new Float32Array(freqs),
     D = new Float32Array(dts),
-    PC = new Float32Array(pcs.length ? pcs : [0, 0, 0, 0, 0, 0, 0, 0, 0]),
+    PC = new Float32Array(pcs.length ? pcs : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
     key = gaHash([hdr, F, vinf, ST, perF, D, PC]) + '|' + sigs.join(';'),
     hit = gaCache.get(key);
   if (hit) {

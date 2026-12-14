@@ -98,6 +98,8 @@ try {
 }
 if (!proj.cabs.length) proj.cabs = [design];
 for (const c of proj.cabs) foldAcross(c); // (a one-copy cabinet's place across the room: all in its Off centre)
+for (const c of proj.cabs) if (c && c.taper) withDesign(c, repivotTaper); // (angled side panels: about the driver)
+for (const c of proj.cabs) if (c) dropSlipPulls(c);
 if (!SNAPS[design.snap]) design.snap = design.units === 'in' ? 'in01' : 'mm';
 if (design.showLabels == null) design.showLabels = true;
 if (design.autoPaths == null) design.autoPaths = true;

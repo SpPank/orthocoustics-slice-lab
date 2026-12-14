@@ -61,15 +61,34 @@ function placeFiber(x, y) {
         f.side = cx * -uy + cy * ux >= 0 ? 1 : -1;
       }
     } // fabric: line its inside
-    const ex = design.linings.find((q) => q.pid === f.p.id && q.side === f.side);
+    const on = design.linings.filter((q) => q.pid === f.p.id && q.side === f.side),
+      ex = on.find((q) => {
+        const [a0, a1] = linSpan(q, p);
+        return u >= a0 && u <= a1;
+      });
     if (ex) {
       sel = [{ t: 'lining', id: ex.id }];
       refreshSide();
       draw();
       return;
     }
+    // (a face partly lined already: the new one fills the free stretch round the click)
+    let g0 = 0,
+      g1 = L;
+    for (const q of on) {
+      const [a0, a1] = linSpan(q, p);
+      if (a1 <= u) g0 = Math.max(g0, a1);
+      if (a0 >= u) g1 = Math.min(g1, a0);
+    }
     const onFab = !!f.p.fabric,
-      ln = { id: nid(), pid: f.p.id, side: f.side, d: onFab ? 50.8 : 25.4, dens: onFab ? 48 : 16 };
+      ln = {
+        id: nid(),
+        pid: f.p.id,
+        side: f.side,
+        d: onFab ? 50.8 : 25.4,
+        dens: onFab ? 48 : 16,
+        ...(on.length ? { a0: r1(g0), a1: r1(g1) } : {}),
+      };
     commit();
     design.linings.push(ln);
     sel = [{ t: 'lining', id: ln.id }];
@@ -132,22 +151,143 @@ function placeFiber(x, y) {
 /** the fiberglass under a point of the side view, for the Select tool: a lining (its band on the board face) or the
  *  fill of the chamber there: {t: 'lining' | 'fill', id}, or null */
 function fiberAt(x, y) {
-  if (flatView()) return null; // (the flat views show a chamber's fill only as dots in the section)
+  const near = 6 / view.k;
   for (const ln of design.linings || []) {
-    const p = design.panels.find((q) => q.id === ln.pid);
+    const p = ln.pid > 0 || flatView() ? design.panels.find((q) => q.id === ln.pid) : null;
     if (!p) continue;
     const t = p.t || design.t,
       L = hyp(p.x2 - p.x1, p.y2 - p.y1) || 1,
       ux = (p.x2 - p.x1) / L,
       uy = (p.y2 - p.y1) / L,
       u = (x - p.x1) * ux + (y - p.y1) * uy,
-      v = ((x - p.x1) * -uy + (y - p.y1) * ux) * ln.side; // (out from the lined face)
-    if (u >= 0 && u <= L && v >= t / 2 - 1 && v <= t / 2 + ln.d + 1) return { t: 'lining', id: ln.id };
+      v = ((x - p.x1) * -uy + (y - p.y1) * ux) * ln.side, // (out from the lined face)
+      [a0, a1] = linSpan(ln, p);
+    // (its ends: within 12 px or an eighth of its length, whichever is more, as a board's end handles)
+    const ez = Math.min((a1 - a0) / 3, Math.max(12 / view.k, (a1 - a0) / 8));
+    if (u >= a0 - near && u <= a1 + near && v >= t / 2 - 1 && v <= t / 2 + ln.d + near)
+      return { t: 'lining', id: ln.id, end: u - a0 < ez ? 0 : a1 - u < ez ? 1 : null };
   }
-  const l = regionAtPt(x, y);
-  if (l < 0) return null;
-  const f = (design.fills || []).find((q) => regionAtPt(q.x, q.y) === l);
-  return f ? { t: 'fill', id: f.id } : null;
+  if (flatView()) return null; // (the flat views show a chamber's fill only as dots in the section)
+  const l = regionAtPt(x, y),
+    f = l >= 0 && (design.fills || []).find((q) => regionAtPt(q.x, q.y) === l);
+  if (f) return { t: 'fill', id: f.id };
+  // a side panel's lining (its outline over the section): by its edge, or anywhere inside where nothing else is
+  for (const ln of design.linings || []) {
+    const r = ln.pid < 0 && linRect(ln);
+    if (!r || x < r.x0 - near || x > r.x1 + near || y < r.y0 - near || y > r.y1 + near) continue;
+    const e = {
+      l: Math.abs(x - r.x0) < near,
+      r: Math.abs(x - r.x1) < near,
+      b: Math.abs(y - r.y0) < near,
+      t: Math.abs(y - r.y1) < near,
+    };
+    return { t: 'lining', id: ln.id, edges: e.l || e.r || e.b || e.t ? e : null };
+  }
+  return null;
+}
+/** a lining's run along its board (mm from p1): [a0, a1], the whole board when unset */
+function linSpan(ln, p) {
+  const L = hyp(p.x2 - p.x1, p.y2 - p.y1) || 1,
+    a0 = clamp(ln.a0 != null ? ln.a0 : 0, 0, L),
+    a1 = clamp(ln.a1 != null ? ln.a1 : L, 0, L);
+  return a0 <= a1 ? [a0, a1] : [a1, a0];
+}
+/** a side panel's lining (pid -1: the z = 0 side, -2: the far one): its rectangle on the panel, in the side view's
+ *  x and y (unset: the whole inside of the cabinet) */
+function linRect(ln) {
+  if (ln.pid > 0) return null;
+  const b = boxOf(design),
+    t = design.t;
+  if (!b) return null;
+  const x0 = ln.x0 != null ? ln.x0 : b.x0 + t,
+    x1 = ln.x1 != null ? ln.x1 : b.x1 - t,
+    y0 = ln.y0 != null ? ln.y0 : b.y0 + t,
+    y1 = ln.y1 != null ? ln.y1 : b.y1 - t;
+  return { x0: Math.min(x0, x1), x1: Math.max(x0, x1), y0: Math.min(y0, y1), y1: Math.max(y0, y1) };
+}
+/** an acoustic panel (a lining) dragged (g: the drag, from 09-pointer.js): along its board like a board, onto another
+ *  board's face when pulled off it, or by one end (g.end); a side panel's, its outline moved or an edge pulled */
+function dragLining(g, wx, wy) {
+  const ln = g.ln,
+    st = snapStep(),
+    sn = (v) => Math.round(v / st) * st,
+    dx = wx - g.wx,
+    dy = wy - g.wy,
+    min = 10;
+  if (g.rect) {
+    const r = g.rect,
+      e = g.edges;
+    let { x0, x1, y0, y1 } = r;
+    if (e) {
+      if (e.l) x0 = Math.min(sn(r.x0 + dx), x1 - min);
+      if (e.r) x1 = Math.max(sn(r.x1 + dx), x0 + min);
+      if (e.b) y0 = Math.min(sn(r.y0 + dy), y1 - min);
+      if (e.t) y1 = Math.max(sn(r.y1 + dy), y0 + min);
+    } else {
+      x0 = sn(r.x0 + dx);
+      x1 = x0 + (r.x1 - r.x0);
+      y0 = sn(r.y0 + dy);
+      y1 = y0 + (r.y1 - r.y0);
+    }
+    Object.assign(ln, { x0: r1(x0), x1: r1(x1), y0: r1(y0), y1: r1(y1) });
+    return;
+  }
+  let p = design.panels.find((q) => q.id === ln.pid);
+  if (!p) return;
+  const frame = (b) => {
+    const L = hyp(b.x2 - b.x1, b.y2 - b.y1) || 1;
+    return { L, ux: (b.x2 - b.x1) / L, uy: (b.y2 - b.y1) / L, t: b.t || design.t };
+  };
+  let F = frame(p);
+  const [s0, s1] = g.span,
+    len = s1 - s0;
+  if (g.end == null) {
+    // pulled well off its board onto another board's face: it goes there, as long as it was, centred on the pointer
+    const v = (wx - p.x1) * -F.uy + (wy - p.y1) * F.ux,
+      f = Math.abs(v) > F.t / 2 + ln.d + 20 / view.k && boardFaceAt(wx, wy);
+    if (f && (f.p.id !== ln.pid || f.side !== ln.side)) {
+      p = f.p;
+      F = frame(p);
+      const u = (wx - p.x1) * F.ux + (wy - p.y1) * F.uy,
+        l2 = Math.min(len, F.L),
+        a0 = clamp(sn(u - l2 / 2), 0, F.L - l2);
+      Object.assign(ln, { pid: p.id, side: f.side, a0: r1(a0), a1: r1(a0 + l2) });
+      Object.assign(g, { span: [a0, a0 + l2], wx, wy });
+      return;
+    }
+  }
+  const du = dx * F.ux + dy * F.uy;
+  let a0 = s0,
+    a1 = s1;
+  if (g.end === 0) a0 = clamp(sn(s0 + du), 0, s1 - min);
+  else if (g.end === 1) a1 = clamp(sn(s1 + du), s0 + min, F.L);
+  else {
+    a0 = clamp(sn(s0 + du), 0, F.L - len);
+    a1 = a0 + len;
+  }
+  // (the whole board: no ends kept, so it follows the board's length)
+  if (a0 <= 0.05 && a1 >= F.L - 0.05) {
+    delete ln.a0;
+    delete ln.a1;
+  } else Object.assign(ln, { a0: r1(a0), a1: r1(a1) });
+}
+/** line side panel k (0 or 1) with fiberglass: its whole inside face (drag its edges to make it smaller) */
+function placeSideLining(k) {
+  design.linings = design.linings || [];
+  const pid = k ? -2 : -1,
+    ex = design.linings.find((q) => q.pid === pid);
+  if (ex) {
+    sel = [{ t: 'lining', id: ex.id }];
+    refreshSide();
+    draw();
+    return;
+  }
+  commit();
+  const ln = { id: nid(), pid, side: 1, d: 25.4, dens: 48 };
+  design.linings.push(ln);
+  sel = [{ t: 'lining', id: ln.id }];
+  changed();
+  flash('Lined that side panel with 1" of 48 kg/m³ fiberglass board: drag its ends to size it.');
 }
 /** A fill is a seed point in its chamber (the side view), not tied to any board: when the boards round it all move by
  *  the same amount (the cabinet dragged, nudged, moved by command or in a flat view), the seed goes with them. Checked
@@ -259,6 +399,22 @@ function drawFiber() {
     }
   }
   for (const ln of design.linings || []) {
+    const s = isSel('lining', ln.id);
+    if (ln.pid < 0 && !flatView()) {
+      // on a side panel (the face in front of or behind the section): its outline over the section, faint
+      const r = linRect(ln);
+      if (!r) continue;
+      const [ax, ay] = w2s(r.x0, r.y1),
+        [bx, by] = w2s(r.x1, r.y0);
+      ctx.fillStyle = rgba(col, s ? 0.22 : 0.1);
+      ctx.fillRect(ax, ay, bx - ax, by - ay);
+      ctx.strokeStyle = col;
+      ctx.lineWidth = s ? 2 : 1;
+      ctx.setLineDash([6, 4]);
+      ctx.strokeRect(ax, ay, bx - ax, by - ay);
+      ctx.setLineDash([]);
+      continue;
+    }
     const p = design.panels.find((q) => q.id === ln.pid);
     if (!p) continue;
     const t = p.t || design.t,
@@ -266,15 +422,15 @@ function drawFiber() {
       ux = (p.x2 - p.x1) / L,
       uy = (p.y2 - p.y1) / L,
       nx = -uy,
-      ny = ux;
+      ny = ux,
+      [a0, a1] = linSpan(ln, p);
     const o0 = (ln.side * t) / 2,
-      o1 = ln.side * (t / 2 + ln.d),
-      s = isSel('lining', ln.id);
+      o1 = ln.side * (t / 2 + ln.d);
     const q = [
-      [p.x1 + nx * o0, p.y1 + ny * o0],
-      [p.x2 + nx * o0, p.y2 + ny * o0],
-      [p.x2 + nx * o1, p.y2 + ny * o1],
-      [p.x1 + nx * o1, p.y1 + ny * o1],
+      [p.x1 + ux * a0 + nx * o0, p.y1 + uy * a0 + ny * o0],
+      [p.x1 + ux * a1 + nx * o0, p.y1 + uy * a1 + ny * o0],
+      [p.x1 + ux * a1 + nx * o1, p.y1 + uy * a1 + ny * o1],
+      [p.x1 + ux * a0 + nx * o1, p.y1 + uy * a0 + ny * o1],
     ].map(([x, y]) => w2s(x, y));
     ctx.beginPath();
     q.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
@@ -286,6 +442,18 @@ function drawFiber() {
     ctx.setLineDash([3, 2]);
     ctx.stroke();
     ctx.setLineDash([]);
+    if (s) {
+      // (picked: a handle on each end, to pull it longer or shorter)
+      ctx.fillStyle = col;
+      for (const [i, j] of [
+        [0, 3],
+        [1, 2],
+      ]) {
+        const hx = (q[i][0] + q[j][0]) / 2,
+          hy = (q[i][1] + q[j][1]) / 2;
+        ctx.fillRect(hx - 4, hy - 4, 8, 8);
+      }
+    }
   }
 }
 function deleteSel() {

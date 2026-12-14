@@ -190,6 +190,30 @@ cv.addEventListener('pointerdown', (e) => {
       draw();
       return;
     }
+    if (fb && fb.t === 'lining' && !h) {
+      // an acoustic panel (a lining): moved along its board like a board (onto another board's face too), or one end
+      // pulled; on a side panel, its outline moved or an edge pulled
+      const ln = (design.linings || []).find((q) => q.id === fb.id);
+      if (ln) {
+        sel = [{ t: 'lining', id: ln.id }];
+        commit();
+        const p = ln.pid > 0 || flatView() ? design.panels.find((q) => q.id === ln.pid) : null;
+        drag = {
+          kind: 'linmove',
+          ln,
+          end: fb.end,
+          edges: fb.edges,
+          span: p ? linSpan(ln, p) : null,
+          rect: !p ? linRect(ln) : null,
+          wx,
+          wy,
+          moved: false,
+        };
+        refreshSide();
+        draw();
+        return;
+      }
+    }
     if (fb && fb.t === 'fill' && !h) {
       // a chamber's fill: dragged by its seed (into another chamber, it fills that one)
       const f = design.fills.find((q) => q.id === fb.id);
@@ -613,6 +637,12 @@ cv.addEventListener('pointermove', (e) => {
       drag.y2 = wy;
       if (hyp(sx - w2s(drag.wx, drag.wy)[0], sy - w2s(drag.wx, drag.wy)[1]) > 3) drag.click = false;
       draw();
+      return;
+    }
+    if (drag.kind === 'linmove') {
+      dragLining(drag, wx, wy);
+      drag.moved = true;
+      liveChanged();
       return;
     }
     if (drag.kind === 'fillmove') {
@@ -1166,7 +1196,10 @@ cv.addEventListener('pointerup', (e) => {
   // (a right-click that didn't drag: the menu, as from a pan)
   if (drag && drag.kind === 'marquee' && drag.button === 2 && drag.click)
     drag = { kind: 'pan', button: 2, click: true };
-  if (drag && (drag.kind === 'shole' || drag.kind === 'slatmove' || drag.kind === 'fillmove')) {
+  if (
+    drag &&
+    (drag.kind === 'shole' || drag.kind === 'slatmove' || drag.kind === 'fillmove' || drag.kind === 'linmove')
+  ) {
     const was = drag;
     drag = null;
     if (was.moved) changed();
