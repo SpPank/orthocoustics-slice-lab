@@ -18,7 +18,7 @@ function snapshot(d = design) {
     design: d,
     sys, // (a System mode step: the other cabinets' places come back with it)
     others: (typeof proj !== 'undefined' ? proj.cabs : []).map((c) =>
-      !c || c === design ? null : { places: c.places, off: c.off, tilt: c.tilt },
+      !c || c === design ? null : { places: c.places, off: c.off, tilt: c.tilt, hidden: c.hidden },
     ),
     room: roomNow(), // (the mic, its room, the acoustic panels and the NPCs: a move of any of them undoes too)
   });
@@ -83,7 +83,7 @@ function restoreStep(txt) {
   (o.sys ? o.others || [] : []).forEach((p, i) => {
     const c = proj.cabs[i];
     if (!p || !c || i === proj.active) return;
-    for (const k of ['places', 'off', 'tilt']) {
+    for (const k of ['places', 'off', 'tilt', 'hidden']) {
       if (p[k] === undefined) delete c[k];
       else c[k] = p[k];
     }

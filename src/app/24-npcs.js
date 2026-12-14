@@ -883,43 +883,46 @@ async function delCab(i) {
   drawChart();
   refreshLegend();
 }
-/** Delete / Backspace in System mode: the picked cabinets (the panel's and any Ctrl + clicked) out of the project,
- *  asked once; a project keeps one cabinet */
-async function delPickedCabs() {
+/** Delete / Backspace in System mode: the picked copies out of the room. A cabinet's last copy, or a whole cabinet
+ *  picked: hidden, as its eye does (it stays in the project, and in Cabinet mode). One undo step (Ctrl+Z) */
+function delPickedCabs() {
   if (panSel() || npcSel()) return;
-  const ids = [...new Set(sysAllPicks().map((q) => q.cab))].filter((i) => proj.cabs[i]);
-  if (!ids.length) return;
-  if (ids.length >= proj.cabs.length) {
-    flash('A project keeps one cabinet.');
-    return;
-  }
-  const nm = (i) => `“${(i === proj.active ? design : proj.cabs[i]).name || 'Cabinet ' + (i + 1)}”`;
-  if (
-    !(await askOk(
-      `Remove ${ids.map(nm).join(', ')} from this project? Download the project first if you want to keep it.`,
-    ))
-  )
-    return;
+  const dOf = (i) => (i === proj.active ? design : proj.cabs[i]),
+    picks = sysAllPicks().filter((q) => dOf(q.cab));
+  if (!picks.length) return;
+  commit();
   proj.cabs[proj.active] = design;
-  const keep = proj.cabs.map((_, i) => i).filter((i) => !ids.includes(i)),
-    gone = ids.includes(proj.active),
-    act = gone ? keep[0] : proj.active;
-  proj.cabs = keep.map((i) => proj.cabs[i]);
-  proj.hist = keep.map((i) => (proj.hist || [])[i]);
-  proj.active = keep.indexOf(act);
-  design = proj.cabs[proj.active];
-  sysPicks = [];
-  if (gone) {
-    undo.length = 0;
-    redo.length = 0;
-    takeHist();
-    showCab();
-    return;
+  const byCab = new Map();
+  for (const q of picks) {
+    if (!byCab.has(q.cab)) byCab.set(q.cab, new Set());
+    byCab.get(q.cab).add(q.place == null ? null : +q.place);
   }
+  let hid = 0,
+    cut = 0;
+  for (const [i, pl] of byCab) {
+    const d = dOf(i),
+      n = copiesOf(d),
+      ks = [...pl].filter((k) => k != null && k >= 0 && k < n);
+    if (pl.has(null) || n < 2 || ks.length >= n) {
+      d.hidden = true;
+      hid++;
+      continue;
+    }
+    const P = ownPlaces(d);
+    for (const k of ks.sort((a, b) => b - a)) P.splice(k, 1);
+    delete d.selPlace;
+    cut += ks.length;
+  }
+  sysPicks = [];
+  sysNoPick = true;
+  flash(
+    [cut ? `${cut} cop${cut > 1 ? 'ies' : 'y'} removed` : '', hid ? `${hid} hidden (its eye shows it)` : '']
+      .filter(Boolean)
+      .join(', ') + '. Ctrl+Z undoes.',
+  );
   saveProject();
   renderCabTabs();
-  drawChart();
-  refreshLegend();
+  changed();
   sysPicksChanged();
 }
 /** the other cabinets' boards as outlines, for drawing them around the one being edited. They share its space. */
