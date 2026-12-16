@@ -326,6 +326,49 @@ function setMitreBev(p, key, i, b) {
     if (!Object.keys(bp.bev).length) delete bp.bev;
   }
 }
+/** a board doubled up (two layers glued face to face: twice as thick), or back to one. Its outer face stays where it
+ *  is, so the cabinet's outside doesn't change: the second layer goes inside. The outer face: the one its drivers fire
+ *  out of, else the one away from the cabinet's middle. p.dbl keeps its own thickness from before (0: the cabinet's) */
+function toggleDouble(id) {
+  const run = () => {
+    const p = design.panels.find((q) => q.id === id);
+    if (!p) return;
+    commit();
+    const T0 = p.t || design.t,
+      T1 = p.dbl != null ? p.dbl || design.t : 2 * T0;
+    if (p.dbl != null) {
+      if (p.dbl) p.t = p.dbl;
+      else delete p.t;
+      delete p.dbl;
+    } else {
+      p.dbl = p.t || 0;
+      p.t = T1;
+    }
+    const L = hyp(p.x2 - p.x1, p.y2 - p.y1) || 1,
+      nx = -(p.y2 - p.y1) / L,
+      ny = (p.x2 - p.x1) / L,
+      d = [...design.drivers, ...(design.tubes || [])].find((q) => q.mount && q.mount.pid === id && !q.twinOf);
+    let out;
+    if (d) out = Math.sign(d.nx * nx + d.ny * ny) || 1;
+    else {
+      const xs = design.panels.flatMap((q) => [q.x1, q.x2]),
+        ys = design.panels.flatMap((q) => [q.y1, q.y2]),
+        cx = (Math.min(...xs) + Math.max(...xs)) / 2,
+        cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+      out = Math.sign(((p.x1 + p.x2) / 2 - cx) * nx + ((p.y1 + p.y2) / 2 - cy) * ny) || 1;
+    }
+    // (the middle of the board moves in by half the change, the outer face kept)
+    const sh = -out * ((T1 - T0) / 2);
+    p.x1 = r1(p.x1 + nx * sh);
+    p.x2 = r1(p.x2 + nx * sh);
+    p.y1 = r1(p.y1 + ny * sh);
+    p.y2 = r1(p.y2 + ny * sh);
+    changed();
+  };
+  // (from a flat view's menu: on the model, once the view's boards have been written back)
+  if (VIEW) setTimeout(run, 0);
+  else run();
+}
 /** a driver's (t 'driver') or a round port's ('tube') right-click menu, selecting it */
 function partMenu(t, o, sx, sy, twin) {
   sel = [twin ? { t, id: o.id, twin: true } : { t, id: o.id }];
@@ -391,6 +434,11 @@ function openJointMenu(sx, sy) {
             changed();
           },
         ]);
+      }
+      if (h.id > 0) {
+        const M = VIEW ? VIEW.model : design,
+          mp = M.panels.find((q) => q.id === h.id);
+        if (mp) items.push([`${mp.dbl != null ? '● ' : '○ '}Double baffle`, () => toggleDouble(h.id)]);
       }
       items.push(['Delete board', () => deleteThis('panel', h.id)]);
       return (openActionMenu(names.get(h.id) || 'Board', items, sx, sy), true);
@@ -794,7 +842,7 @@ window.addEventListener('keydown', (e) => {
   }
   // the toolbar's buttons under the tools: H fit, J automatic air paths, K centre paths, L align (keys as
   // set).
-  const act = ['fit', 'autopath', 'center', 'align'].find((a) => keyOf(a) === k.toUpperCase());
+  const act = ['fit', 'autopath', 'center', 'align', 'feet'].find((a) => keyOf(a) && keyOf(a) === k.toUpperCase());
   if (act && !e.ctrlKey && !e.metaKey && !e.altKey) {
     const b = document.querySelector(`#tools [data-act=${act}]`);
     if (b) b.click();

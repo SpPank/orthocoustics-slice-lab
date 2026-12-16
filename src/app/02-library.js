@@ -219,6 +219,8 @@ const label = (s) => (s ? `${s.b} ${s.m}` : '—');
 const HORNS = (window.HORN_LIB || []).slice(),
   HORNMAP = new Map(HORNS.map((h) => [h.k, h]));
 const isCD = (s) => !!(s && (s.type === 'cd' || s.type === 'coax'));
+/** a passive radiator (spec.type 'pr'): a cone with no motor, never driven */
+const isPR = (s) => !!(s && s.type === 'pr');
 /** a coaxial compression driver (spec.type 'coax'): two units into one exit. The spec's own set is its midrange unit,
  *  spec.hf its high-frequency unit, spec.xo the crossover between them (a placed driver's d.xo overrides it) */
 const isCoax = (s) => !!(s && s.type === 'coax');

@@ -70,48 +70,26 @@ function npcBarHtml() {
   if (!n) return '';
   const c = npcClip(n);
   return `<div class="tunebar" data-bar="npc"><span class="tunettl bartitle">${esc(n.name || 'Mic')}</span>
-      <span class="note">${c ? `${esc(c.name)} · ${(c.frames.length / c.fps).toFixed(1)} s loop` : 'No clip loaded'}. ${micMode() === 'dance' ? 'NPC pickup is listening at its ears.' : 'Hidden until Pickup → NPC is picked in the Mic bar: then it shows and is heard through its ears.'}</span>
-      ${npcControlsHtml(n)}</div>`;
+      <span class="note">${c ? `${esc(c.name)} · ${(c.frames.length / c.fps).toFixed(1)} s loop` : 'No clip loaded'}. ${micMode() === 'dance' ? 'NPC pickup is listening at its ears.' : 'Hidden until Mic Type → NPC is picked in the Microphone panel: then it shows and is heard through its ears.'}</span>
+      ${npcPoseHtml(n)}${npcControlsBody(n)}</div>`;
 }
 /** an NPC's place: out from the back wall, off centre, which way it faces, and the clip playing or held */
-function npcControlsHtml(n) {
-  return (
-    `<span class="surf"><span>Pose</span><span class="micseg">${['dance', 'sit'].map((k) => `<button class="${(n.kind || 'dance') === k ? 'on' : ''}" data-nkind="${k}" ${k === 'sit' && !couchSeat() ? 'disabled title="Add a couch (+ Panel) first"' : ''}>${NPC_KINDS[k].label}</button>`).join('')}</span></span>` +
-    npcControlsBody(n)
-  );
+/** the Binaural Mic's pose switch (on the Mic Type line) */
+function npcPoseHtml(n) {
+  return `<span class="micseg npcpose">${['static', 'sit', 'dance'].map((k) => `<button class="${(n.kind || 'dance') === k ? 'on' : ''}" data-nkind="${k}">${NPC_KINDS[k].label}</button>`).join('')}</span>${
+    n.kind === 'static'
+      ? ''
+      : `<button id="npcPlay" title="Play or hold the clip">${npcPlay ? 'Pause' : 'Play'}</button>`
+  }`;
 }
+/** the Binaural Mic's own row: a dancer's Height (its place is the mic's, its pose and Play on the Mic Type line) */
 function npcControlsBody(n) {
-  const sz = room ? cabZ(subCab()) : 0,
-    zlo = room && room.sides ? -sz - room.Wr / 2 + 200 : -5000,
-    zhi = room && room.sides ? -sz + room.Wr / 2 - 200 : 5000;
-  const dhi = Math.max(6096, Math.ceil(room && room.L ? room.L + 1524 : 0), Math.ceil(+n.d || 0)),
-    fc = Math.round(+n.face || 0);
-  if (n.kind === 'sit') {
-    const seat = couchSeat();
-    return `<button id="npcPlay" title="Play or hold the clip">${npcPlay ? 'Pause' : 'Play'}</button>
-      ${
-        seat
-          ? `<span class="surf" title="Where along the couch it sits (from one end to the other, as the couch runs along its wall). Picking a place someone else is in swaps you."><span>Seat</span><span class="micseg">${Array.from(
-              { length: couchSeats(seat) },
-              (_, i) => {
-                const who = (proj.npcs || []).find((q) => q !== n && q.kind === 'sit' && seatOf(q, seat) === i);
-                return `<button class="${seatOf(n, seat) === i ? 'on' : ''}" data-nseat="${i}" ${who ? `title="${esc(who.name || 'Mic')} is here: swap"` : ''}>${i + 1}${who ? '·' : ''}</button>`;
-              },
-            ).join('')}</span></span>`
-          : ''
-      }
-      <span class="note">${seat ? `Seated on <b>${esc(seat.name)}</b>: it sits where the couch is and moves with it.` : 'No couch in the room: it stays where it was last seated.'}</span>`;
-  }
-  return `<button id="npcPlay" title="Play or hold the clip">${npcPlay ? 'Pause' : 'Play'}</button>
-      ${
-        room
-          ? `<div class="roomsl" title="Out from the back wall to the dancer's spot">${sliderRow('npcD', 'From back wall', +n.d || 0, 0, dhi, snapMode().step)}</div>
-      <div class="roomsl" title="Sideways from ${esc(subCab().name || 'the sub')}'s middle: + toward the right-hand wall as you face the speakers">${sliderRow('npcZ', 'Off centre', Math.max(zlo, Math.min(zhi, +n.z || 0)), Math.ceil(zlo), Math.floor(zhi), snapMode().step)}</div>
-      <div class="roomsl" title="Which way the dancer faces: 0 toward the speakers, + turned toward the right-hand wall, ±180 facing away"><div class="sl volmult"><label for="npcFace">Facing</label><div class="rw"><input type="range" id="npcFace" min="-180" max="180" step="1" value="${fc}"></div><span class="note" id="npcFaceV">${fc > 0 ? '+' : ''}${fc}°</span></div></div>`
-          : '<span class="note warn">Turn on the mic and its room (floor and back wall) to place the dancer.</span>'
-      }`;
+  // (sitting or dancing: its clip plays, Play / Pause on the Mic Type line; a dancer has its height in place of Y)
+  return n.kind === 'dance'
+    ? `<div class="roomsl" title="The dancer's height, 4 to 7 ft: the model is scaled to it (its ears go up and down with it)">${sliderRow('npcHt', 'Height', npcHeight(n), NPC_HT[0], NPC_HT[1], snapMode().step)}</div>`
+    : '';
 }
-/** Dancing sim in the Mic bar: the NPCs' controls in place of the mic's position (a chooser when there are several) */
+/** the Binaural Mic's NPC (one) */
 let micNpcI = 0;
 const micNpc = () => {
   const L = proj.npcs || [];
@@ -129,27 +107,16 @@ function micAddNpc() {
   refreshLegend();
   draw();
 }
-/** the NPC pickup's + (another, up to NPC_MAX) and × (the one shown) */
+/** the NPC pickup's +, only while there is none (one Binaural Mic: it can't be removed, only another Mic Type picked) */
 function npcAddDel() {
   const L = proj.npcs || [];
-  return `<span class="row npcad">${L.length < NPC_MAX ? '<button id="mnpcAdd" title="Add an NPC: a person with a mic at each ear">+</button>' : ''}${L.length ? `<button id="mnpcDel" title="Remove ${esc((micNpc() || {}).name || 'this NPC')}">×</button>` : ''}</span>`;
-}
-function micNpcHtml() {
-  const L = proj.npcs || [],
-    n = micNpc();
-  if (!n) return '';
-  return `${npcAddDel()}${L.length > 1 ? `<span class="surf"><span>NPC</span><span class="micseg npcseg">${L.map((q, i) => `<button class="${i === micNpcI ? 'on' : ''}" style="${i === micNpcI ? `background:${npcCol(q)};color:#fff` : `color:${npcCol(q)}`}" data-mnpc="${i}" title="${q.kind === 'sit' ? 'Sitting' : 'Dancing'}${q.hidden ? ' (hidden)' : ''}">${esc(q.name || 'Mic')}</button>`).join('')}</span></span>` : `<span class="note"><b>${esc(n.name || 'Mic')}</b> · ${n.kind === 'sit' ? 'sitting' : 'dancing'}</span>`}
-      ${npcControlsHtml(n)}`;
+  return L.length
+    ? ''
+    : '<span class="row npcad"><button id="mnpcAdd" title="Add the NPC: a head with a mic at each ear">+</button></span>';
 }
 function bindNpcBar(n) {
   n = n || npcSel();
   if (!n) return;
-  document.querySelectorAll('#sideScroll [data-mnpc]').forEach((b) => {
-    b.onclick = () => {
-      micNpcI = +b.dataset.mnpc;
-      refreshLegend();
-    };
-  });
   document.querySelectorAll('#sideScroll [data-nkind]').forEach((b) => {
     b.onclick = () => setNpcKind(n, b.dataset.nkind);
   });
@@ -188,13 +155,24 @@ function bindNpcBar(n) {
   for (const [id, key] of [
     ['npcD', 'd'],
     ['npcZ', 'z'],
+    ['npcHt', 'height'],
   ]) {
     const r = $(id),
       t = $(id + '_t');
     if (!r) continue;
+    // (the height: ft'in" or metres, as the room's sizes)
+    const show = (v) => (key === 'height' ? roomLen(v, 2) : toU(v)),
+      parse = (v) => (key === 'height' ? parseRoomLen(v) : parseL(v));
+    if (t && key === 'height') {
+      delete t.dataset.len;
+      t.dataset.ftin = 1;
+      t.value = show(+r.value);
+      const u = t.parentElement.querySelector('.u');
+      if (u) u.textContent = isIn() ? '' : 'm';
+    }
     r.oninput = () => {
       n[key] = +r.value;
-      if (t) t.value = toU(+r.value);
+      if (t) t.value = show(+r.value);
       draw();
     };
     r.onchange = () => {
@@ -205,9 +183,9 @@ function bindNpcBar(n) {
     };
     if (t)
       t.onchange = () => {
-        const v = parseL(t.value);
+        const v = parse(t.value);
         if (isFinite(v)) {
-          n[key] = v;
+          n[key] = key === 'height' ? clamp(v, NPC_HT[0], NPC_HT[1]) : v;
           r.value = v;
           saveProject();
           draw();
@@ -265,6 +243,7 @@ function configDriversHtml() {
             )
             .join('')}</select></label>
         </div>
+        ${isPR(s) ? `<div class="grid2"><label title="Mass glued to its cone: it tunes lower">Added mass (g) ${numIn('cAddM' + d.id, d.addM || 0)}</label></div>` : ''}
         ${b ? sliderRow('cPos' + d.id, 'Position', b.u, lo, hi, gridStep()) : ''}
         ${d.iso || (d.n || 1) > 1 ? wireHtml('cWire' + d.id) : ''}
         ${n === design.drivers.length - 1 && design.drivers.length > 1 && design.drivers.every((q) => q.key === d.key) ? wireHtml('dWire') : ''}
@@ -282,6 +261,15 @@ function bindConfigDrivers() {
       $('cMount' + id).onchange = (e) => setMount(d, e.target.value);
     }
     bindSlider('cPos' + id, (v) => setDriverPos(d, v));
+    if ($('cAddM' + id))
+      $('cAddM' + id).onchange = (e) => {
+        const g = parseFloat(e.target.value);
+        if (!(g >= 0)) return void refreshSide();
+        commit();
+        if (g > 0) d.addM = Math.min(5000, g);
+        else delete d.addM;
+        changed();
+      };
     if ($('cWire' + id)) {
       $('cWire' + id).value = d.wiring || 'parallel';
       $('cWire' + id).onchange = (e) => {
@@ -582,9 +570,12 @@ function stackBelow(d) {
 function sysSpan(d, raw) {
   const b = boxOf(d),
     y = +(placesOf(d, raw)[0] || {}).y || 0;
-  return b ? [b.y0 + y, b.y1 + y] : [y, y];
+  return b ? [b.y0 - feetH(d) + y, b.y1 + y] : [y, y]; // (its bottom: the feet's, when it stands on them)
 }
-/** Up: how far its bottom is above the top of the cabinet below (or the floor, the lowest one) */
+/** Z Position's sign: + forward, toward the listening side (the room's back wall is on side `room.side` of the
+ *  cabinets, in the side view's x) */
+const zSide = () => (typeof room !== 'undefined' && room && room.side) || 1;
+/** Y Position: how far its bottom (its feet's, with feet) is above the top of the cabinet below (or the floor) */
 function upOf(d, raw) {
   const b = stackBelow(d);
   return Math.round((sysSpan(d, raw)[0] - (b ? sysSpan(b, raw)[1] : 0)) * 100) / 100;
@@ -623,6 +614,23 @@ function respace(d, gap) {
     );
   S.forEach((q, k) => (q.z = zs[k]));
 }
+/** the widest gap a cabinet's copies can have, side by side, to fit the room's width with both side walls on (the
+ *  room width as set; Infinity with either wall off: the row moves off the one wall instead) */
+function copyGapMax(d) {
+  const mc = proj.mic,
+    P = placesOf(d, true);
+  if (!mc || !micOn() || !mc.left || !mc.right || P.length < 2) return Infinity;
+  const w = P.reduce((a, q) => a + 2 * copyHalf(d, +q.pan || 0), 0);
+  return Math.max(0, ((mc.roomW || 4876.8) - 50 - w) / (P.length - 1));
+}
+/** copies that no longer fit between the side walls (the room narrowed, a wall switched on): closed up to fit */
+function fitCopiesToRoom(list) {
+  for (const d of list) {
+    const g = copyGapOf(d),
+      gm = copyGapMax(d);
+    if (g != null && g > gm + 0.5) respace(d, gm);
+  }
+}
 /** the gap between a cabinet's copies, when they are evenly side by side (else null: moved apart one by one) */
 function copyGapOf(d) {
   const P = placesOf(d, true);
@@ -648,11 +656,15 @@ function simRowHtml(d, pk) {
     dz = (+E[k0].z || 0) - (+P[k0].z || 0),
     it = (l, v, u) => `<span>${l} ${v}${u}</span>`;
   return `<div class="posrow plsim" title="Where it is now, dragged or moved by the physics (the fields: where it starts). Set: start here">${[
-    it('Tilt', n2(tiltOf(d, k0)), '°'),
-    it('Up', toU(up), U),
-    pk == null ? (dz ? it('Off centre', toU((+d.off || 0) + dz), U) : '') : it('Across', toU(+E[pk].z || 0), U),
-    it('Back', toU(+E[k0].x || 0), U),
+    pk == null
+      ? dz
+        ? it('X', xPosStr(cabZ(d) + E.reduce((a, q) => a + (+q.z || 0), 0) / E.length), '')
+        : ''
+      : it('X', xPosStr(cabZ(d) + (+E[pk].z || 0)), ''),
+    it('Y', xPosStr(up), ''),
+    it('Z', xPosStr(-zSide() * (+E[k0].x || 0)), ''),
     it('Pan', n2(E[k0].pan), '°'),
+    it('Tilt', n2(tiltOf(d, k0)), '°'),
     rollOf(d, k0) ? it('Roll', n2(rollOf(d, k0)), '°') : '',
   ].join('')}</div>`;
 }
@@ -664,6 +676,9 @@ function copyRowHtml(d = design, all = false) {
     inch = unit() === 'in' ? 1 : unit() === 'cm' ? 2.5 : 25,
     f = (attr, v, len = true) =>
       `<input class="num" type="text" inputmode="decimal" ${len ? `data-len="1" data-step="${inch}"` : 'data-deg="1"'} ${attr} value="${v}" style="width:4.2em">`,
+    // (a distance: ft'in" in imperial, metres to 0.01 in metric, as X Position)
+    fl = (attr, mm) =>
+      `<input class="num" type="text" inputmode="decimal" data-ftin="1" ${attr} value="${mm == null ? '' : esc(xPosStr(mm))}" style="width:4.6em">${isIn() ? '' : '<span class="u">m</span>'}`,
     pend = d.pendingPlace,
     gap = copyGapOf(d),
     // (up, back and pan: the cabinet's, every copy's together; blank when its copies have been moved or turned apart)
@@ -676,56 +691,152 @@ function copyRowHtml(d = design, all = false) {
         : `<span${tip ? ` title="${tip}"` : ''}>${text}</span>`,
     Q = pk == null ? P : [P[pk]],
     same = (k, len = true) =>
-      Q.every((q) => (+q[k] || 0) === (+Q[0][k] || 0)) ? (len ? toU(+Q[0][k] || 0) : +(+Q[0][k] || 0).toFixed(2)) : '';
+      Q.every((q) => (+q[k] || 0) === (+Q[0][k] || 0)) ? (len ? toU(+Q[0][k] || 0) : +(+Q[0][k] || 0).toFixed(2)) : '',
+    sameMm = (k) => (Q.every((q) => (+q[k] || 0) === (+Q[0][k] || 0)) ? +Q[0][k] || 0 : null);
   return `<div class="posrow plrow">
       ${
         !all && multiPicks()
-          ? `<span class="pln" title="Several picked (Shift or Ctrl + click): these settings change every one of them. Up, Back and Across move them together; a mirrored one turns the other way">${multiPicks().length} picked</span>`
+          ? `<span class="pln" title="Several picked (Shift or Ctrl + click): these settings change every one of them. X, Y and Z Position move them together; a mirrored one turns the other way">${multiPicks().length} picked</span>`
           : pk == null
             ? ''
-            : `<span class="pln" title="This copy alone: pick the cabinet in the Outliner for every copy">Copy ${pk + 1}</span>`
+            : `<span class="pln" title="Copy ${pk + 1} alone: pick the cabinet in the Outliner for every copy">${pk + 1}</span>`
       }
       ${
         all
           ? ''
-          : `${lab('tilt', 'Tilt', '+ raises the front')}<input class="num" id="cabTilt" data-deg="1" type="text" inputmode="decimal" placeholder="mixed" value="${(() => {
-              const ts = (pk == null ? P.map((_, k) => k) : [pk]).map((k) => tiltOf(d, k, true));
-              return ts.every((v) => v === ts[0]) ? +ts[0].toFixed(2) : '';
-            })()}" style="width:3.6em"><span class="u">°</span>`
-      }
-      ${
-        all
-          ? ''
-          : `${lab(
+          : `${lab('z', 'X', "X Position: across the room from its centre (+ toward the right-hand wall as you face the speakers from the mic); several picked: their average. Stops at the side walls and at the cabinet's other copies")}<input class="num" type="text" data-ftin="1" id="cabXPos" value="${esc(xPosStr(xPosAvg(xPosItems(d, pk))))}" style="width:4.6em">${isIn() ? '' : '<span class="u">m</span>'}${lab(
               'y',
-              'Up',
+              'Y',
               (() => {
                 const b = stackBelow(d);
-                return b ? `Above the top of ${esc(b.name || 'the cabinet below')}` : 'Above the floor';
+                return `Y Position: its bottom (its feet's, with feet) above ${b ? `the top of ${esc(b.name || 'the cabinet below')}` : 'the floor'}`;
               })(),
-            )}${f('data-cab="y" placeholder="mixed"', toU(upOf(d, true) + (pk == null ? 0 : (+P[pk].y || 0) - (+P[0].y || 0))))}<span class="u">${U}</span>${pk == null ? '' : `${lab('z', 'Across', "Across the room, from the cabinet's own spot")}${f('data-cab="z"', toU(+P[pk].z || 0))}<span class="u">${U}</span>`}${lab('x', 'Back')}${f('data-cab="x" placeholder="mixed"', same('x'))}<span class="u">${U}</span>${lab('pan', 'Pan')}${f('data-cab="pan" placeholder="mixed"', same('pan', false), false)}<span class="u">°</span>${
+            )}${fl('data-cab="y" placeholder="mixed"', upOf(d, true) + (pk == null ? 0 : (+P[pk].y || 0) - (+P[0].y || 0)))}${lab('x', 'Z', 'Z Position: + forward, toward the listening side; − back, toward the back wall')}${fl(
+              'data-cab="zf" placeholder="mixed"',
+              (() => {
+                const m = sameMm('x');
+                return m == null ? null : -zSide() * m;
+              })(),
+            )}${lab('pan', 'Pan')}${f('data-cab="pan" placeholder="mixed"', same('pan', false), false)}<span class="u">°</span>${lab('tilt', 'Tilt', '+ raises the front')}<input class="num" id="cabTilt" data-deg="1" type="text" inputmode="decimal" placeholder="mixed" value="${(() => {
+              const ts = (pk == null ? P.map((_, k) => k) : [pk]).map((k) => tiltOf(d, k, true));
+              return ts.every((v) => v === ts[0]) ? +ts[0].toFixed(2) : '';
+            })()}" style="width:3.6em"><span class="u">°</span>${
               // (Reset: upright and straight on again, and where the physics had left it dropped)
-              `<button data-plreset="1" title="Every cabinet: tilt, pan and roll back to 0, and where it was dragged or the physics moved it dropped">Reset</button><button data-plset="1" title="Every cabinet: where it was dragged or the physics moved it (red) made its starting place">Set</button>`
+              `<button data-plreset="1" title="Every cabinet back where Set last left it (X, Y, Z, pan, tilt and roll), where it was dragged or the physics moved it dropped; never Set: tilt, pan and roll back to 0">Reset</button><button data-plset="1" title="Every cabinet: where it is now (dragged or moved by the physics, red, included) made its starting place, the one Reset goes back to">Set</button>`
             }`
       }
     </div>${all ? '' : simRowHtml(d, pk)}
+    ${pend ? '' : `<div class="posrow"><button data-pladd="1" title="Add a copy beside it: shown as a wireframe until OK">+ Copy</button></div>`}
     ${
       pend
-        ? `<div class="posrow plrow"><span class="pln">New</span>${
-            pend.mirror
-              ? `<span title="The other side of the room's centre line, as far off it and turned the other way">Mirrored</span>`
-              : `<span title="The gap between the copies, side by side">Across</span>${f('data-pngap="1" data-min="0"', toU(+pend.gap || 0))}<span class="u">${U}</span>`
-          }<span title="${all ? "The new stack's pan: always the opposite of the others'" : "The new one's pan: always the opposite of the others'"}">Pan</span>${f('data-pnpan="1"', +(-(+(P[0] || {}).pan || 0)).toFixed(2), false)}<span class="u">°</span><button class="primary" data-plok="1">OK</button><button data-plcancel="1">Cancel</button></div>`
+        ? pend.multi
+          ? `<div class="posrow plrow"><span class="pln">New ${pend.multi.length}</span><span title="The gap between the copies, side by side">Across</span>${fl('data-pngap="1"', +pend.gap || 0)}<button class="primary" data-plok="1">OK</button><button data-plcancel="1">Cancel</button></div>`
+          : `<div class="posrow plrow"><span class="pln">New</span>${
+              pend.mirror
+                ? `<span title="The other side of the room's centre line, as far off it and turned the other way">Mirrored</span>`
+                : `<span title="The gap between the copies, side by side">Across</span>${fl('data-pngap="1"', +pend.gap || 0)}`
+            }<span title="${all ? "The new stack's pan: always the opposite of the others'" : "The new one's pan: always the opposite of the others'"}">Pan</span>${f('data-pnpan="1"', +(-(+(P[0] || {}).pan || 0)).toFixed(2), false)}<span class="u">°</span><button class="primary" data-plok="1">OK</button><button data-plcancel="1">Cancel</button></div>`
         : `${
             all || P.length < 2
               ? ''
-              : `<div class="posrow plrow"><span>${P.length} copies</span><span title="The gap between the copies, side by side">Across</span>${f('data-plgap="1" data-min="0" placeholder="mixed"', gap == null ? '' : toU(gap))}<span class="u">${U}</span>${P.map((q, k) => `<button class="plx" data-plx="${k}" title="Remove copy ${k + 1}">${k + 1} ×</button>`).join('')}</div>`
-          }<div class="posrow"><button data-pladd="1" title="Add a copy beside it: shown as a wireframe until OK">+ Copy</button></div>${
-            all
-              ? ''
-              : `<div class="posrow"><label title="Ground stack: it falls, tips or slides when it isn't held up flat (the physics); Fly: it hangs where it is put">Installation <select data-install="1"><option value="ground"${d.install === 'fly' ? '' : ' selected'}>Ground stack</option><option value="fly"${d.install === 'fly' ? ' selected' : ''}>Fly</option></select></label></div>`
+              : `<div class="posrow plrow"><span>${P.length} copies</span><span title="The gap between the copies, side by side">Across</span>${fl('data-plgap="1" placeholder="mixed"', gap)}</div>`
           }`
     }`;
+}
+/** Installation: ground stack or fly */
+function installHtml(d) {
+  return `<div class="posrow"><label title="Ground stack: it falls, tips or slides when it isn't held up flat (the physics); Fly: it hangs where it is put">Installation <select data-install="1"><option value="ground"${d.install === 'fly' ? '' : ' selected'}>Ground stack</option><option value="fly"${d.install === 'fly' ? ' selected' : ''}>Fly</option></select></label></div>`;
+}
+/** Z All: how far forward of the back wall the cabinet's back is (its copies' depth, on average) */
+function zAllOf(d) {
+  const b = boxOf(d),
+    sd = (room && room.side) || 1,
+    P = placesOf(d, true);
+  if (!b || !room) return 0;
+  const ax = P.reduce((a, q) => a + (+q.x || 0), 0) / Math.max(1, P.length);
+  return Math.round(sd * (room.xw - ((sd > 0 ? b.x1 : b.x0) + ax)) * 100) / 100;
+}
+/** the middle of a cabinet's copies across, from its own spot (X All shows and moves that: where they are) */
+const rowMid = (d) => {
+  const P = placesOf(d, true);
+  return P.reduce((a, q) => a + (+q.z || 0), 0) / Math.max(1, P.length);
+};
+/** the cabinets the All sliders move: this one, and every other one picked with it */
+const allCabs = () => [...new Set([design, ...(multiPicks() || []).map((t) => t.d)])];
+/** the Position panel's sliders below the copies: X All (with Center), Z All, Installation, Y All */
+function allPosHtml2() {
+  const Wr = room ? room.Wr : (proj.mic && proj.mic.roomW) || 4876.8,
+    [lo, hi] = cabZRange(design, Wr),
+    b = offBase(design) - rowMid(design), // (X All: the copies' middle across the room)
+    bx = boxOf(design),
+    dep = bx ? bx.x1 - bx.x0 : 600,
+    ht = bx ? bx.y1 - bx.y0 + feetH(design) : 600,
+    zhi = Math.max(3048, Math.ceil(((room && room.Lr) || 6096) - dep), Math.ceil(zAllOf(design))),
+    yhi = Math.max(1219, Math.ceil(((room && room.H) || 3657.6) - ht), Math.ceil(upOf(design, true)));
+  const btn = (row, html) =>
+    row.replace('<div class="sl">', '<div class="sl withbtn">').replace(/<\/div>$/, html + '</div>');
+  return `<div class="roomsl" title="X All: the middle of the cabinet's copies across the room from its centre (every copy moves with it; several picked, every one)">${btn(sliderRow('posOff', 'X All', cabZ(design) - b, Math.ceil(lo - b), Math.floor(hi - b), snapMode().step), '<button id="posCenter" title="Across the middle of the room">Center</button>')}</div>
+    <div class="roomsl" title="Z All: the cabinet's back forward of the back wall (0: touching it; every copy with it)">${sliderRow('posZAll', 'Z All', zAllOf(design), 0, zhi, snapMode().step)}</div>
+    ${installHtml(design)}
+    <div class="roomsl" title="Y All: the cabinet's bottom (its feet's, with feet) above the floor or the cabinet below (every copy with it)">${sliderRow('posYAll', 'Y All', upOf(design, true), 0, yhi, snapMode().step)}</div>`;
+}
+/** X Position as typed and shown: ft'in" in imperial, metres to 0.01 in metric */
+const xPosStr = (mm) => roomLen(mm, 2);
+/** the copies X Position moves: [{d, k}]: every one picked (a copy picked on its own, else every copy of its cabinet),
+ *  or this cabinet's picked copy, or every copy of it */
+function xPosItems(d, pk) {
+  const M = multiPicks(),
+    all = (c) => placesOf(c, true).map((_, k) => ({ d: c, k }));
+  if (M) {
+    // (each copy once, however it was picked)
+    const seen = new Set();
+    return M.flatMap((t) => (t.place != null && copiesOf(t.d) > 1 ? [{ d: t.d, k: t.place }] : all(t.d))).filter(
+      (t) => {
+        const key = proj.cabs.indexOf(t.d) + ':' + (t.d === design ? 'a' : '') + t.k;
+        return !seen.has(key) && seen.add(key);
+      },
+    );
+  }
+  return pk != null ? [{ d, k: pk }] : all(d);
+}
+/** a copy's place across the room from its centre (mm, + toward the right-hand wall facing the speakers) */
+const xPosOf = (d, k) => cabZ(d) + (+(placesOf(d, true)[k] || {}).z || 0);
+const xPosAvg = (items) => items.reduce((a, t) => a + xPosOf(t.d, t.k), 0) / Math.max(1, items.length);
+/** X Position: move these copies across the room by dz, as far as the side walls (when on) and the cabinets' other
+ *  copies (not moved with them) let them: never through a wall or another copy */
+function xPosMove(items, dz) {
+  let lo = -Infinity,
+    hi = Infinity;
+  const moving = new Set(items.map((t) => t.d)),
+    picked = (d, k) => items.some((t) => t.d === d && t.k === k);
+  for (const t of items) {
+    const P = placesOf(t.d, true),
+      q = P[t.k] || {},
+      h = copyHalf(t.d, +q.pan || 0),
+      x = xPosOf(t.d, t.k);
+    if (room && room.left) lo = Math.max(lo, -room.Wr / 2 + h - x);
+    if (room && room.right) hi = Math.min(hi, room.Wr / 2 - h - x);
+    const bb = boardsBox(t.d),
+      H = bb ? bb.y1 - bb.y0 + (t.d.t || 18) : 0; // (a copy stacked above or below this one isn't in its way)
+    P.forEach((o, j) => {
+      if (j === t.k || picked(t.d, j)) return;
+      if (H && Math.abs((+o.y || 0) - (+q.y || 0)) >= H - 1) return;
+      const gap = h + copyHalf(t.d, +o.pan || 0),
+        dzj = (+o.z || 0) - (+q.z || 0); // (the other copy, from this one)
+      if (dzj >= 0) hi = Math.min(hi, dzj - gap);
+      else lo = Math.max(lo, dzj + gap);
+    });
+  }
+  if (lo > hi) return; // (no room to move: already against something on both sides)
+  dz = Math.max(lo, Math.min(hi, dz));
+  const r2 = (v) => Math.round(v * 100) / 100;
+  for (const d of moving) {
+    const P = ownPlaces(d),
+      ks = items.filter((t) => t.d === d).map((t) => t.k);
+    if (ks.length === P.length)
+      d.off = r2(cabZ(d) + dz); // (the whole row: its own spot moves)
+    else for (const k of ks) P[k].z = r2((+P[k].z || 0) + dz);
+  }
 }
 /** several cabinets or copies picked (System mode): [{d, i, place}] the panel's first, else null (one, or the System
  *  tab's every cabinet) */
@@ -777,7 +888,11 @@ function multiPlace(M, key, v) {
 }
 function bindCopyRow(root = document.getElementById('cabInsp'), all = false) {
   if (!root) return;
-  const cabs = () => (all ? [design, ...proj.cabs.filter((c, i) => c && i !== proj.active)] : [design]),
+  // (the cabinets + Copy and its New row act on: every one in the System tab; else every one picked, or this one)
+  const cabs = () =>
+      all
+        ? [design, ...proj.cabs.filter((c, i) => c && i !== proj.active)]
+        : [...new Set([design, ...(multiPicks() || []).map((t) => t.d)])],
     done = () => {
       saveProject();
       changed();
@@ -789,6 +904,14 @@ function bindCopyRow(root = document.getElementById('cabInsp'), all = false) {
       all ? Math.max(...cabs().map((d) => 2 * copyHalf(d, +(placesOf(d, true)[0] || {}).pan || 0))) : 0,
     // (a new copy, not yet added: where it would go, beside the row, gap from the last one)
     pendAt = (d, gap) => {
+      // (several copies of it picked: a new copy of each, past the last one)
+      const M = multiPicks(),
+        ks = all ? [] : [...new Set((M || []).filter((t) => t.d === d && t.place != null).map((t) => t.place))];
+      if (ks.length > 1) {
+        const P = placesOf(d, true);
+        d.pendingPlace = { multi: ks.sort((a, b) => a - b).map((k) => ({ ...P[k] })), gap };
+        return;
+      }
       const P = placesOf(d, true),
         q0 = P[0] || {},
         right = Math.max(...P.map((q) => +q.z || 0));
@@ -861,11 +984,26 @@ function bindCopyRow(root = document.getElementById('cabInsp'), all = false) {
       done();
     };
   });
+  // X Position: across the room from its centre; several picked, their average (every one moved by as much)
+  const xp = root.querySelector('#cabXPos');
+  if (xp)
+    xp.onchange = () => {
+      const v = parseRoomLen(xp.value);
+      if (!isFinite(v)) return refreshSide();
+      const items = xPosItems(design, pickedPlace(design));
+      if (!items.length) return refreshSide();
+      commit();
+      xPosMove(items, v - xPosAvg(items));
+      done();
+    };
   // the cabinet's up, back and pan: every copy's
   root.querySelectorAll('[data-cab]').forEach((el) => {
     el.onchange = () => {
-      const key = el.dataset.cab,
-        v = key === 'pan' ? parseFloat(el.value) : parseL(el.value);
+      // (Z Position: forward; the place keeps x, back)
+      const zf = el.dataset.cab === 'zf',
+        key = zf ? 'x' : el.dataset.cab,
+        v0 = key === 'pan' ? parseFloat(el.value) : parseRoomLen(el.value), // (ft'in", or metres)
+        v = zf ? -zSide() * v0 : v0;
       if (!isFinite(v) || (key === 'pan' && Math.abs(v) > 180)) return refreshSide();
       commit();
       // (several picked: every one of them)
@@ -912,12 +1050,21 @@ function bindCopyRow(root = document.getElementById('cabInsp'), all = false) {
         if (!d) return;
         ownPlaces(d).forEach((q, k) => {
           delete q.sim;
-          q.pan = 0;
-          q.tilt = 0; // (0 of its own: not the cabinet's tilt, if that isn't 0)
-          delete q.roll;
+          const h = q.home;
+          if (h) {
+            // (back where Set left it)
+            for (const f of ['x', 'y', 'z', 'pan', 'tilt']) q[f] = +h[f] || 0;
+            if (h.roll) q.roll = h.roll;
+            else delete q.roll;
+          } else {
+            q.pan = 0;
+            q.tilt = 0; // (0 of its own: not the cabinet's tilt, if that isn't 0)
+            delete q.roll;
+          }
           if (physSettled) physSettled.delete(i + ':' + k);
         });
-        d.tilt = 0; // (the whole cabinet: its own tilt too)
+        if (d.homeOff != null) d.off = d.homeOff; // (X All as Set left it)
+        d.tilt = 0; // (the whole cabinet: its own tilt too; each copy's own is set above)
       });
       done();
     };
@@ -933,13 +1080,18 @@ function bindCopyRow(root = document.getElementById('cabInsp'), all = false) {
         ownPlaces(d).forEach((q, k) => {
           const sm = simOf(d, q);
           delete q.sim;
-          if (!sm) return;
-          for (const f of ['x', 'y', 'z', 'pan']) q[f] = +sm[f] || 0;
-          if (sm.tilt != null) q.tilt = sm.tilt;
-          if (sm.roll) q.roll = sm.roll;
-          else delete q.roll;
+          if (sm) {
+            for (const f of ['x', 'y', 'z', 'pan']) q[f] = +sm[f] || 0;
+            if (sm.tilt != null) q.tilt = sm.tilt;
+            if (sm.roll) q.roll = sm.roll;
+            else delete q.roll;
+          }
+          // (where Reset comes back to: this copy as it stands now, its tilt its own or the cabinet's)
+          q.home = { x: +q.x || 0, y: +q.y || 0, z: +q.z || 0, pan: +q.pan || 0, tilt: tiltOf(d, k, true) };
+          if (q.roll) q.home.roll = q.roll;
           if (physSettled) physSettled.set(i + ':' + k, JSON.stringify(placesOf(d)[k]));
         });
+        d.homeOff = +d.off || 0;
       });
       done();
     };
@@ -958,24 +1110,12 @@ function bindCopyRow(root = document.getElementById('cabInsp'), all = false) {
   const g = root.querySelector('[data-plgap]');
   if (g)
     g.onchange = () => {
-      const v = parseL(g.value);
+      const v = parseRoomLen(g.value);
       if (!(v >= 0)) return refreshSide();
       commit();
-      respace(design, v);
+      respace(design, Math.min(v, copyGapMax(design))); // (no wider than the room lets them, with its side walls on)
       done();
     };
-  root.querySelectorAll('[data-plx]').forEach((b) => {
-    b.onclick = () => {
-      commit();
-      const P = ownPlaces(design);
-      if (P.length < 2) return;
-      const gap = copyGapOf(design);
-      P.splice(+b.dataset.plx, 1);
-      delete design.selPlace;
-      if (gap != null) respace(design, gap);
-      done();
-    };
-  });
   // + Copy: a new copy beside the row, a wireframe until OK (in the System tab: one for every cabinet), as far
   // from the last as the copies are apart
   const add = root.querySelector('[data-pladd]');
@@ -989,7 +1129,7 @@ function bindCopyRow(root = document.getElementById('cabInsp'), all = false) {
   const pg = root.querySelector('[data-pngap]');
   if (pg)
     pg.onchange = () => {
-      const v = parseL(pg.value);
+      const v = parseRoomLen(pg.value);
       if (!(v >= 0)) return refreshSide();
       for (const d of cabs()) if (d.pendingPlace) pendAt(d, v);
       refreshSide();
@@ -1024,6 +1164,15 @@ function bindCopyRow(root = document.getElementById('cabInsp'), all = false) {
           pitch = +d.pendingPlace.pitch || 0;
         const pend = d.pendingPlace;
         delete d.pendingPlace;
+        if (pend.multi) {
+          // (one new copy of each picked, where they were shown: the row kept centred where it was)
+          const P = ownPlaces(d),
+            add = multiNew(d, pend),
+            sh = multiShift(P, add);
+          for (const q of P) q.z = Math.round(((+q.z || 0) + sh) * 100) / 100;
+          P.push(...add.map((q) => ({ ...q, z: Math.round((q.z + sh) * 100) / 100 })));
+          continue;
+        }
         if (pend.mirror) {
           // (the mirrored copy just where it was shown: the first one's height, depth and tilt, across and pan mirrored)
           const P = ownPlaces(d),
@@ -1136,7 +1285,7 @@ function posBarHtml() {
         appMode() === 'cabinet'
           ? '' // copies, tilt, pan and the spot across the room belong to a system or a room
           : `${copyRowHtml()}
-      <div class="roomsl">${sliderRow('posOff', 'Off centre', cabZ(design) - offBase(design), Math.ceil(lo - offBase(design)), Math.floor(hi - offBase(design)), snapMode().step)}</div><div class="note" id="posNote"></div>`
+      <div class="roomsl">${sliderRow('posOff', 'Off centre', cabZ(design) - offBase(design), Math.ceil(lo - offBase(design)), Math.floor(hi - offBase(design)), snapMode().step)}</div>`
       }</div></div>`; // (the width: the W slider under the Front and Top views)
 }
 function bindPosBar() {
@@ -1284,12 +1433,91 @@ function offBase(d) {
   return 0; // (the room's middle, for every cabinet: a stack centred in the room reads 0 all the way up)
 }
 /** off centre: this cabinet's own spot across the room. Re-solves the mic only (no undo step), like the room sliders */
+/** Z All and Y All (each cabinet moved by as much, every copy with it), and Center (X All to the room's middle) */
+function bindAllPos2() {
+  const r2 = (v) => Math.round(v * 100) / 100;
+  const sl = (id, get, set) => {
+    const r = $(id),
+      t = $(id + '_t');
+    if (!r) return;
+    if (t) {
+      delete t.dataset.len;
+      t.dataset.ftin = 1;
+      t.value = xPosStr(+r.value);
+      const u = t.parentElement.querySelector('.u');
+      if (u) u.textContent = isIn() ? '' : 'm';
+    }
+    const to = (v) => {
+      const dv = Math.max(+r.min, v) - get(design);
+      for (const d of allCabs()) set(d, dv);
+      roomUpdate();
+    };
+    r.onpointerdown = () => {
+      commit();
+      roomHold = true;
+    };
+    r.oninput = () => {
+      to(+r.value);
+      if (t) t.value = xPosStr(+r.value);
+      micLive();
+    };
+    r.onchange = () => {
+      roomHold = false;
+      simulate();
+      saveProject();
+      refreshSide();
+    };
+    if (t)
+      t.onchange = () => {
+        const v = parseRoomLen(t.value);
+        if (isFinite(v)) {
+          commit();
+          to(v);
+        }
+        simulate();
+        saveProject();
+        refreshSide();
+        draw();
+      };
+  };
+  // (Z All: forward of the back wall; the place's x runs toward the wall on the room's side)
+  sl('posZAll', zAllOf, (d, dv) => {
+    const sd = (room && room.side) || 1;
+    for (const q of ownPlaces(d)) q.x = r2((+q.x || 0) - sd * dv);
+  });
+  sl(
+    'posYAll',
+    (d) => upOf(d, true),
+    (d, dv) => {
+      for (const q of ownPlaces(d)) q.y = r2((+q.y || 0) + dv);
+    },
+  );
+  const c = $('posCenter');
+  if (c)
+    c.onclick = () => {
+      commit();
+      const dv = 0 - (cabZ(design) + rowMid(design)); // (the copies' middle to the room's centre)
+      for (const d of allCabs()) d.off = r2(cabZ(d) + dv);
+      roomUpdate();
+      simulate();
+      saveProject();
+      refreshSide();
+      draw();
+    };
+}
 function bindPosOff() {
   const r = $('posOff'),
     t = $('posOff_t');
   if (!r) return;
-  if (t) t.dataset.step = unit() === 'in' ? 1 : unit() === 'cm' ? 2.5 : 25; // (dragged: an inch at a time)
-  const base = offBase(design),
+  // (ft'in" in imperial, metres to 0.01 in metric, as X Position)
+  if (t) {
+    delete t.dataset.len;
+    t.dataset.ftin = 1; // (ft'in" or metres: the middle button moves it an inch or a centimetre at a time)
+    t.value = xPosStr(+r.value);
+    const u = t.parentElement.querySelector('.u');
+    if (u) u.textContent = isIn() ? '' : 'm';
+  }
+  const base = offBase(design) - rowMid(design), // (X All: the copies' middle, not the cabinet's own spot)
     setv = (v) => {
       const nv = Math.round((v + base) * 100) / 100,
         dv = nv - (+design.off || 0);
@@ -1298,7 +1526,6 @@ function bindPosOff() {
         if (d !== design) d.off = Math.round(((+d.off || 0) + dv) * 100) / 100;
       design.off = nv;
       roomUpdate();
-      posNote();
     };
   r.onpointerdown = () => {
     commit(); // (an undo step for the move)
@@ -1310,7 +1537,7 @@ function bindPosOff() {
   };
   r.oninput = () => {
     setv(+r.value);
-    if (t) t.value = toU(+r.value);
+    if (t) t.value = xPosStr(+r.value);
     micLive();
   };
   r.onchange = () => {
@@ -1320,7 +1547,7 @@ function bindPosOff() {
   };
   if (t)
     t.onchange = () => {
-      const v = parseL(t.value);
+      const v = parseRoomLen(t.value);
       if (isFinite(v)) {
         commit();
         setv(v);
@@ -1330,14 +1557,6 @@ function bindPosOff() {
       saveProject();
       draw();
     };
-  posNote();
-}
-function posNote() {
-  const el = $('posNote');
-  if (!el) return;
-  const z = cabZ(design),
-    sides = room && room.sides;
-  el.innerHTML = `${Math.abs(z) < 1 ? 'Centred' : sides ? `${fmtL(room.Wr / 2 - z)} to the right wall, ${fmtL(room.Wr / 2 + z)} to the left` : `${fmtL(Math.abs(z))} ${z > 0 ? 'right' : 'left'} of centre`}.`;
 }
 /** the line under the width slider: what the width is doing to the air path, and how far the response has moved */
 function widthNote() {
@@ -1425,7 +1644,9 @@ function allPosHtml() {
     [lo, hi] = cabZRange(design, Wr);
   return `<div class="tunebar posbar" data-bar="pos"><span class="tunettl">Position</span>
       <div class="possec"><div class="poshead">All cabinets</div>${copyRowHtml(design, true)}
-      <div class="roomsl">${sliderRow('sysOff', 'Off centre', cabZ(design), Math.ceil(lo), Math.floor(hi), snapMode().step)}</div></div></div>`;
+      <div class="roomsl">${sliderRow('sysOff', 'Off centre', cabZ(design), Math.ceil(lo), Math.floor(hi), snapMode().step)}</div>${
+        micOn() ? backGapHtml() + radSpaceNote() : '' // (where the room stands behind the stack, and whether the loading matches)
+      }</div></div>`;
 }
 function bindAllPos() {
   bindCopyRow($('sysInsp'), true);
@@ -1439,14 +1660,36 @@ function bindAllPos() {
   };
   const r = $('sysOff'),
     t = $('sysOff_t');
-  if (t) t.dataset.step = unit() === 'in' ? 1 : unit() === 'cm' ? 2.5 : 25; // (dragged: an inch at a time)
+  // (ft'in" or metres, as X Position)
+  if (t) {
+    delete t.dataset.len;
+    t.dataset.ftin = 1;
+    t.value = xPosStr(+r.value);
+    const u = t.parentElement.querySelector('.u');
+    if (u) u.textContent = isIn() ? '' : 'm';
+  }
   const set = (v) => {
     if (!isFinite(v)) return;
     all((d) => (d.off = v));
     roomUpdate();
   };
-  if (r) r.onchange = () => set(+r.value);
-  if (t) t.onchange = () => set(parseL(t.value));
+  if (r) {
+    r.oninput = () => t && (t.value = xPosStr(+r.value));
+    r.onchange = () => set(+r.value);
+  }
+  if (t) t.onchange = () => set(parseRoomLen(t.value));
+  // the back wall's gap behind the stack
+  const g = $('micGap');
+  if (g)
+    g.onchange = () => {
+      const v = parseRoomLen(g.value); // (feet and inches, or metres)
+      if (isFinite(v) && v >= 0) proj.mic.gap = v;
+      roomUpdate();
+      simulate();
+      saveProject();
+      refreshSide();
+      draw();
+    };
 }
 function objectInsp() {
   const el = $('insp');
@@ -1876,44 +2119,55 @@ function objectInsp() {
     const ts = HC.driverToTS(hrOf(d.key) || { Sd: 855, Mmd: 200, Cms: 1e-4, Rms: 5, Re: 5, Bl: 20 });
     const cd = isCD(s),
       hn = hornFor(d);
-    const fields = cd
+    const fields = isPR(s)
       ? [
-          ['Re', 'Ω'],
-          ['Le', 'mH'],
-          ['Bl', 'T·m'],
-          ['Sd', 'cm²'],
-          ['Mmd', 'g'],
-          ['Cms', 'm/N'],
-          ['Rms', 'N·s/m'],
-          ['Vtc', 'cm³ front chamber'],
-          ['Exit', 'mm'],
-          ['ExitL', 'mm exit length'],
-          ['Pe', 'W'],
-          ['Z', 'Ω nominal'],
-        ]
-      : [
+          // (a passive radiator: no motor, so none of the coil's figures)
           ['Fs', 'Hz'],
-          ['Vas', 'L'], // (Qts, worked out, is shown between these two)
-          ['Qes', ''],
+          ['Vas', 'L'],
           ['Qms', ''],
-          ['Re', 'Ω'],
-          ['Le', 'mH'],
           ['Sd', 'cm²'],
           ['Mms', 'g'],
-          ['Bl', 'T·m'],
           ['Xmax', 'mm'],
-          ['Xlim', 'mm'],
-          ['Pe', 'W'],
-          ['Z', 'Ω nominal'],
-        ];
+        ]
+      : cd
+        ? [
+            ['Re', 'Ω'],
+            ['Le', 'mH'],
+            ['Bl', 'T·m'],
+            ['Sd', 'cm²'],
+            ['Mmd', 'g'],
+            ['Cms', 'm/N'],
+            ['Rms', 'N·s/m'],
+            ['Vtc', 'cm³ front chamber'],
+            ['Exit', 'mm'],
+            ['ExitL', 'mm exit length'],
+            ['Pe', 'W'],
+            ['Z', 'Ω nominal'],
+          ]
+        : [
+            ['Fs', 'Hz'],
+            ['Vas', 'L'], // (Qts, worked out, is shown between these two)
+            ['Qes', ''],
+            ['Qms', ''],
+            ['Re', 'Ω'],
+            ['Le', 'mH'],
+            ['Sd', 'cm²'],
+            ['Mms', 'g'],
+            ['Bl', 'T·m'],
+            ['Xmax', 'mm'],
+            ['Xlim', 'mm'],
+            ['Pe', 'W'],
+            ['Z', 'Ω nominal'],
+          ];
     const hornInfo = hn
       ? `${hn.mouthW} × ${hn.mouthH} mm mouth, ${hn.L} mm ${hn.flare === 'con' ? 'conical' : 'exponential'} flare from a ${hn.throat} mm throat (cutoff ${Math.round(((Math.log((hn.mouthW * hn.mouthH) / ((Math.PI * hn.throat * hn.throat) / 4)) / (hn.L / 1000)) * HC.AIR.c) / (4 * Math.PI))} Hz), ${hn.covH}° × ${hn.covV}°${d.hrot ? ' turned on its side' : ''}. Cutout ${d.hrot ? hn.cutH + ' × ' + hn.cutW : hn.cutW + ' × ' + hn.cutH} mm.`
       : "No horn: the driver's exit opens straight onto the board's front face.";
     // (the driver's name heads its own page, not the tab)
     const cx = isCoax(s),
       xo = cx ? coaxXo(d, s) : null;
-    h += `<h3>${cx ? 'Coaxial driver' : cd ? 'Compression driver' : 'Driver'}</h3>
-        ${pnlOpen('drv', cx ? 'Coaxial driver' : cd ? 'Compression driver' : 'Driver')}
+    const kind = cx ? 'Coaxial driver' : cd ? 'Compression driver' : isPR(s) ? 'Passive radiator' : 'Driver';
+    h += `<h3>${kind}</h3>
+        ${pnlOpen('drv', kind)}
         <div class="drvtitle">${esc(drvModel(d.key))}${(() => {
           const w = drvWhich(d.id, one.twin);
           return w ? ` <span class="drvwhich" title="Which driver of the drawing this is">${w}</span>` : '';
@@ -2098,6 +2352,17 @@ function objectInsp() {
       };
     return;
   }
+  if (one && one.t === 'feet') {
+    // (the feet: 39-feet.js)
+    if (!feetOf(design)) {
+      sel = [];
+      return inspector();
+    }
+    h += feetInspHtml();
+    el.innerHTML = h;
+    bindFeetInsp();
+    return;
+  }
   if (one && (one.t === 'fill' || one.t === 'lining')) {
     const isFill = one.t === 'fill',
       arr = isFill ? design.fills || [] : design.linings || [],
@@ -2144,6 +2409,66 @@ function objectInsp() {
       return n >= 2 && n <= 200 ? { dens: n } : null;
     });
     $('fbDel').onclick = deleteSel; // (the selection is this fiberglass)
+    return;
+  }
+  // several fiberglass fills and linings (Shift-click): each setting set on all of them at once; one they don't all
+  // share shows blank
+  if (sel.length > 1 && sel.every((q) => q.t === 'fill' || q.t === 'lining')) {
+    const its = sel
+        .map((q) => (q.t === 'fill' ? design.fills || [] : design.linings || []).find((r) => r.id === q.id))
+        .filter(Boolean),
+      lins = its.filter((q) => (design.linings || []).includes(q)),
+      fills = its.filter((q) => !lins.includes(q)),
+      same = (arr, f) => (arr.length && arr.every((q) => f(q) === f(arr[0])) ? f(arr[0]) : '');
+    h += `<h3>${its.length} × fiberglass</h3>
+        <div class="grid2">
+          ${
+            lins.length
+              ? `<label>Thickness (${USUF[unit()].trim()}) ${numIn(
+                  'fbD',
+                  same(lins, (q) => toU(q.d)),
+                  'data-len="1"',
+                )}</label>`
+              : ''
+          }
+          ${
+            fills.length
+              ? `<label>Amount (%) ${numIn(
+                  'fbAmt',
+                  same(fills, (q) => Math.round((q.amt != null ? q.amt : 1) * 100)),
+                )}</label>`
+              : ''
+          }
+          <label>Density (kg/m³) ${numIn(
+            'fbKg',
+            same(its, (q) => fiberKg(q.dens)),
+          )}</label>
+        </div>
+        <div class="row"><button id="fbDel" title="Take them out (Del)">Delete</button></div>
+`;
+    el.innerHTML = h;
+    const upd = (arr, fn) => (e) => {
+      const v = fn(e.target.value);
+      if (v == null) return void inspector();
+      commit();
+      for (const q of arr) Object.assign(q, v);
+      changed();
+    };
+    if ($('fbD'))
+      $('fbD').onchange = upd(lins, (v) => {
+        const n = parseL(v);
+        return n > 0 ? { d: Math.min(300, n) } : null;
+      });
+    if ($('fbAmt'))
+      $('fbAmt').onchange = upd(fills, (v) => {
+        const n = parseFloat(v);
+        return n > 0 ? { amt: Math.min(100, n) / 100 } : null;
+      });
+    $('fbKg').onchange = upd(its, (v) => {
+      const n = parseFloat(v);
+      return n >= 2 && n <= 200 ? { dens: n } : null;
+    });
+    $('fbDel').onclick = deleteSel;
     return;
   }
   if (sel.length > 1) {
@@ -2196,28 +2521,12 @@ function cabinetInsp() {
       })()}`,
   );
   // System (System mode): this cabinet's own copies, tilt, pans and spot across the room
-  if (appMode() !== 'cabinet')
-    h += pnl(
-      'system',
-      'System',
-      `${copyRowHtml()}<div class="roomsl">${(() => {
-        const Wr = room ? room.Wr : (proj.mic && proj.mic.roomW) || 4876.8,
-          [lo, hi] = cabZRange(design, Wr);
-        const b = offBase(design);
-        return sliderRow(
-          'posOff',
-          'Off centre',
-          cabZ(design) - b,
-          Math.ceil(lo - b),
-          Math.floor(hi - b),
-          snapMode().step,
-        );
-      })()}</div><div class="note" id="posNote"></div>`,
-    );
+  if (appMode() !== 'cabinet') h += pnl('system', 'Position', `${copyRowHtml()}${allPosHtml2()}`);
   el.innerHTML = h;
   if (appMode() !== 'cabinet') {
     bindCopyRow();
     bindPosOff();
+    bindAllPos2();
   }
   $('dsMat').value = design.material;
   $('dsSpace').value = String(design.space);

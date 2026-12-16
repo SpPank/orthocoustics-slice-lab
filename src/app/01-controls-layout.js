@@ -45,6 +45,8 @@ if (!UI.dspOnByDefault) {
 }
 const RH = () => RH_OK && UI.controls === 'rhino';
 const saveUI = () => LS.set('shl.ui', JSON.stringify(UI));
+/** System mode's selection box: drawn with the right button (Preferences), else Shift + the left button (the default) */
+const boxByRight = () => UI.boxSel === 'right';
 const mods = { shift: false, ctrl: false, alt: false }; // modifier keys right now (Shift flips Ortho in Rhino mode)
 for (const ev of ['keydown', 'keyup', 'pointerdown', 'pointermove'])
   window.addEventListener(

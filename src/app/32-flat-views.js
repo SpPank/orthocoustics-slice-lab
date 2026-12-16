@@ -306,7 +306,8 @@ function taperPivot() {
   return { x: cb ? r1((cb.x0 + cb.x1) / 2) : 0, y: cb ? r1((cb.y0 + cb.y1) / 2) : 0 };
 }
 /** the side panels' angles moved to pivot about taperPivot(), the cabinet the same shape and place (W and taper.z
- *  taken up) */
+ *  taken up). A cabinet stands centred on W / 2 (its place across), so both faces keep where they are against that:
+ *  taper.z takes the faces' mean move, W their difference */
 function repivotTaper() {
   const T = design.taper;
   if (!T || !T.s || T.x == null) return;
@@ -318,10 +319,19 @@ function repivotTaper() {
     g1 = T.s[1] || [0, 0],
     z0 = (g0[0] || 0) * dx + (g0[1] || 0) * dy,
     z1 = (g1[0] || 0) * dx + (g1[1] || 0) * dy;
-  T.z = (T.z || 0) + z0;
+  T.z = (T.z || 0) + (z0 + z1) / 2;
   design.W += z1 - z0;
+  design.taperC = 1; // (centred by this rule: not one for centreTaper)
   T.x = P.x;
   T.y = P.y;
+}
+/** once per cabinet: angled side panels moved to a new pivot before that kept the cabinet centred (taper.z took
+ *  one face's move, not the mean), which slid the whole cabinet off its place across by taper.z. Put back centred on
+ *  its place at the pivot, its driver (d.taperC marks it done) */
+function centreTaper(d) {
+  if (!d || d.taperC) return;
+  d.taperC = 1;
+  if (d.taper && d.taper.z) d.taper.z = 0;
 }
 /** once per cabinet: side panel ends pulled past the boards by less than a board's thickness, left by angling a side
  *  panel before that stopped counting as a pull, taken back to the boards (d.sideExtV marks it done) */
@@ -336,6 +346,7 @@ function dropSlipPulls(d) {
 }
 /** a side panel's angle (k 0 or 1; ax 'x': seen from above, 'y': from the front), as the slope of its face */
 function setSideSlope(k, ax, g) {
+  design.taperC = 1; // (angled now: centred by repivotTaper's rule, not one for centreTaper)
   const T = design.taper || {};
   if (T.x == null) {
     // (about the biggest driver as it first angles, where the faces stay W apart)
@@ -490,6 +501,7 @@ function drawFlat() {
       rect(b, null, boardC(b.p).e);
     }
   drawSlats();
+  drawFeet(); // (under the bottom: 39-feet.js)
   // the air, as the side view colours it, over the boards seen flat (as the side view's air shows through its side
   // panels): each strip of its grid along the view's axis (columns from
   // above or below, rows from the front or back) in the colour of the air the slice cuts there, across the inside width
@@ -1201,6 +1213,7 @@ function viewDesign(fv) {
       panels.push({
         ...board(p.id, crossA(p, ax, z0), z0, crossA(p, ax, z1), z1, p.t || t, p.name, f0 ? t / 2 : 0, f1 ? t / 2 : 0),
         ...(p.fabric ? { fabric: true } : {}),
+        ...(p.dbl != null ? { dbl: p.dbl } : {}), // (a double baffle: its glue line drawn here too)
         _h0: Math.min(p[hid + 1], p[hid + 2]),
         _h1: Math.max(p[hid + 1], p[hid + 2]),
       });
@@ -1604,9 +1617,11 @@ function viewWriteBack(g) {
   // a board drawn here (Board or See-through wall tool), or duplicated: across the width it is a board of the model
   // there (a shelf from the front, an upright from above), reaching across the inside the way this view can't see;
   // any other way it can't be one. Where one is already, it goes 50 mm further along.
+  // (a box drawn where there is no cabinet yet: the whole cabinet)
+  if (g.box && !g.made.has('box') && !cabBounds()) viewFirstBox(g, ax);
   for (const q of g.vd.panels) {
     if (q.id < 0 || g.base.has(q.id) || g.made.has('panel' + q.id)) continue;
-    const A = viewInv(g.fv, q.x1, q.y1),
+    let A = viewInv(g.fv, q.x1, q.y1),
       B = viewInv(g.fv, q.x2, q.y2);
     if (Math.abs(B.a - A.a) > Math.abs(B.z - A.z)) {
       // along the view's axis: a slat, parallel to the side panels (once)
@@ -1614,7 +1629,18 @@ function viewWriteBack(g) {
       continue;
     }
     const other = ax === 'x' ? 'y' : 'x',
-      t = design.t;
+      t = design.t,
+      first = !cabBounds(),
+      drawn = hyp(B.a - A.a, B.z - A.z);
+    if (first) {
+      // the cabinet's first board: the cabinet is as wide as it was drawn (its width starts where the board does)
+      const z0 = Math.min(A.z, B.z);
+      design.W = Math.max(r1(Math.abs(B.z - A.z)), 2 * t);
+      A = { a: A.a, z: A.z - z0 };
+      B = { a: B.a, z: B.z - z0 };
+      viewShift(g.fv, -z0);
+      fitOthers();
+    }
     // (its place is where the drawn line crosses the middle of the width, as a turned board's is: a short brace
     // drawn near a side panel, turned, would otherwise land its turn's distance off)
     // (the middle of the width, or for a board stopped short of a side panel the middle of its own span: bFrame)
@@ -1634,9 +1660,12 @@ function viewWriteBack(g) {
             Math.max(p[ax + 1], p[ax + 2]) + t / 2 >= a,
         )
         .map((p) => p[other + 1]),
-      cb = cabBounds() || { x0: 0, x1: 0, y0: 0, y1: 0 }, // (no cabinet yet: nothing to reach across)
-      lo = at.length > 1 ? Math.min(...at) : cb[other + '0'] + t / 2,
-      hi = at.length > 1 ? Math.max(...at) : cb[other + '1'] - t / 2,
+      // (no cabinet yet: as far the way this view can't see as it is long; no boards the other way: as far as the
+      // boards that are here reach)
+      cb = cabBounds() || unseenSpan(other, drawn),
+      open = !design.panels.some((p) => viewCrossing(ax === 'x' ? 'Front' : 'Top', p)),
+      lo = at.length > 1 ? Math.min(...at) : cb[other + '0'] + (open ? 0 : t / 2),
+      hi = at.length > 1 ? Math.max(...at) : cb[other + '1'] - (open ? 0 : t / 2),
       np = {
         id: nid(),
         [ax + 1]: a,
@@ -1665,6 +1694,68 @@ function viewWriteBack(g) {
     g.made.set('panel' + q.id, np.id);
     sel = [{ t: 'panel', id: np.id }];
   }
+}
+/** how far a first board or box runs the way a flat view can't see, when no cabinet says: as far as it is long there
+ *  (len), up from the floor or about the middle of the depth: {x0, x1} or {y0, y1} */
+function unseenSpan(other, len) {
+  return other === 'y' ? { y0: 0, y1: r1(len) } : { x0: r1(-len / 2), x1: r1(len / 2) };
+}
+/** keep what was drawn in a flat view under the pointer when the model moves dz across the width (from below and
+ *  from the back the width runs the other way across the screen) */
+function viewShift(fv, dz) {
+  view.tx -= MX() * (fv === 'Bottom' || fv === 'Back' ? -1 : 1) * dz * view.k;
+}
+/** a cabinet's first boards, drawn in one view: the other views frame them (once this event is over) */
+function fitOthers() {
+  const here = PANE || VP_MAIN;
+  setTimeout(() => {
+    for (const v of ALL_VPS) {
+      if (v === here || !v.el.classList.contains('show')) continue;
+      if (is3d(v)) v.fresh = true;
+      else if (v === VP_MAIN) fit();
+      else withPane(v, () => fit());
+    }
+    draw();
+  }, 0);
+}
+/** the first box of an empty cabinet, drawn in a flat view (g.box: its outline on the view's boards): the whole
+ *  cabinet. The outline is its outside across the width and along the view's axis; the way this view can't see it
+ *  is as long as along the axis (square from the side: sized in another view, or by Outside height / depth) */
+function viewFirstBox(g, ax) {
+  const b = g.box,
+    t = design.t,
+    h = t / 2,
+    A = viewInv(g.fv, b.x0, b.y0),
+    B = viewInv(g.fv, b.x1, b.y1),
+    a0 = r1(Math.min(A.a, B.a)),
+    a1 = r1(Math.max(A.a, B.a)),
+    z0 = Math.min(A.z, B.z),
+    z1 = Math.max(A.z, B.z),
+    u = unseenSpan(ax === 'x' ? 'y' : 'x', a1 - a0),
+    [x0, y0, x1, y1] = ax === 'x' ? [a0, u.y0, a1, u.y1] : [u.x0, a0, u.x1, a1];
+  g.made.set('box', 1);
+  for (const id of b.ids) {
+    g.made.set('panel' + id, 0); // (the view's four boards: the cabinet's own below, not boards and slats)
+    g.made.set('slat' + id, 0);
+  }
+  design.W = r1(z1 - z0 - 2 * t);
+  delete design.taper;
+  delete design.sideExt;
+  design.views = {}; // (the view's own boards' joints: the box's below)
+  const ids = [
+    [x0, y0 + h, x1, y0 + h],
+    [x0, y1 - h, x1, y1 - h],
+    [x0 + h, y0 + t, x0 + h, y1 - t],
+    [x1 - h, y0 + t, x1 - h, y1 - t],
+  ].map(([c, d, e, f]) => {
+    const id = nid();
+    design.panels.push({ id, x1: c, y1: d, x2: e, y2: f });
+    return id;
+  });
+  boxRabbets(ids);
+  sel = [];
+  viewShift(g.fv, -t - z0);
+  fitOthers();
 }
 /** the drivers and round ports on the view's boards, what the side view's code did to them, back on the model's: one
  *  placed here goes on that board at the middle of its unseen side, where it is across the width; one moved along its
@@ -1850,17 +1941,20 @@ function flatFiber(fv, u, v) {
     at = (along, hid) => (ax === 'x' ? { x: along, y: hid } : { x: hid, y: along }),
     P0 = at(a, s),
     zn = untaperZ(P0.x, P0.y, z); // (across the straight model: between the side panels, angled or not)
-  // (on a side panel: line it)
-  if (zn < -1 || zn > design.W + 1) {
-    if (zn > -t - 14 / view.k && zn < design.W + t + 14 / view.k) return placeSideLining(zn > design.W / 2 ? 1 : 0);
+  const W = design.W,
+    near = 14 / view.k,
+    nearS = Math.min(near, W / 4); // (a side panel's face: as near as a board's, a narrow cabinet's middle left)
+  if (zn < -t - near || zn > W + t + near)
     return void flash('Click inside the cabinet, on a board or on a side panel.');
-  }
   // a board crossing the view under the click: a point just off its face, at the slice (or the nearest part of it)
   const p = design.panels
     .filter((q) => !q.arc && viewCrossing(fv, q))
     .map((q) => ({ q, d: Math.abs((q[ax + 1] + q[ax + 2]) / 2 - a) }))
-    .filter((o) => o.d < (o.q.t || t) / 2 + 14 / view.k)
+    .filter((o) => o.d < (o.q.t || t) / 2 + near)
     .sort((m, n) => m.d - n.d)[0];
+  // on a side panel, or just inside its face (as a board's face is lined): line it. Not on a board itself
+  if ((zn < nearS || zn > W - nearS) && !(p && p.d <= (p.q.t || t) / 2 && zn >= 0 && zn <= W))
+    return placeSideLining(zn > W / 2 ? 1 : 0);
   if (p) {
     const q = p.q,
       lo = Math.min(q[ax2 + 1], q[ax2 + 2]),
@@ -2675,18 +2769,21 @@ function hole3d(h) {
 /** a new slat from a line drawn along the view's axis ax (A, B: its ends, {a along the axis, z across}), as far the
  *  other way as the cabinet's inside reaches */
 function addSlat(ax, A, B) {
-  const cb = cabBounds() || { x0: 0, x1: 0, y0: 0, y1: 0 },
-    t = design.t,
+  const t = design.t,
     other = ax === 'x' ? 'y' : 'x',
     a0 = Math.min(A.a, B.a),
     a1 = Math.max(A.a, B.a),
+    box = cabBounds(),
+    // (no cabinet yet: as far the way this view can't see as it is long)
+    cb = box || unseenSpan(other, a1 - a0),
+    in0 = box ? t : 0,
     s = {
       id: nid(),
       z: r1(clamp((A.z + B.z) / 2, t / 2, design.W - t / 2)),
       [ax + '0']: r1(a0),
       [ax + '1']: r1(a1),
-      [other + '0']: r1(cb[other + '0'] + t),
-      [other + '1']: r1(cb[other + '1'] - t),
+      [other + '0']: r1(cb[other + '0'] + in0),
+      [other + '1']: r1(cb[other + '1'] - in0),
     };
   (design.slats || (design.slats = [])).push(s);
   sel = [{ t: 'slat', id: s.id }];

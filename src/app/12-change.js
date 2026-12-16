@@ -261,7 +261,7 @@ function floorCab(d) {
   const b = boxOf(d);
   if (!b) return false;
   // (and its middle, front to back, at 0)
-  const y0 = b.y0,
+  const y0 = b.y0 - feetH(d), // (on its feet, when it has them)
     x0 = Math.round(((b.x0 + b.x1) / 2) * 100) / 100;
   if (Math.abs(y0) < 0.05 && Math.abs(x0) < 0.05) return false;
   shiftDesign(d, -x0, -y0);
@@ -324,6 +324,9 @@ function changed() {
   try {
     carryFills(); // (a fill goes with its cabinet when that is moved)
   } catch (e) {}
+  try {
+    carryLinings(); // (an acoustic panel sized to the box goes with it when that is resized)
+  } catch (e) {}
   regenAutoPaths();
   const rs = sideRefreshes;
   analyse();
@@ -346,6 +349,9 @@ function liveChanged() {
     liveRaf = 0;
     syncArcsIn(design);
     syncDrivers();
+    try {
+      carryLinings(); // (live, as a size slides)
+    } catch (e) {}
     if (design.autoPaths && performance.now() - lastAuto > 180 && !(drag && drag.kind === 'vert')) regenAutoPaths();
     analyse();
     draw();

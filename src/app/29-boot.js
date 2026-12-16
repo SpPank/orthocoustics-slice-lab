@@ -21,6 +21,14 @@ $('preset').onchange = (e) => {
     setMode(proj.cabs.length > 1 ? 'system' : 'cabinet');
     return;
   }
+  // a whole project kept as a preset (data/presets/<key>.json with its cabinets, room and mic): opened as one
+  const kp = window.PRESET_DESIGNS && window.PRESET_DESIGNS[e.target.value];
+  if (kp && Array.isArray(kp.cabs)) {
+    e.target.value = '';
+    loadDesign(JSON.parse(JSON.stringify(kp))); // (its own undo step)
+    setMode(proj.cabs.length > 1 ? 'system' : 'cabinet');
+    return;
+  }
   commit();
   freshProject(makePreset(e.target.value)); // (the room, its panels, NPC mics and other cabinets go too)
   UI.mode = 'cabinet'; // one cabinet: Cabinet mode (set before the solve, so the room stays out of it)
@@ -98,6 +106,7 @@ try {
 }
 if (!proj.cabs.length) proj.cabs = [design];
 for (const c of proj.cabs) foldAcross(c); // (a one-copy cabinet's place across the room: all in its Off centre)
+for (const c of proj.cabs) centreTaper(c); // (an angled cabinet slid off its place by an older re-pivot: back on it)
 for (const c of proj.cabs) if (c && c.taper) withDesign(c, repivotTaper); // (angled side panels: about the driver)
 for (const c of proj.cabs) if (c) dropSlipPulls(c);
 if (!SNAPS[design.snap]) design.snap = design.units === 'in' ? 'in01' : 'mm';

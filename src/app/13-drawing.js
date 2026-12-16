@@ -188,8 +188,9 @@ function draw() {
       ctx.lineWidth = 1.5;
     };
     if (room.floor) {
-      const xa = room.side > 0 ? (isFinite(room.xf) ? room.xf : X0) : room.wall ? room.xw : X0,
-        xb = room.side > 0 ? (room.wall ? room.xw : X1) : isFinite(room.xf) ? room.xf : X1;
+      // (the floor runs on for ever, as the sound hears it: to the edges of the view, up to the back wall when it's on)
+      const xa = room.side > 0 ? X0 : room.wall ? room.xw : X0,
+        xb = room.side > 0 ? (room.wall ? room.xw : X1) : X1;
       const [ax, ay] = w2s(xa, room.yf),
         [bx, by] = w2s(xb, room.yf);
       ctx.beginPath();
@@ -204,8 +205,11 @@ function draw() {
     if (room.ceil) {
       const xa = room.side > 0 ? (isFinite(room.xf) ? room.xf : X0) : room.wall ? room.xw : X0,
         xb = room.side > 0 ? (room.wall ? room.xw : X1) : isFinite(room.xf) ? room.xf : X1;
-      const [ax, ay] = w2s(xa, room.yc),
-        [bx, by] = w2s(xb, room.yc);
+      // (a turned ceiling slopes up from the back wall: + rises toward the front)
+      const tc = Math.tan((((room.rot || {}).ceil || 0) * Math.PI) / 180),
+        yAt = (x) => room.yc + -(room.side || 1) * (x - room.xw) * tc;
+      const [ax, ay] = w2s(xa, yAt(xa)),
+        [bx, by] = w2s(xb, yAt(xb));
       ctx.beginPath();
       ctx.moveTo(ax, ay);
       ctx.lineTo(bx, by);
@@ -215,8 +219,8 @@ function draw() {
       ctx.textBaseline = 'bottom';
       ctx.fillText(`Ceiling · ${fmtL(room.H)} up`, Math.min(ax, bx) + 6, ay - 10);
     }
-    if (isFinite(room.xf)) {
-      // where the room ends: the furthest object (bounds only, not a wall yet)
+    if (isFinite(room.xf) && !room.front) {
+      // where the room ends: its length (no wall there)
       const [ax, ay] = w2s(room.xf, room.yf),
         [bx, by] = w2s(room.xf, room.yc);
       ctx.save();
@@ -233,13 +237,22 @@ function draw() {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = rgba(C.muted, 0.8);
-      ctx.fillText(`Room depth ${fmtL(room.L)} (to the furthest object)`, 0, 0);
+      ctx.fillText(`Room length ${fmtL(room.L)} (no front wall)`, 0, 0);
       ctx.restore();
     }
-    if (room.wall) {
-      const [ax, ay] = w2s(room.xw, room.floor ? room.yf : Y0),
-        [bx, by] = w2s(room.xw, room.ceil ? room.yc : Y1);
-      const out = w2s(room.xw + room.side * 10, 0)[0] - ax > 0 ? 8 : -8; // hatch on the far side
+    // the back wall, and the front wall (the room's length out from it), each hatched on its far side
+    for (const [on, xw, out0, name] of [
+      [room.wall, room.xw, room.side, 'Back wall'],
+      [room.front, room.xf, -room.side, `Front wall · room ${fmtL(room.Lr)} long`],
+    ]) {
+      if (!on) continue;
+      const [ax, ay] = w2s(xw, room.floor ? room.yf : Y0),
+        [bx, by] = w2s(
+          xw,
+          room.yc +
+            (name === 'Back wall' ? 0 : (room.Lr || 0) * Math.tan((((room.rot || {}).ceil || 0) * Math.PI) / 180)),
+        ); // (up to the room height, the ceiling's slope included, with or without the ceiling)
+      const out = w2s(xw + out0 * 10, 0)[0] - ax > 0 ? 8 : -8; // hatch on the far side
       ctx.beginPath();
       ctx.moveTo(ax, ay);
       ctx.lineTo(bx, by);
@@ -250,7 +263,7 @@ function draw() {
       ctx.rotate(-Math.PI / 2);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('Back wall', 0, 0);
+      ctx.fillText(name, 0, 0);
       ctx.restore();
     }
     const ext2 = (q) => {
@@ -387,9 +400,9 @@ function draw() {
       ctx.fill();
       ctx.stroke();
       for (const e of npcEars(P)) {
-        // the ear mics: arrows out of each side of the head (seen side on)
+        // the ear mics: arrows from each ear the way it hears best (forward of its side: earAxisDeg), seen side on
         const [ex2, ey2] = w2s(e.x, e.y),
-          [tx, ty] = w2s(e.x + 160 * Math.cos(e.el || 0) * Math.cos(e.an), e.y + 160 * Math.sin(e.el || 0)),
+          [tx, ty] = w2s(e.x + 160 * e.ax[0], e.y + 160 * e.ax[1]),
           L = Math.hypot(tx - ex2, ty - ey2);
         ctx.fillStyle = col;
         ctx.beginPath();
@@ -418,26 +431,13 @@ function draw() {
       ctx.fillText(n.name || 'Mic', hx, hy - hr - 4);
       ctx.restore();
     }
-  // the microphone (shared by every cabinet, drawn purple): drag it anywhere; a dashed line to where its distance is measured from.
-  // Not in Dancing sim: the NPCs' ears are the mics then
+  // the microphone (shared by every cabinet, drawn purple): drag it anywhere. Not with the Binaural Mic: its ears are the
+  // mics then
   if (micOn() && !danceOn()) {
     const mc = proj.mic,
       [mx, my] = w2s(mc.x, mc.y),
-      [ax, ay] = w2s(mc.ax, mc.ay),
       hot = drag && drag.kind === 'mic';
     ctx.save();
-    ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = rgba(MICC, 0.7);
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(ax, ay);
-    ctx.lineTo(mx, my);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle = MICC;
-    ctx.beginPath();
-    ctx.arc(ax, ay, 3, 0, 7);
-    ctx.fill();
     ctx.lineWidth = hot ? 2.5 : 1.8;
     ctx.strokeStyle = MICC;
     ctx.fillStyle = rgba(MICC, 0.25);
@@ -490,8 +490,7 @@ function draw() {
       } // pointing straight into or out of the screen
       ctx.restore();
     }
-    const dist = Math.hypot(mc.x - mc.ax, mc.y - mc.ay, mc.z || 0) / 1000,
-      vp = volOn() ? micPts() : null;
+    const vp = volOn() ? micPts() : null;
     if (vp) {
       // the volume it averages over: its side-view extent, and the points
       const v = mc.vol,
@@ -511,17 +510,7 @@ function draw() {
         ctx.fillRect(qx - 1.5, qy - 1.5, 3, 3);
       }
     }
-    ctx.font = `600 11.5px ${C.font}`;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = MICC;
-    ctx.fillText(
-      `Mic · ${dist.toFixed(2)} m from ${mc.auto ? `${mc.cab}'s ${mc.what}` : 'the reference'}${vp ? ` · average over ${vp.nP} points` : ''}${micAim() ? ` · cardioid, pan ${(+mc.pan || 0) > 0 ? '+' : ''}${Math.round(+mc.pan || 0)}°` : ''}`,
-      mx + 13,
-      my,
-    );
     ctx.restore();
-    ctx.textBaseline = 'alphabetic';
   }
   // System mode: every cabinet and copy as the 3-D view has it, seen from the side (as the Top and Front views:
   // 34-system-flat.js); the room's floor, wall and mic above are this view's own
@@ -541,6 +530,7 @@ function draw() {
       design.panels.filter((p) => !p.arc).map((p) => HG.panelOutline(p, design.t)),
     );
   drawBoards();
+  drawFeet(); // (under the bottom: 39-feet.js)
   // (System mode: the cabinet picked, a blue line round its perimeter: the hull of its boards)
   if (appMode() !== 'cabinet') {
     const pts = design.panels.filter((p) => !p.arc).flatMap((p) => HG.panelOutline(p, design.t).map((v) => [v.x, v.y])),
@@ -1085,6 +1075,24 @@ function neoProfile(dm) {
     [D, rm * 0.82],
   ];
 }
+/** a passive radiator's side profile from its sizes (z from the flange face, radius): the flange, then an open frame
+ *  narrowing back to the rear spider's mount, no motor. One shape for them all, scaled to each one's outside
+ *  diameter, cutout and depth */
+function prProfile(dm) {
+  const R = dm.outer / 2,
+    rc = Math.max(dm.cutout / 2, R * 0.8),
+    D = dm.depth,
+    fl = Math.max(6, Math.min(dm.flange, D * 0.2));
+  return [
+    [0, R],
+    [fl, R],
+    [fl, rc],
+    [D * 0.42, rc * 0.93],
+    [D * 0.72, rc * 0.62],
+    [D * 0.9, rc * 0.36],
+    [D, rc * 0.3],
+  ];
+}
 /** where along a horn's flare (mm from the throat, 0 to L) its inside is drawn: nk even steps, and with a measured bore
  *  each of its own points too (so its kinks and steps stay sharp, even points a fraction of a mm apart), the even steps
  *  next to one dropped. The side view and the 3-D view both draw at these */
@@ -1103,7 +1111,7 @@ function flareXs(hn, nk) {
  *  driver screws into; without a horn, the driver's nose goes through the board. In the side view the horn shows its
  *  narrow side (mouth height) unless it is turned 90 degrees. */
 function cdLocal(d, dm) {
-  const t = design.t,
+  const t = mountT(d),
     hn = hornFor(d),
     s = specOf(d.key) || {},
     dd = s.dims || {};
@@ -1124,7 +1132,8 @@ function cdLocal(d, dm) {
     const rc = (hn.collar || 50) / 2,
       cl = hn.collarL || 40;
     // (flush: the flange set into a rebate in the baffle, its front level with the face; else on the face)
-    vf = d.mountStyle === 'flush' ? t / 2 - fT : t / 2;
+    // (no deeper than two thirds of the board: a thicker flange stands proud by the rest)
+    vf = d.mountStyle === 'flush' ? t / 2 - rebateDepth(fT, t) : t / 2;
     vm = vf + fT;
     vThroat = vm - hn.depth;
     const vB = vThroat + cl; // where the body meets the collar
@@ -1269,20 +1278,31 @@ function driverSetback(d) {
     sw += r;
     sv += r * v;
   }
-  return sw ? Math.max(0, design.t / 2 - sv / sw) : 0;
+  return sw ? Math.max(0, mountT(d) / 2 - sv / sw) : 0;
+}
+/** how deep a flush mount's rebate is cut for a flange `thick` thick in a board T thick: the flange's own thickness,
+ *  but never more than two thirds of the board (a thicker flange stands proud by the rest) */
+function rebateDepth(thick, T) {
+  return Math.min(thick, (2 * T) / 3);
 }
 /** Driver body in local coordinates. Front mount: flange on the baffle face the cone fires from, basket through
  *  the cutout. Rear mount: driver fitted from the inside, flange against the opposite face, firing out through
  *  the cutout (the whole driver sits one board thickness further back). */
+/** the thickness of the board driver (or port) d is mounted on: its own (a double baffle's, say), else the cabinet's */
+function mountT(d) {
+  const p = d && d.mount && design.panels.find((q) => q.id === d.mount.pid);
+  return (p && p.t) || design.t;
+}
 function driverLocal(d) {
   const dm = driverDims(d.key),
-    t = design.t,
+    t = mountT(d),
     rflush = d.mountStyle === 'rflush', // fitted from inside, flange set into a rebate in the back face, level with it
     rear = d.mountStyle === 'rear' || rflush,
     flush = d.mountStyle === 'flush'; // flange set into a rebate, its front level with the board's face
   if (isCD(specOf(d.key))) return cdLocal(d, dm);
-  const fl = Math.max(4, dm.flange * 0.6);
-  const mp = rflush ? -t / 2 + fl : rear ? -t / 2 : flush ? t / 2 - fl : t / 2; // mounting face the flange is screwed to (the rebate's floor)
+  const fl = Math.max(4, dm.flange * 0.6),
+    rb = rebateDepth(fl, t); // (how far the flange is set in: flush, rear flush)
+  const mp = rflush ? -t / 2 + rb : rear ? -t / 2 : flush ? t / 2 - rb : t / 2; // mounting face the flange is screwed to (the rebate's floor)
   const front = rear ? mp - fl : mp; // where the cone opens
   // back of the magnet: the depth runs from the flange's back face (the face screwed down), whichever way it is fitted,
   // so the driver is the same size front, flush, rear flush or rear mounted
@@ -1299,12 +1319,21 @@ function driverLocal(d) {
   let outline = null,
     pf = null;
   // neo: the traced outline from its drawing, else one built from its sizes; ferrite: the block-magnet drawing (below)
-  const prof = mt === 'neo' ? (spec.prof && spec.prof.length > 3 ? spec.prof : neoProfile(dm)) : null;
+  const prof = isPR(spec)
+    ? prProfile(dm) // (a passive radiator: every one the same shape, to its own sizes)
+    : mt === 'neo'
+      ? spec.prof && spec.prof.length > 3
+        ? spec.prof
+        : neoProfile(dm)
+      : null;
   if (prof) {
     const pr = prof,
       Rp = Math.max(...pr.map((q) => q[1]));
     const flz = (pr.find((q) => q[1] < 0.95 * Rp) || [0])[0];
-    const v = (z) => (rflush ? -t / 2 + flz - z : rear ? -t / 2 - z : flush ? t / 2 - z : t / 2 + flz - z); // flange's back face on the board (front mount) / its front face (rear mount, flush: level with the face)
+    const rbz = rebateDepth(flz, t);
+    // flange's back face on the board (front mount) / its front face (rear mount); flush: set in by the rebate's
+    // depth, level with the face unless the flange is thicker than the rebate may be cut
+    const v = (z) => (rflush ? -t / 2 + rbz - z : rear ? -t / 2 - z : flush ? t / 2 + flz - rbz - z : t / 2 + flz - z);
     const right = pr.map(([z, r]) => [r, v(z)]),
       left = pr
         .slice()
@@ -1625,7 +1654,7 @@ function cutWall(d, T) {
   const dm = driverDims(d.key),
     r = dm.cutout / 2,
     R = dm.outer / 2 + 0.5,
-    fl = Math.min(T * 0.95, Math.max(4, dm.flange * 0.6)),
+    fl = rebateDepth(Math.max(4, dm.flange * 0.6), T),
     wall = [],
     flare = (face, cx, cy, a0, a1) => {
       const f = cutFlare(d, face);
@@ -1811,7 +1840,7 @@ function drawPathEnds() {
  *  its name, drawn over the true section by drawDriverLabels) */
 function drawDriver(d, ghost, labelOnly) {
   const dm = driverDims(d.key),
-    t = design.t;
+    t = mountT(d);
   const L = hyp(d.nx, d.ny) || 1,
     nx = d.nx / L,
     ny = d.ny / L,
@@ -2674,25 +2703,33 @@ function drawBoards() {
     }
     ctx.fillStyle = mat.f;
     ctx.fill();
-    if (design.material !== 'mdf' && !p.paint && view.k * design.t > 14) {
-      // ply layers
-      ctx.save();
-      ctx.clip();
-      ctx.strokeStyle = C['birch-ply'];
-      ctx.lineWidth = 0.6;
-      const L = hyp(p.x2 - p.x1, p.y2 - p.y1) || 1,
+    {
+      // ply layers, in each sheet of it (a double baffle: two, the glue line between them in the edge colour)
+      const Tb = p.t || design.t,
+        sheets = p.dbl != null ? 2 : 1,
+        Ts = Tb / sheets,
+        L = hyp(p.x2 - p.x1, p.y2 - p.y1) || 1,
         nx = -(p.y2 - p.y1) / L,
         ny = (p.x2 - p.x1) / L,
-        plies = 13;
-      for (let k = 1; k < plies; k++) {
-        const o = -design.t / 2 + (design.t * k) / plies;
-        const [a, b] = w2s(p.x1 + nx * o, p.y1 + ny * o),
-          [c, d] = w2s(p.x2 + nx * o, p.y2 + ny * o);
-        ctx.beginPath();
-        ctx.moveTo(a, b);
-        ctx.lineTo(c, d);
-        ctx.stroke();
+        line = (o) => {
+          const [a, b] = w2s(p.x1 + nx * o, p.y1 + ny * o),
+            [c, d] = w2s(p.x2 + nx * o, p.y2 + ny * o);
+          ctx.beginPath();
+          ctx.moveTo(a, b);
+          ctx.lineTo(c, d);
+          ctx.stroke();
+        };
+      ctx.save();
+      ctx.clip();
+      if (design.material !== 'mdf' && !p.paint && view.k * Ts > 14) {
+        ctx.strokeStyle = C['birch-ply'];
+        ctx.lineWidth = 0.6;
+        const plies = 13;
+        for (let j = 0; j < sheets; j++) for (let k = 1; k < plies; k++) line(-Tb / 2 + j * Ts + (Ts * k) / plies);
       }
+      ctx.strokeStyle = mat.e;
+      ctx.lineWidth = 1;
+      for (let j = 1; j < sheets; j++) line(-Tb / 2 + j * Ts);
       ctx.restore();
     }
     ctx.beginPath();

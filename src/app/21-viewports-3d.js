@@ -1210,7 +1210,22 @@ function solid3dTris(base, cons, z0, z1, hs, zlim) {
 /** every board, the two side panels and the drivers as meshes for the 3-D views */
 /** the other cabinets' meshes as last built: i -> {key (what they are built from), objs} */
 var otherMeshes = new Map(),
+  grid3Walls = null, // (the room's floor outline in 3-D: the floor grid fills it)
+  floor3 = null, // (and the floor's shade: the 3-D view's floorFade)
   CAB_ONLY = false; // (building another cabinet's model for the scene: the cabinet alone, not placed, no room)
+/** a copy of a mesh moved along the 3-D x (across) by G (new arrays: the meshes may be kept for next time) */
+function meshMovedX(mesh, G) {
+  const m = new window.Horn3D.Mesh();
+  m.t = mesh.t.slice();
+  m.l = mesh.l.slice();
+  for (let i = 0; i < m.t.length; i += 6) m.t[i] += G;
+  for (let i = 0; i < m.l.length; i += 3) m.l[i] += G;
+  m.parts = mesh.parts;
+  m.zones = mesh.zones;
+  m.flat = mesh.flat;
+  if (m.parts && window.Horn3D.Nurbs) window.Horn3D.Nurbs.xform(m, (p) => [p[0] + G, p[1], p[2]]);
+  return m;
+}
 function scene3d() {
   // (each cabinet's meshes built once, ONE_COPY; its copies placed at the end)
   const keep = ONE_COPY;
@@ -1226,6 +1241,11 @@ function scene3dOnce() {
     W = design.W,
     t = design.t,
     objs = [];
+  if (!CAB_ONLY) {
+    grid3Walls = null; // (laid out afresh with the room, then moved with the scene at the end)
+    floor3 = null;
+    npcZX = null;
+  }
   if (!C.birch) readColors(); // (a 3-D redraw can come before start-up has read the theme's colours)
   // (each board in its paint, or the cabinet's wood: c3(boardC(p)))
   const c3 = (m) => ({ color: col01(m.f), edge: col01(m.e), mat: m.m });
@@ -1757,7 +1777,7 @@ function scene3dOnce() {
       ny = d.ny / L,
       ux = ny,
       uy = -nx,
-      t = design.t;
+      t = mountT(d);
     const P = (a, u, v) => [cx + a, d.x + ux * u + nx * v, d.y + uy * u + ny * v]; // a across the width, u up the board, v out of its face
     const drvProf = [[0, loc.vThroat]].concat(
       loc.prof.slice(
@@ -2093,7 +2113,7 @@ function scene3dOnce() {
       } catch (e) {}
     }
     for (const ob of sub) {
-      if (!/^(panel|arc|side|driver|tube|slat|lining):/.test(ob.key)) continue;
+      if (!/^(panel|arc|side|driver|tube|slat|lining|foot):/.test(ob.key)) continue;
       const m = ob.mesh;
       if (off) {
         for (let i = 0; i < m.t.length; i += 6) m.t[i] += off;
@@ -2226,6 +2246,7 @@ function scene3dOnce() {
   } catch (e) {
     console.warn('3-D shape', e);
   }
+  feet3d(objs); // (its feet, 39-feet.js: placed across the width with the side panels' angles already)
   // rotation (roll, tilt, then turn) of each cabinet's meshes, every copy about its own centre
   {
     const sd3 = (room && room.side) || 1;
@@ -2318,10 +2339,11 @@ function scene3dOnce() {
       objs.push(...out);
     };
     if (CAB_ONLY) return objs; // (another cabinet's model, built for the scene: placed there)
-    place(/^(panel|arc|side|driver|tube|slat|lining):/, design, W / 2);
+    place(/^(panel|arc|side|driver|tube|slat|lining|foot):/, design, W / 2);
     if (design.hidden)
       for (const ob of objs)
-        if (/^(panel|arc|side|driver|lining):/.test(ob.key)) ob.alpha = Math.min(ob.alpha == null ? 1 : ob.alpha, 0.15);
+        if (/^(panel|arc|side|driver|lining|foot):/.test(ob.key))
+          ob.alpha = Math.min(ob.alpha == null ? 1 : ob.alpha, 0.15);
     proj.cabs.forEach((d, i) => {
       if (i === proj.active || !d) return;
       place(new RegExp('^other:' + i + '$'), d, W / 2, sd3 * (cabZ(d) - cabZ(design)));
@@ -2339,14 +2361,7 @@ function scene3dOnce() {
     const zx = (z) => mid + sd * (z - cabZ(design)); // room sideways position -> 3-D across-width
     npcZX = zx;
     objs.push(...npcObjs(zx));
-    const zL = zx(-rm.Wr / 2),
-      zR = zx(rm.Wr / 2),
-      za = Math.min(zL, zR),
-      zb = Math.max(zL, zR);
-    const across = rm.sides ? [za, zb] : [mid - Math.max(rm.Wr / 2, 2000), mid + Math.max(rm.Wr / 2, 2000)];
-    const xb = rm.xw,
-      xf = isFinite(rm.xf) ? rm.xf : sd > 0 ? Math.min(mc.x, rm.x0) - 1500 : Math.max(mc.x, rm.x1) + 1500; // to the furthest object
-    const yTop = rm.ceil ? rm.yc : rm.yf + 3000;
+    const xb = rm.xw;
     const rect = (x0, x1, y0, y1) => [
       [x0, y0],
       [x1, y0],
@@ -2355,22 +2370,91 @@ function scene3dOnce() {
     ];
     const room3 = col01(C.muted),
       roomEdge = col01(C.muted);
-    const slab = (poly, a0, a1, alpha) =>
-      objs.push({
-        key: 'room',
-        mesh: H3.prism(poly, a0, a1),
-        color: room3,
-        edge: roomEdge,
-        alpha,
-        nopick: true,
-        nofit: true,
+    // the room's outline, from its sizes and every surface's turn whether or not that surface is on: the four floor
+    // corners where the walls' lines meet (s: out from the back wall, z: across from the room's centre), and the
+    // ceiling's height at any s. The floor's shading and grid fill it; the walls that are on are drawn on it.
+    const into = -sd,
+      tn = (k) => Math.tan((((rm.rot || {})[k] || 0) * Math.PI) / 180),
+      tw = tn('wall'),
+      tf = tn('front'),
+      tl = tn('left'),
+      tr = tn('right'),
+      W2 = rm.Wr / 2,
+      Lr = rm.Lr,
+      // (back: s = -tw z; front: s = Lr + tf z; left: z = -W/2 - tl s; right: z = W/2 + tr s)
+      zBL = -W2 / (1 - tl * tw || 1),
+      zBR = W2 / (1 + tr * tw || 1),
+      zFL = (-W2 - tl * Lr) / (1 + tl * tf || 1),
+      zFR = (W2 + tr * Lr) / (1 - tr * tf || 1),
+      CR = {
+        BL: { s: -tw * zBL, z: zBL },
+        BR: { s: -tw * zBR, z: zBR },
+        FR: { s: Lr + tf * zFR, z: zFR },
+        FL: { s: Lr + tf * zFL, z: zFL },
+      },
+      xOf = (s) => xb + into * s, // (out from the back wall)
+      yAt = (s) => rm.yc + s * tn('ceil'); // (the ceiling, sloping up toward the front by its turn)
+    // (the outline in 3-D, across and deep, and its four edges as cuts: keep n . (q - a) <= 0)
+    const OL = [CR.BL, CR.BR, CR.FR, CR.FL].map((c) => [zx(c.z), xOf(c.s)]),
+      OM = [OL.reduce((a, p) => a + p[0], 0) / 4, OL.reduce((a, p) => a + p[1], 0) / 4],
+      cuts = OL.map((A, i) => {
+        const B = OL[(i + 1) % 4];
+        let n = [B[1] - A[1], -(B[0] - A[0])];
+        if (n[0] * (OM[0] - A[0]) + n[1] * (OM[1] - A[1]) > 0) n = [-n[0], -n[1]];
+        return { a: A.slice(), n };
       });
-    if (rm.floor) slab(rect(xf, xb, rm.yf - T, rm.yf), across[0], across[1], 0.16);
-    if (rm.ceil) slab(rect(xf, xb, rm.yc, rm.yc + T), across[0], across[1], 0.06);
-    if (rm.wall) slab(rect(xb, xb + sd * T, rm.yf, yTop), across[0], across[1], 0.08);
-    if (rm.sides) {
-      slab(rect(xf, xb, rm.yf, yTop), za - T, za, 0.06);
-      slab(rect(xf, xb, rm.yf, yTop), zb, zb + T, 0.06);
+    // the floor: shaded over the room, then fading out from its edges, whichever walls are on
+    // (drawn by the 3-D view's own shader, theme.floorFade: full over the room, outside it exponentially less to nothing
+    // as far out as the room's shortest wall is long, its corners rounding)
+    floor3 = rm.floor
+      ? {
+          pts: OL.map((p) => p.slice()),
+          z: rm.yf,
+          F: Math.max(
+            500,
+            Math.min(...OL.map((p, i) => Math.hypot(OL[(i + 1) % 4][0] - p[0], OL[(i + 1) % 4][1] - p[1]))),
+          ),
+          a: 0.16,
+          col: room3,
+        }
+      : null;
+    // the floor grid: the outline's extent, each line cut off at its edges (3-D x across the room, y its depth)
+    grid3Walls = {
+      x0: Math.min(...OL.map((p) => p[0])),
+      x1: Math.max(...OL.map((p) => p[0])),
+      y0: Math.min(...OL.map((p) => p[1])),
+      y1: Math.max(...OL.map((p) => p[1])),
+      cuts,
+    };
+    // the walls that are on: each a flat sheet between its corners, up to the (sloping) ceiling line, outlined
+    {
+      const sheet = (pts, alpha) => {
+        const m = new H3.Mesh(),
+          P = pts.map(([x, y, z]) => [zx(z), x, y]);
+        m.quad(P[0], P[1], P[2], P[3]);
+        for (let i = 0; i < 4; i++) m.line(P[i], P[(i + 1) % 4]);
+        m.flat = true;
+        objs.push({ key: 'room', mesh: m, color: room3, edge: roomEdge, alpha, nopick: true, nofit: true });
+      };
+      const wall = (a, b, alpha) =>
+        sheet(
+          [
+            [xOf(a.s), rm.yf, a.z],
+            [xOf(b.s), rm.yf, b.z],
+            [xOf(b.s), yAt(b.s), b.z],
+            [xOf(a.s), yAt(a.s), a.z],
+          ],
+          alpha,
+        );
+      if (rm.wall) wall(CR.BL, CR.BR, 0.08);
+      if (rm.front) wall(CR.FL, CR.FR, 0.08);
+      if (rm.left) wall(CR.BL, CR.FL, 0.06);
+      if (rm.right) wall(CR.BR, CR.FR, 0.06);
+      if (rm.ceil)
+        sheet(
+          [CR.BL, CR.BR, CR.FR, CR.FL].map((c) => [xOf(c.s), yAt(c.s), c.z]),
+          0.06,
+        );
     }
     for (const q of rm.panels || []) {
       // acoustic panels
@@ -2521,8 +2605,8 @@ function scene3dOnce() {
         sz = cabZ(subCab()),
         xa = rm.xw + into * v.d[0],
         xb2 = rm.xw + into * v.d[1],
-        za = zx(sz + v.z[0]),
-        zb2 = zx(sz + v.z[1]);
+        za = zx(v.z[0]), // (from the room's centre)
+        zb2 = zx(v.z[1]);
       objs.push({
         key: 'mic',
         mesh: H3.prism(
@@ -2610,23 +2694,23 @@ function scene3dOnce() {
   // (Cabinet mode: the cabinet's middle across at 0, the 3-D view's origin)
   if (!SLICE_OFF && !CAB_ONLY) {
     const G = appMode() !== 'cabinet' ? ((room && room.side) || 1) * cabZ(design) - W / 2 : -W / 2;
-    if (Math.abs(G) > 1e-9)
-      for (const o of objs) {
-        const m = new H3.Mesh();
-        m.t = o.mesh.t.slice();
-        m.l = o.mesh.l.slice();
-        for (let i = 0; i < m.t.length; i += 6) m.t[i] += G;
-        for (let i = 0; i < m.l.length; i += 3) m.l[i] += G;
-        m.parts = o.mesh.parts;
-        m.zones = o.mesh.zones;
-        if (m.parts && H3.Nurbs) H3.Nurbs.xform(m, (p) => [p[0] + G, p[1], p[2]]);
-        o.mesh = m;
-      }
+    // (and what's laid out with it after the build: the floor grid, and the NPCs drawn live each frame)
+    if (grid3Walls) {
+      grid3Walls.x0 += G;
+      grid3Walls.x1 += G;
+      for (const c of grid3Walls.cuts) c.a[0] += G;
+    }
+    if (floor3) for (const p of floor3.pts) p[0] += G;
+    if (npcZX) {
+      const zx0 = npcZX;
+      npcZX = (z) => zx0(z) + G;
+    }
+    if (Math.abs(G) > 1e-9) for (const o of objs) o.mesh = meshMovedX(o.mesh, G);
   }
   // System mode: the cabinet picked (the one being looked at) outlined; the others picked by a click
   if (appMode() !== 'cabinet' && !CAB_ONLY)
     for (const o of objs) {
-      if (/^(panel|arc|side|driver|tube|slat|lining):/.test(o.key)) {
+      if (/^(panel|arc|side|driver|tube|slat|lining|foot):/.test(o.key)) {
         // (a copy picked on its own: only it)
         o.hl = sysIsPicked(proj.active, o.place || 0);
         o.sel = false;
@@ -2729,6 +2813,8 @@ function sync3dNow() {
         grid: col01(C.grid2),
         sel: col01(C.accent),
         gridStep: isIn() ? 152.4 : 100,
+        gridWalls: grid3Walls,
+        floorFade: floor3,
       });
       v.stale = false;
     }
@@ -2800,7 +2886,7 @@ function pick3d(key, q) {
     return;
   }
   const [t, id] = key.split(':'),
-    it = { t, id: +id };
+    it = t === 'foot' ? { t: 'feet', id: 1 } : { t, id: +id }; // (a foot: the feet, one object)
   if (q.sub && !RH()) return toggleSel(it); // (Ctrl-click: in or out, the rest kept)
   if (q.sub) sel = sel.filter((s) => !(s.t === it.t && s.id === it.id));
   else if (q.add || picking) {
@@ -2830,10 +2916,33 @@ function attach3d(v) {
     const [x, y] = at(e),
       ctrl = e.ctrlKey || e.metaKey;
     let mode = 'pick';
+    // System mode: a selection box over the cabinets, Shift + left-drag or a right-drag as set in Preferences (as in
+    // its 2-D views: left to right a window, right to left crossing; Ctrl takes away; the right button's: Shift adds),
+    // a left-drag turns the view, a click picks (Shift + click: one more)
+    const boxBtn = boxByRight() ? e.button === 2 : e.button === 0 && e.shiftKey;
+    if (appMode() !== 'cabinet' && (boxBtn || e.button === 0)) {
+      d = {
+        x,
+        y,
+        x0: x,
+        y0: y,
+        mode: boxBtn ? 'box' : 'orbit',
+        button: e.button,
+        moved: false,
+        add: boxBtn ? boxByRight() && e.shiftKey : e.shiftKey,
+        shift: e.shiftKey,
+        sub: ctrl,
+      };
+      return;
+    }
     if (e.button === 1) {
-      // the middle button: the cut-away, as the O slider (up cuts more away, to the left thickens it); Cabinet mode's
+      // the middle button: the cut-away, as the O slider (up cuts more away, to the left thickens it), in Cabinet
+      // mode; System mode slides the camera (a pan)
       e.preventDefault();
-      if (appMode() !== 'cabinet') return;
+      if (appMode() !== 'cabinet') {
+        d = { x, y, x0: x, y0: y, mode: 'pan', button: 1, moved: false };
+        return;
+      }
       d = { x, y, x0: x, y0: y, mode: 'cut', c0: g.cam.cut || 0, w0: g.cam.cutW || 0, button: 1, moved: false };
       return;
     } else if (e.button === 2 || !RH())
@@ -2858,6 +2967,10 @@ function attach3d(v) {
     d.x = x;
     d.y = y;
     d.moved = true;
+    if (d.mode === 'box') {
+      box3d(v, d);
+      return;
+    }
     if (d.mode === 'cut') {
       const hh = (c.clientHeight || 400) / 2;
       g.cam.cut = clamp(d.c0 + (d.y0 - y) / hh, 0, 1);
@@ -2873,11 +2986,16 @@ function attach3d(v) {
     if (!d) return;
     const q = d;
     d = null;
+    if (q.mode === 'box') {
+      box3d(v, null);
+      if (q.moved) return void box3dPick(v, q);
+    }
     if (q.moved) return;
-    if (q.button === 0) pick3d(g.pick(q.x0, q.y0), { ...q, place: g.pickedCopy() });
+    if (q.button === 0) pick3d(g.pick(q.x0, q.y0), { ...q, add: q.add || q.shift, place: g.pickedCopy() });
     else if (q.button === 2 && RH()) rhRightClick();
   });
   c.addEventListener('pointercancel', () => {
+    if (d && d.mode === 'box') box3d(v, null);
     d = null;
   });
   c.addEventListener(
@@ -2890,6 +3008,61 @@ function attach3d(v) {
     },
     { passive: false },
   );
+}
+/** a 3-D view's selection box as it is dragged (null: put away): drawn over the view, solid left to right (a window),
+ *  dashed right to left (crossing) */
+function box3d(v, q) {
+  let el = v.el.querySelector('.box3d');
+  if (!q) return void (el && el.remove());
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'box3d';
+    v.el.appendChild(el);
+  }
+  const r = v.c3.getBoundingClientRect(),
+    host = v.el.getBoundingClientRect(),
+    crossing = q.x < q.x0;
+  Object.assign(el.style, {
+    position: 'absolute',
+    pointerEvents: 'none',
+    left: r.left - host.left + Math.min(q.x0, q.x) + 'px',
+    top: r.top - host.top + Math.min(q.y0, q.y) + 'px',
+    width: Math.abs(q.x - q.x0) + 'px',
+    height: Math.abs(q.y - q.y0) + 'px',
+    border: `1px ${crossing ? 'dashed' : 'solid'} ${C.accent}`,
+    background: rgba(C.accent, crossing ? 0.1 : 0.05),
+  });
+}
+/** the cabinets (each copy) a 3-D view's box takes in: left to right those wholly inside it, right to left those it
+ *  touches (34-system-flat.js picks them) */
+function box3dPick(v, q) {
+  const crossing = q.x < q.x0,
+    hits = v.v3.boxPick(Math.min(q.x0, q.x), Math.min(q.y0, q.y), Math.max(q.x0, q.x), Math.max(q.y0, q.y)),
+    cabOf = (k) =>
+      k.startsWith('other:')
+        ? +k.slice(6)
+        : /^(panel|arc|side|driver|tube|slat|lining|foot):/.test(k)
+          ? proj.active
+          : null,
+    groups = new Map();
+  for (const h of hits) {
+    const cab = cabOf(h.key);
+    if (cab == null) continue;
+    const k = cab + ':' + h.place,
+      g = groups.get(k) || { cab, place: h.place, all: true, any: false };
+    g.all = g.all && h.all;
+    g.any = g.any || h.any;
+    groups.set(k, g);
+  }
+  const got = [];
+  for (const g of groups.values()) {
+    if (!(crossing ? g.any : g.all)) continue;
+    const d = g.cab === proj.active ? design : proj.cabs[g.cab];
+    if (!d || d.hidden) continue;
+    const place = copiesOf(d) > 1 ? g.place : null;
+    if (!got.some((x) => x.cab === g.cab && x.place === place)) got.push({ cab: g.cab, place });
+  }
+  sysApplyPicks(got, q.add, q.sub);
 }
 /** set the active viewport's view the way Rhino's Top / Front / Right / Perspective commands do (Rhino names the side
  *  view by where the viewer stands: its Right is the cabinet's left side) */

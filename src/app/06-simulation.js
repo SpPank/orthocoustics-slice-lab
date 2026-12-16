@@ -52,6 +52,7 @@ function ghostDelta() {
 const libFn = (key) => hrOf(key);
 libFn.horn = hornFor; // the geometry asks which horn a compression driver is on
 libFn.setback = (d) => driverSetback(d); // and how far behind the baffle face a cone sounds from
+libFn.gap = (d, des) => coneGap(d, des); // and the air between its cone and a surface close in front (39-feet.js)
 function analyse() {
   try {
     A = HG.analyse(design, libFn);
@@ -135,6 +136,16 @@ function nominalZ(d, drv0) {
     3,
   );
 }
+/** simulate once, soon: the room's answers for several cabinets often come in together, and each would otherwise
+ *  re-solve and redraw everything on its own, one after another */
+let simSoonT = 0;
+function simulateSoon() {
+  if (!simSoonT)
+    simSoonT = setTimeout(() => {
+      simSoonT = 0;
+      simulate();
+    }, 0);
+}
 function simulate() {
   gen++;
   T = null;
@@ -177,7 +188,10 @@ function simulate() {
     W: [],
     sheetDb: [], // what the spec sheets' curves add (solveCab), for the T/S-only curve
   };
-  const drv0 = net.drivers[0];
+  // (the reference driver: the first the amp drives, not a passive radiator)
+  const drv0 = net.drivers.find((q) => !q.pr) || net.drivers[0],
+    k0 = net.drivers.indexOf(drv0),
+    prK = net.drivers.map((q, k) => (q.pr ? k : -1)).filter((k) => k >= 0);
   const hr0 = HC.compositeDriver(drv0.d, drv0.n || 1, drv0.wiring);
   micUpdate();
   curGeo = micOn() ? radGeo(design, A, Pp) : null;
@@ -186,14 +200,14 @@ function simulate() {
     const myGen = gen;
     if (
       gpuRoom(curGeo, FREQS, () => {
-        if (myGen === gen) simulate();
+        if (myGen === gen) simulateSoon();
       }) === 'pending'
     )
       return;
   }
   // the network at every frequency on the GPU (36-gpu-acoustics.js): its answer in, or simulate runs again when it is
   if (gaPrep(Pp, design, FREQS) === 'pending') return;
-  const nCop = copiesOf(design),
+  const nCop = solveCopies(design), // (Cabinet mode: one copy; System mode: every copy)
     vpts = curGeo && room ? micPts() : null;
   curP = Pp; // (its passive crossover's parts show in the DSP bar)
   for (const f of FREQS) {
@@ -236,18 +250,27 @@ function simulate() {
     out.spl.push(20 * Math.log10(HC.abs(p) / 2e-5 + 1e-20));
     out.ze.push(HC.abs(s.Zin));
     out.zePh.push((HC.arg(s.Zin) * 180) / Math.PI);
-    const xr = Math.max(...s.drv.map((d) => HC.abs(d.x))) * 1000 * Math.SQRT2;
+    // (the drivers' cone excursion; the passive radiators' apart: xPr, and how near their Xmax: xPrK, 1 = at it)
+    const xr = Math.max(0, ...s.drv.filter((d, k) => !prK.includes(k)).map((d) => HC.abs(d.x))) * 1000 * Math.SQRT2;
     out.xRaw.push(xr);
     out.x.push(xr * aF);
+    if (prK.length) {
+      const xp = prK.map((k) => HC.abs(s.drv[k].x) * 1000 * Math.SQRT2),
+        xk = prK.map((k, j) => xp[j] / Math.max(1e-9, net.drivers[k].d.Xmax || Infinity));
+      (out.xPrRaw || (out.xPrRaw = [])).push(Math.max(...xp));
+      (out.xPr || (out.xPr = [])).push(Math.max(...xp) * aF);
+      (out.xPrK || (out.xPrK = [])).push(Math.max(...xk));
+    }
     const vr = s.rad.map((r) => (HC.abs(r.U) / r.S) * Math.SQRT2);
     out.velRaw.push(vr);
     out.vel.push(vr.map((v) => v * aF));
-    const d0 = s.drv[0];
+    const d0 = s.drv[k0];
     const Zf = HC.div(d0.pf, HC.scl(d0.u, hr0.Sd));
     const zn = HC.scl(Zf, hr0.Sd / (HC.AIR.rho * HC.AIR.c));
     out.ra.push(zn.r);
     out.xa.push(zn.i);
   }
+
   out.radLabels = Pp.radiators.map((r) => r.label);
   out.ports = portInfo(Pp.radiators);
   out.ports.forEach((p, k) => {
@@ -264,7 +287,10 @@ function simulate() {
   out.gd = groupDelay(out.f, out.H);
   // max SPL
   // (the cone driver's limits: the first driver with an Xmax, not a compression driver listed first)
-  const dX = design.drivers.find((d) => (specOf(d.key) || {}).Xmax > 0) || design.drivers[0],
+  const dX =
+      design.drivers.find((d) => !isPR(specOf(d.key)) && (specOf(d.key) || {}).Xmax > 0) ||
+      design.drivers.find((d) => !isPR(specOf(d.key))) ||
+      design.drivers[0],
     spec = specOf(dX && dX.key) || {};
   // (how many of that driver: not the cabinet's other drivers, a horn beside a woofer, say)
   const n =
@@ -281,7 +307,9 @@ function simulate() {
   const zTh = pwrRef === 're' ? Rec : nominalZ(design, drv0) || Rec;
   for (let i = 0; i < FREQS.length; i++) {
     const vTh = Pe > 0 ? Math.sqrt(Pe * zTh) : Infinity; // the rating in the same watts as the Power slider
-    const vX = Xmax > 0 ? (eg * Xmax) / Math.max(1e-9, out.xRaw[i]) : Infinity;
+    let vX = Xmax > 0 ? (eg * Xmax) / Math.max(1e-9, out.xRaw[i]) : Infinity;
+    // (a passive radiator reaching its own Xmax first limits it too)
+    if (out.xPrK && out.xPrK[i] > 0) vX = Math.min(vX, eg / out.xPrK[i]);
     let vP = Infinity; // drive voltage at which the first port reaches its noise limit
     out.ports.forEach((p, k) => {
       if (p) vP = Math.min(vP, (eg * portLimit(p, FREQS[i])) / Math.max(1e-9, out.velRaw[i][k]));
@@ -372,6 +400,7 @@ function scaleR(k) {
   if (R.velRaw) R.velRaw = R.velRaw.map((a) => a.map((v) => v * k));
   R.x = R.x.map((v) => v * k);
   R.xRaw = R.xRaw.map((v) => v * k);
+  for (const k2 of ['xPr', 'xPrRaw', 'xPrK']) if (R[k2]) R[k2] = R[k2].map((v) => v * k); // (passive radiators)
   R.vel = R.vel.map((a) => a.map((v) => v * k));
   R.eg *= k;
   if (R.Hpts) R.Hpts = R.Hpts.map((a) => a.map((v) => v * k));
@@ -409,6 +438,7 @@ const EDGES = {
  *  port. 0 is square-cut (Young's 10 m/s for a 50 mm slot at 40 Hz), a 19 mm roundover on a 50 mm slot comes out near
  *  the common rounded figure, and a bevel as big as the slot is a full flare. {c, cap, x: 0..1, name} */
 function portEdge(pid) {
+  if (typeof pid === 'string' && pid.startsWith('gap:')) return { ...EDGES.square, x: 0, name: 'gap' }; // (a cone's gap)
   const sq = EDGES.square,
     fl = EDGES.flare,
     P = A && (A.paths || []).find((q) => q.src.id === pid);
@@ -509,6 +539,17 @@ const portLimit = (p, f) => {
 function portInfo(rads) {
   const W = design.W;
   return rads.map((r) => {
+    // a cone close to a surface: the ring its air leaves through (39-feet.js), judged as a square-cut port by the gap
+    if (r.gapA > 0 && r.gap)
+      return {
+        pid: 'gap:' + r.did,
+        gap: r.did,
+        port: true,
+        name: r.gap.name,
+        k: r.S / r.gapA,
+        h: r.gap.h / 1000,
+        hMm: r.gap.h,
+      };
     // a round port: the same air all along, judged by its diameter
     const mt = /tube (\d+) (start|end)/.exec(r.label || '');
     if (mt) {
@@ -656,7 +697,11 @@ function portStatus() {
   R.ports.forEach((p, k) => {
     if (!p) return;
     const ov = portRatio(k, kv),
-      name = p.tube ? esc(portName(p.tube)) : `Path ${esc(nameOf(p.pid))} ${p.port ? 'port' : 'mouth'}`;
+      name = p.name
+        ? esc(p.name)
+        : p.tube
+          ? esc(portName(p.tube))
+          : `Path ${esc(nameOf(p.pid))} ${p.port ? 'port' : 'mouth'}`;
     let bi = -1;
     R.f.forEach((f, i) => {
       if (f >= f0 && f <= f1 && (bi < 0 || R.vel[i][k] > R.vel[bi][k])) bi = i;

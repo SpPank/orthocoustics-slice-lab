@@ -3058,10 +3058,13 @@
       const fN = side(di.front),
         rN = side(di.rear);
       if (!fN || !rN) return;
+      const pr = !!(di.spec && di.spec.pr);
       net.drivers.push({
         front: fN,
         rear: rN,
-        d: di.spec,
+        // (a passive radiator: the mass glued to its cone, d.addM grams, on its moving mass)
+        d: pr && di.d.addM > 0 ? { ...di.spec, Mmd: di.spec.Mmd + +di.d.addM } : di.spec,
+        ...(pr ? { drive: 0, pr: true } : {}), // (no motor: the amp never drives it)
         n: di.d.n || 1,
         iso: !!di.d.iso, // (an isobarik pair: one cone's area, the two moving together; wired as the cabinet says)
         wiring: di.d.iso ? design.wiring || 'parallel' : di.d.wiring || 'parallel',
@@ -3069,6 +3072,11 @@
         // how far behind the board's face its cone sounds from (mm, the app's lib.setback: from the cone's shape and
         // how it is mounted): its sound into the room leaves that much later
         setback: fN === 'air' && lib && lib.setback ? +lib.setback(di.d) || 0 : 0,
+        // the air between its cone and a surface close in front of it (the app's lib.gap): an acoustic mass in series
+        // with its radiation, and the ring its air leaves through (core.js; the app checks its speed as a port's)
+        ...(fN === 'air' && lib && lib.gap
+          ? ((g) => (g ? { gapM: g.M, gapA: g.A, gap: g } : {}))(lib.gap(di.d, design))
+          : {}),
       });
       const disp = di.d.disp != null ? di.d.disp : (di.spec && di.spec.disp) || 0; // (typed, else the spec sheet's)
       if (di.rear.kind === 'chamber' && disp)
@@ -3421,7 +3429,8 @@
     } catch (e) {
       warnings.push('Part labelling failed: ' + e.message);
     }
-    if (net) net.series = design.wiring === 'series' && (net.drivers || []).filter((d) => d.unit !== 'hf').length > 1; // (the cabinet's drivers to the amp)
+    if (net)
+      net.series = design.wiring === 'series' && (net.drivers || []).filter((d) => d.unit !== 'hf' && !d.pr).length > 1; // (the cabinet's drivers to the amp; not its passive radiators)
     return { g, regions, paths, barriers, quads, walls, driverInfo, tubeInfo, net, warnings, parts, joints };
   }
 

@@ -463,7 +463,7 @@ function scheduleTransient() {
         const f = k * df;
         if (f > fTop) break;
         const s = solveCab(Pp, f, design);
-        let p = HC.mul(curGeo ? micP(s, curGeo, f) : HC.scl(s.pff, copiesOf(design)), xoverH(f));
+        let p = HC.mul(curGeo ? micP(s, curGeo, f) : HC.scl(s.pff, solveCopies(design)), xoverH(f));
         const taper = f > fFade ? 0.5 * (1 + Math.cos((Math.PI * (f - fFade)) / (fTop - fFade))) : 1;
         Hre[k] = p.r * taper;
         Him[k] = p.i * taper;

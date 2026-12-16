@@ -17,9 +17,14 @@ cv.addEventListener('pointerdown', (e) => {
   mouse = { x: sx, y: sy, wx, wy };
   closeCtx();
   setActiveVp(PANE ? PANE.id : '2d'); // (a pane's events run through here too)
-  // the middle button: the view's slice, as its O slider (up and down moves it, to the left thickens it)
+  // the middle button: the view's slice, as its O slider (up and down moves it, to the left thickens it); in System
+  // mode it slides the view (a pan), as in the 3-D view
   if (e.button === 1 && !spaceDown) {
     e.preventDefault(); // (no autoscroll)
+    if (appMode() !== 'cabinet') {
+      drag = { kind: 'pan', sx, sy, tx: view.tx, ty: view.ty, click: false, button: 1 };
+      return;
+    }
     const r = sliceRange(),
       k = whereKey();
     if (r) drag = { kind: 'slice', sx, sy, k, r, v0: SLICE[k] ?? sliceSet() ?? r.mid, w0: SLICEW[k] || 0 };
@@ -41,6 +46,25 @@ cv.addEventListener('pointerdown', (e) => {
         drag = { kind: 'sysmic', wx, wy, du: 0, dv: 0, fv: sysFv() };
         return;
       }
+    }
+    // (a selection box over the cabinets, Shift + left-drag or the right button as set in Preferences (boxByRight):
+    // left to right a window, right to left crossing; Ctrl takes away; the right button's: Shift adds; one that doesn't
+    // drag stays a click: Shift + click picks one more, a right-click as before)
+    if (boxByRight() ? e.button === 2 : e.button === 0 && e.shiftKey) {
+      drag = {
+        kind: 'sysbox',
+        wx,
+        wy,
+        x2: wx,
+        y2: wy,
+        sx,
+        sy,
+        click: true,
+        button: e.button,
+        add: boxByRight() && e.shiftKey,
+        sub: e.ctrlKey || e.metaKey,
+      };
+      return;
     }
     let fi = e.button === 0 ? sysFlatHit(wx, wy) : null;
     // (an acoustic panel, where no cabinet is in front of it)
@@ -128,7 +152,7 @@ cv.addEventListener('pointerdown', (e) => {
     if (e.button === 0) flatDown(e, sx, sy);
     return;
   } // Top, Bottom, Front, Back: a driver or port seen end-on, placing on a face (the rest runs below on the view's boards)
-  if (micOn() && !danceOn() && e.button === 0) {
+  if (micOn() && (!danceOn() || npcAtMic(micNpc())) && e.button === 0) {
     const [mx, my] = w2s(proj.mic.x, proj.mic.y);
     if (Math.hypot(sx - mx, sy - (my + 6)) < 15) {
       drag = { kind: 'mic', moved: false };
@@ -182,6 +206,8 @@ cv.addEventListener('pointerdown', (e) => {
         return;
       }
     }
+    // (the feet under the cabinet: 39-feet.js)
+    if (!h && !sh && !sl && !(fb && fb.t === 'lining') && !RH() && feetAt(wx, wy)) return void pickFeet(e);
     if (sh) {
       sel = [{ t: 'hole', id: sh.h.id }];
       commit();
@@ -190,6 +216,9 @@ cv.addEventListener('pointerdown', (e) => {
       draw();
       return;
     }
+    // Shift-click an acoustic panel (a lining): it in or out of the selection, to set several at once (not a filled
+    // chamber: Shift-drag there still box-selects; Ctrl-click takes a fill)
+    if (fb && fb.t === 'lining' && !h && e.shiftKey && !RH()) return void toggleSel({ t: 'lining', id: fb.id });
     if (fb && fb.t === 'lining' && !h) {
       // an acoustic panel (a lining): moved along its board like a board (onto another board's face too), or one end
       // pulled; on a side panel, its outline moved or an edge pulled
@@ -541,6 +570,13 @@ cv.addEventListener('pointermove', (e) => {
     const g = snapStep();
     drag.du = Math.round((wx - drag.wx) / g) * g;
     drag.dv = Math.round((wy - drag.wy) / g) * g;
+    draw();
+    return;
+  }
+  if (drag && drag.kind === 'sysbox') {
+    drag.x2 = wx;
+    drag.y2 = wy;
+    if (hyp(sx - drag.sx, sy - drag.sy) > 3) drag.click = false;
     draw();
     return;
   }
@@ -1100,6 +1136,23 @@ cv.addEventListener('pointerup', (e) => {
     else draw();
     return;
   }
+  if (drag && drag.kind === 'sysbox') {
+    const w = drag;
+    // (a right-click that didn't drag: as before, a right-click; a Shift + click: that cabinet, or copy, picked as well)
+    if (w.click && w.button === 0) {
+      drag = null;
+      const fi = sysFlatHit(w.wx, w.wy);
+      if (fi != null) sysToggle(fi, sysHitPlace);
+      draw();
+      return;
+    } else if (w.click) drag = { kind: 'pan', button: 2, click: true, sx: w.sx, sy: w.sy, tx: view.tx, ty: view.ty };
+    else {
+      drag = null;
+      sysBoxPick(w);
+      draw();
+      return;
+    }
+  }
   if (drag && drag.kind === 'sysmic') {
     // the mic let go: moved there, and heard from there
     const w = drag;
@@ -1384,6 +1437,8 @@ function addBoxShell(x0, y0, x1, y1) {
   add(x0 + h, y0 + t, x0 + h, y1 - t);
   add(x1 - h, y0 + t, x1 - h, y1 - t);
   boxRabbets(design.panels.slice(-4).map((p) => p.id));
+  // (drawn in a flat view: viewWriteBack makes a whole cabinet of it when there is none yet)
+  if (VIEW) VIEW.g.box = { ids: design.panels.slice(-4).map((p) => p.id), x0, y0, x1, y1 };
   changed();
   return true;
 }

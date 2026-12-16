@@ -21,6 +21,7 @@ const KEY_NAMES = {
   autopath: 'Automatic air paths',
   center: 'Centre paths',
   align: 'Align ends',
+  feet: 'Feet',
 };
 function renderEditMenu() {
   const kb = (k) => `<span class="mkey">${esc(k)}</span>`;
@@ -231,12 +232,22 @@ function renderPrefs() {
         `<button class="kbd prefkey ${keyWait === i ? 'wait' : ''}" data-k="${i}">${keyWait === i ? 'press a key…' : esc(k.toUpperCase())}</button>`,
     ).join('') +
     '</div></div><div class="row"><button data-reset>Reset to defaults</button></div>' +
+    '<h4>System mode</h4>' +
+    `<div class="row" title="How a selection box over the cabinets is drawn in System mode's views, 2-D and 3-D">Selection box <span class="micseg" id="boxSelSeg"><button data-boxsel="shift" class="${boxByRight() ? '' : 'on'}">Shift + left-drag</button><button data-boxsel="right" class="${boxByRight() ? 'on' : ''}">Right-drag</button></span></div>` +
     '<h4>Drawing</h4>' +
     `<label class="row"><input type="checkbox" id="showLbl" ${design.labelsAlways ? 'checked' : ''}> Always show the boards' names</label>` +
     `<label class="row"><input type="checkbox" id="dsAutoPath" ${design.autoPaths ? 'checked' : ''}> Find air paths automatically from the boards (mouths and vents)</label>` +
     `<label class="row"><input type="checkbox" id="dsAuto" ${design.autoCenter ? 'checked' : ''}> Centre hand-drawn paths in their channel</label>` +
     `<label class="row" title="Round every board end of this cabinet to the mm grid and every board angle to the degree step, keeping joints joined">Quantize <input type="number" id="dsQmm" step="any" value="${design.qMm || 1}" style="width:5em"> mm <input type="number" id="dsQdeg" step="any" value="${design.qDeg || 5}" style="width:5em"> ° <button id="dsQuant">Quantize</button></label>` +
     '<div class="row"><button class="primary" data-close>Done</button></div>';
+  prefsEl.querySelectorAll('[data-boxsel]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        UI.boxSel = b.dataset.boxsel;
+        saveUI();
+        renderPrefs();
+      }),
+  );
   // the drawing's settings (kept with the design, so each cabinet has its own)
   $('showLbl').onchange = (e) => {
     design.labelsAlways = e.target.checked;
@@ -392,6 +403,7 @@ function setMode(mode) {
     fit();
   }
   if (moved) changed();
+  else if (was !== mode) simulate(); // (Cabinet mode's curve is one copy, System mode's every copy)
   draw();
   sync3d(true); // (a 3-D camera seen the first time in this mode: framed on the new scene)
   physSoon(); // (System mode: anything left unheld falls)

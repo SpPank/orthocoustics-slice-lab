@@ -72,22 +72,32 @@ function placeFiber(x, y) {
       draw();
       return;
     }
-    // (a face partly lined already: the new one fills the free stretch round the click)
-    let g0 = 0,
-      g1 = L;
+    // (a face partly lined already: the new one fills the free stretch round the click; it stops LIN_GAP short of
+    // each board it meets in a corner, and of the side panels)
+    const onFab = !!f.p.fabric,
+      run = onFab ? { lo: 0, hi: L, c0: false, c1: false } : faceRun(p, f.side, u);
+    let g0 = run.lo,
+      g1 = run.hi,
+      c0 = run.c0,
+      c1 = run.c1;
     for (const q of on) {
       const [a0, a1] = linSpan(q, p);
-      if (a1 <= u) g0 = Math.max(g0, a1);
-      if (a0 >= u) g1 = Math.min(g1, a0);
+      if (a1 <= u && a1 > g0) [g0, c0] = [a1, false];
+      if (a0 >= u && a0 < g1) [g1, c1] = [a0, false];
     }
-    const onFab = !!f.p.fabric,
+    if (g1 - g0 - (c0 ? LIN_GAP : 0) - (c1 ? LIN_GAP : 0) >= 20) {
+      if (c0) g0 += LIN_GAP;
+      if (c1) g1 -= LIN_GAP;
+    }
+    const zs = onFab ? null : linZGap(p),
       ln = {
         id: nid(),
         pid: f.p.id,
         side: f.side,
         d: onFab ? 50.8 : 25.4,
         dens: onFab ? 48 : 16,
-        ...(on.length ? { a0: r1(g0), a1: r1(g1) } : {}),
+        ...(g0 > 0.05 || g1 < L - 0.05 ? { a0: r1(g0), a1: r1(g1) } : {}),
+        ...(zs ? { z0: zs[0], z1: zs[1] } : {}),
       };
     commit();
     design.linings.push(ln);
@@ -184,6 +194,59 @@ function fiberAt(x, y) {
     return { t: 'lining', id: ln.id, edges: e.l || e.r || e.b || e.t ? e : null };
   }
   return null;
+}
+/** how far a new acoustic panel (a lining) stays off each inside corner: 1" */
+const LIN_GAP = 25.4;
+/** the free run of board p's face (side +1 / -1) round the point u along it (mm from p1): {lo, hi, c0, c1}, c0 / c1
+ *  true where the run ends against another board (a corner), false at the board's own end */
+function faceRun(p, side, u, panels = design.panels) {
+  const t = p.t || design.t,
+    L = hyp(p.x2 - p.x1, p.y2 - p.y1) || 1,
+    ux = (p.x2 - p.x1) / L,
+    uy = (p.y2 - p.y1) / L,
+    o = side * (t / 2 + 0.5), // (just off the face, in the air)
+    Ox = p.x1 - uy * o,
+    Oy = p.y1 + ux * o;
+  let lo = 0,
+    hi = L,
+    c0 = false,
+    c1 = false;
+  for (const q of panels) {
+    if (q === p || q.id === p.id || q.arc || q.fabric) continue;
+    // where the face's line runs through q (convex: clipped edge by edge)
+    const Q = HG.panelQuad(q, design.t),
+      mx = Q.reduce((a, v) => a + v.x, 0) / Q.length,
+      my = Q.reduce((a, v) => a + v.y, 0) / Q.length;
+    let s0 = -Infinity,
+      s1 = Infinity;
+    for (let i = 0; i < Q.length && s0 <= s1; i++) {
+      const A = Q[i],
+        B = Q[(i + 1) % Q.length];
+      let nx = B.y - A.y,
+        ny = -(B.x - A.x);
+      if (nx * (mx - A.x) + ny * (my - A.y) > 0) [nx, ny] = [-nx, -ny]; // (out of q)
+      const num = nx * (Ox - A.x) + ny * (Oy - A.y),
+        den = nx * ux + ny * uy;
+      if (Math.abs(den) < 1e-12) {
+        if (num > 0) s1 = -Infinity;
+      } else if (den > 0) s1 = Math.min(s1, -num / den);
+      else s0 = Math.max(s0, -num / den);
+    }
+    // (a board the face only meets at its end, butted to it, makes a corner there too)
+    if (!(s0 < s1) || s1 < -0.5 || s0 > L + 0.5) continue;
+    if (s1 <= u && s1 >= lo - 0.5) [lo, c0] = [Math.max(0, s1), true];
+    else if (s0 >= u && s0 <= hi + 0.5) [hi, c1] = [Math.min(L, s0), true];
+  }
+  return { lo, hi, c0, c1 };
+}
+/** a new lining's span across the width (z0, z1 of the straight model): LIN_GAP in from each side panel its board
+ *  reaches; null where that leaves too little */
+function linZGap(p) {
+  const W = design.W,
+    [z0, z1] = p.zr || [0, W],
+    a = z0 <= 0.5 ? LIN_GAP : z0,
+    b = z1 >= W - 0.5 ? W - LIN_GAP : z1;
+  return b - a >= 20 ? [r1(a), r1(b)] : null;
 }
 /** a lining's run along its board (mm from p1): [a0, a1], the whole board when unset */
 function linSpan(ln, p) {
@@ -283,7 +346,17 @@ function placeSideLining(k) {
     return;
   }
   commit();
-  const ln = { id: nid(), pid, side: 1, d: 25.4, dens: 48 };
+  const ln = { id: nid(), pid, side: 1, d: 25.4, dens: 48 },
+    b = boxOf(design),
+    t = design.t;
+  // (LIN_GAP in from the boards round it)
+  if (b && b.x1 - b.x0 - 2 * t > 2 * LIN_GAP + 20 && b.y1 - b.y0 - 2 * t > 2 * LIN_GAP + 20)
+    Object.assign(ln, {
+      x0: r1(b.x0 + t + LIN_GAP),
+      x1: r1(b.x1 - t - LIN_GAP),
+      y0: r1(b.y0 + t + LIN_GAP),
+      y1: r1(b.y1 - t - LIN_GAP),
+    });
   design.linings.push(ln);
   sel = [{ t: 'lining', id: ln.id }];
   changed();
@@ -355,6 +428,101 @@ function carryFills() {
     }
   }
   fillMemo.set(d, now);
+}
+/** Acoustic panels (linings) sized to a box go with it when it is resized (a board's length, the width, the height or
+ *  depth): along their board, across the width and on a side panel. An edge within 2" of the end of the run it is on
+ *  (a corner, a side panel) keeps its distance from it; an edge further in moves in proportion. Checked on every
+ *  change against the boards, the width and the linings as they were at the last one; a lining that changed itself
+ *  (dragged, typed, undo) stays as it is. */
+var linMemo = new WeakMap(); // design -> {panels: copies, W, lins: id -> its sizes}
+const LIN_KEYS = ['pid', 'side', 'a0', 'a1', 'z0', 'z1', 'x0', 'x1', 'y0', 'y1'],
+  linSig = (ln) => LIN_KEYS.map((k) => ln[k]).join(',');
+function carryLinings() {
+  const d = design;
+  if (!d || !d.panels) return;
+  const prev = linMemo.get(d),
+    lins = d.linings || [],
+    keep = () =>
+      linMemo.set(d, {
+        panels: d.panels.map((p) => ({ ...p })),
+        W: d.W,
+        lins: new Map(lins.map((ln) => [ln.id, linSig(ln)])),
+      });
+  if (!prev || !lins.length) return keep();
+  const same =
+    prev.W === d.W &&
+    prev.panels.length === d.panels.length &&
+    d.panels.every((p, i) => {
+      const o = prev.panels[i];
+      return o.id === p.id && o.x1 === p.x1 && o.y1 === p.y1 && o.x2 === p.x2 && o.y2 === p.y2 && o.t === p.t;
+    });
+  if (same) return keep();
+  const near = 2 * LIN_GAP,
+    // a position v on a run lo0..hi0, on the run as it is now
+    map = (v, lo0, hi0, lo1, hi1) => {
+      if (!(hi0 - lo0 > 1)) return v;
+      if (Math.abs(v - lo0) <= near) return lo1 + (v - lo0);
+      if (Math.abs(hi0 - v) <= near) return hi1 - (hi0 - v);
+      return lo1 + ((v - lo0) * (hi1 - lo1)) / (hi0 - lo0);
+    },
+    span = (a, b, lo0, hi0, lo1, hi1) => {
+      let A = map(a, lo0, hi0, lo1, hi1),
+        B = map(b, lo0, hi0, lo1, hi1);
+      A = clamp(A, lo1, hi1);
+      B = clamp(B, lo1, hi1);
+      if (B - A < 10)
+        [A, B] = [lo1 + ((a - lo0) * (hi1 - lo1)) / (hi0 - lo0), lo1 + ((b - lo0) * (hi1 - lo1)) / (hi0 - lo0)];
+      return [r1(A), r1(B)];
+    },
+    inside = (panels) => {
+      let x0 = Infinity,
+        x1 = -Infinity,
+        y0 = Infinity,
+        y1 = -Infinity;
+      for (const p of panels)
+        if (!p.arc)
+          for (const v of HG.panelQuad(p, d.t)) {
+            x0 = Math.min(x0, v.x);
+            x1 = Math.max(x1, v.x);
+            y0 = Math.min(y0, v.y);
+            y1 = Math.max(y1, v.y);
+          }
+      return isFinite(x0) ? { x0: x0 + d.t, x1: x1 - d.t, y0: y0 + d.t, y1: y1 - d.t } : null;
+    },
+    B0 = inside(prev.panels),
+    B1 = inside(d.panels);
+  for (const ln of lins) {
+    if (prev.lins.get(ln.id) !== linSig(ln)) continue; // (changed itself)
+    if (ln.pid < 0) {
+      // a side panel's: its rectangle in the inside of the box
+      if (!B0 || !B1) continue;
+      if (ln.x0 != null && ln.x1 != null) [ln.x0, ln.x1] = span(ln.x0, ln.x1, B0.x0, B0.x1, B1.x0, B1.x1);
+      if (ln.y0 != null && ln.y1 != null) [ln.y0, ln.y1] = span(ln.y0, ln.y1, B0.y0, B0.y1, B1.y0, B1.y1);
+      continue;
+    }
+    const p = d.panels.find((q) => q.id === ln.pid),
+      o = prev.panels.find((q) => q.id === ln.pid);
+    if (!p || !o) continue;
+    // along its board: on the free run of its face round its middle, as it was and as it is
+    if (ln.a0 != null && ln.a1 != null) {
+      const L0 = hyp(o.x2 - o.x1, o.y2 - o.y1) || 1,
+        L1 = hyp(p.x2 - p.x1, p.y2 - p.y1) || 1,
+        u0 = (ln.a0 + ln.a1) / 2,
+        R0 = faceRun(o, ln.side, u0, prev.panels),
+        R1 = faceRun(p, ln.side, (u0 * L1) / L0);
+      [ln.a0, ln.a1] = span(ln.a0, ln.a1, R0.lo, R0.hi, R1.lo, R1.hi);
+    }
+    // across the width: between the side panels (or the ends of a board stopped short of one)
+    if (ln.z0 != null || ln.z1 != null) {
+      const [lo0, hi0] = o.zr || [0, prev.W],
+        [lo1, hi1] = p.zr || [0, d.W];
+      // (an end left unset runs to its side panel still)
+      const [z0, z1] = span(ln.z0 != null ? ln.z0 : lo0, ln.z1 != null ? ln.z1 : hi0, lo0, hi0, lo1, hi1);
+      if (ln.z0 != null) ln.z0 = z0;
+      if (ln.z1 != null) ln.z1 = z1;
+    }
+  }
+  keep();
 }
 const fiberKg = (v) => (typeof v === 'number' && v > 0 ? v : { light: 8, std: 16, dense: 32 }[v] || 16);
 /** draw fills (dotted over the chamber) and linings (a band on the board face) */
@@ -499,8 +667,10 @@ function deleteSel() {
     if (s.t === 'tube') design.tubes = (design.tubes || []).filter((q) => q.id !== s.id);
     if (s.t === 'fill') design.fills = (design.fills || []).filter((q) => q.id !== s.id);
     if (s.t === 'lining') design.linings = (design.linings || []).filter((q) => q.id !== s.id);
+    if (s.t === 'feet') delete design.feet;
   }
   sel = keep;
+  if (!design.feet) renderTools(); // (the Feet button off)
   changed();
 }
 function duplicate() {

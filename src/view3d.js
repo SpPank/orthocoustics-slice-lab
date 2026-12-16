@@ -224,6 +224,76 @@
     }
     for (const [a, b, c] of triHoles(rect, holes)) m.tri(P(...a), P(...b), P(...c));
   }
+  /** a board whose outline has more than four corners (a rabbet's step at an end, where the board it holds sits) with
+   *  holes through it: the stretch the holes are in, where it is its full thickness, as a plain board with them cut;
+   *  each end as it is, solid. Where the pieces meet nothing is drawn (they are one board). An outline that isn't its
+   *  full thickness there (a step under a hole): solid, as before */
+  function steppedBoard(q, x0, x1, holes) {
+    // the board's frame: along its longest edge (u), across it (n); its full faces at the least and most n
+    let best = 0,
+      u = [1, 0];
+    q.forEach((a, i) => {
+      const b = q[(i + 1) % q.length],
+        l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (l > best) [best, u] = [l, [(b[0] - a[0]) / l, (b[1] - a[1]) / l]];
+    });
+    const n = [-u[1], u[0]],
+      S = (p) => p[0] * u[0] + p[1] * u[1],
+      T = (p) => p[0] * n[0] + p[1] * n[1],
+      at = (s, t) => [u[0] * s + n[0] * t, u[1] * s + n[1] * t],
+      ss = q.map(S),
+      ts = q.map(T),
+      tLo = Math.min(...ts),
+      tHi = Math.max(...ts);
+    // (where the holes reach along it, and a little more)
+    let sa = Infinity,
+      sb = -Infinity;
+    for (const h of holes) {
+      const c = S([h.x, h.y]),
+        r = (h.wall ? Math.max(h.r || 0, ...h.wall.map((w) => w[0])) : Math.max(h.r || 0, h.rs || 0, h.es || 0)) + 3;
+      sa = Math.min(sa, c - r);
+      sb = Math.max(sb, c + r);
+    }
+    sa = Math.max(sa, Math.min(...ss));
+    sb = Math.min(sb, Math.max(...ss));
+    const full = q.every(
+      (p, i) =>
+        !(ss[i] > sa + 1e-6 && ss[i] < sb - 1e-6) || Math.abs(ts[i] - tLo) < 0.01 || Math.abs(ts[i] - tHi) < 0.01,
+    );
+    if (!(sb - sa > 1) || !full) return slab(q, [], x0, x1);
+    // (the middle, its corners in a board's order: its first face on +n, as panelQuad's)
+    const mid = board([at(sa, tHi), at(sb, tHi), at(sb, tLo), at(sa, tLo)], x0, x1, holes);
+    // the ends: the outline cut at sa and sb (Sutherland-Hodgman, one half-plane each)
+    const clip = (poly, keep) => {
+      const out = [];
+      poly.forEach((a, i) => {
+        const b = poly[(i + 1) % poly.length],
+          ka = keep(S(a)),
+          kb = keep(S(b));
+        if (ka >= 0) out.push(a);
+        if (ka >= 0 !== kb >= 0) {
+          const f = ka / (ka - kb);
+          out.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
+        }
+      });
+      return out;
+    };
+    const m = new Mesh().add(mid);
+    for (const piece of [clip(q, (s) => sa - s), clip(q, (s) => s - sb)])
+      if (piece.length >= 3 && Math.abs(Math.max(...piece.map(S)) - Math.min(...piece.map(S))) > 0.01)
+        m.add(slab(piece, [], x0, x1));
+    // (no lines where the pieces meet: they are one board)
+    const cut = (sv) => Math.abs(sv - sa) < 0.01 || Math.abs(sv - sb) < 0.01;
+    const l = [];
+    for (let i = 0; i < m.l.length; i += 6) {
+      const s0 = m.l[i + 1] * u[0] + m.l[i + 2] * u[1],
+        s1 = m.l[i + 4] * u[0] + m.l[i + 5] * u[1];
+      if (cut(s0) && cut(s1) && Math.abs(s0 - s1) < 0.02) continue;
+      for (let k = 0; k < 6; k++) l.push(m.l[i + k]);
+    }
+    m.l = l;
+    return m;
+  }
   /** a flat board of any outline (outer: [[u, v], ...] in the side view's plane, any shape) with holes through it
    *  (polygons), from X = x0 to x1 across the width: the board parallel to the side panels */
   function slab(outer, holes, x0, x1) {
@@ -326,6 +396,7 @@
    *  direction it runs in): flares, a flush mount's rebate. */
   function board(q, x0, x1, holes) {
     if (!holes || !holes.length) return prism(q, x0, x1);
+    if (q.length > 4) return steppedBoard(q, x0, x1, holes);
     const L = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) || 1,
       ux = (q[1][0] - q[0][0]) / L,
       uy = (q[1][1] - q[0][1]) / L;
@@ -594,6 +665,23 @@
     'attribute vec3 aPos; attribute vec3 aNor; uniform mat4 uMVP; uniform mat4 uView; varying vec3 vN; varying float vZ; void main() { vN = mat3(uView) * aNor; vZ = -(uView * vec4(aPos, 1.0)).z; gl_Position = uMVP * vec4(aPos, 1.0); }';
   const FS =
     'precision highp float; varying vec3 vN; varying float vZ; uniform vec4 uCol; uniform float uLit; uniform float uCut; uniform float uFar; void main() { if (vZ < uCut || vZ > uFar) discard; float d = abs(normalize(vN).z); gl_FragColor = vec4(uCol.rgb * mix(1.0, 0.45 + 0.55 * d, uLit), uCol.a); }';
+  // the floor's shade (theme.floorFade): one rectangle on the floor, each pixel shaded by its distance from the room's
+  // outline (four corners, convex): full inside, falling off exponentially outside to nothing at uF (the corners round,
+  // as the distance does), its alpha dithered about one screen step so an 8-bit screen shows grain, not bands
+  const FVS =
+    'attribute vec2 aP; uniform mat4 uMVP; uniform float uZ; varying vec2 vW; void main() { vW = aP; gl_Position = uMVP * vec4(aP, uZ, 1.0); }';
+  const FFS =
+    'precision highp float; varying vec2 vW; uniform vec2 uC0; uniform vec2 uC1; uniform vec2 uC2; uniform vec2 uC3; uniform float uF; uniform float uA; uniform vec3 uCol; ' +
+    'float seg(vec2 p, vec2 a, vec2 b) { vec2 ab = b - a; float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0); return length(p - a - ab * t); } ' +
+    'float side(vec2 p, vec2 a, vec2 b) { vec2 ab = b - a; return ab.x * (p.y - a.y) - ab.y * (p.x - a.x); } ' +
+    'void main() { vec2 p = vW; ' +
+    'float s0 = side(p, uC0, uC1); float s1 = side(p, uC1, uC2); float s2 = side(p, uC2, uC3); float s3 = side(p, uC3, uC0); ' +
+    'bool inside = (s0 >= 0.0 && s1 >= 0.0 && s2 >= 0.0 && s3 >= 0.0) || (s0 <= 0.0 && s1 <= 0.0 && s2 <= 0.0 && s3 <= 0.0); ' +
+    'float d = inside ? 0.0 : min(min(seg(p, uC0, uC1), seg(p, uC1, uC2)), min(seg(p, uC2, uC3), seg(p, uC3, uC0))); ' +
+    'if (d >= uF) discard; ' +
+    'float a = uA * exp(-4.0 * d / uF); ' +
+    'float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); ' +
+    'gl_FragColor = vec4(uCol, clamp(a + (n - 0.5) * 0.024 * step(0.0005, a), 0.0, 1.0)); }';
   const VIEWS = {
     Perspective: [-0.96, 0.44, false],
     Top: [-Math.PI / 2, Math.PI / 2, true],
@@ -806,17 +894,54 @@
       }
       objs = list.map(mk);
       box = bounds();
-      // construction-plane grid on Z = 0, sized to the model, with the X (red) and Y (green) axes from the origin
-      const b = box || [0, 0, 0, 1000, 1000, 1000],
+      // construction-plane grid on Z = 0, over the area holding the objects (every one but the room's walls and floor:
+      // the mic too) and half as big again (a quarter more each way), with the X (red) and Y (green) axes from the origin
+      let ob = null;
+      for (const o of objs) {
+        if (/^room/.test(o.key)) continue;
+        for (let i = 0; i < o.t.length; i += 6) {
+          if (!ob) ob = [o.t[i], o.t[i + 1], o.t[i + 2], o.t[i], o.t[i + 1], o.t[i + 2]];
+          for (let k = 0; k < 3; k++) {
+            if (o.t[i + k] < ob[k]) ob[k] = o.t[i + k];
+            if (o.t[i + k] > ob[k + 3]) ob[k + 3] = o.t[i + k];
+          }
+        }
+      }
+      const b = ob || box || [0, 0, 0, 1000, 1000, 1000],
         st = theme.gridStep || 100,
-        pad = Math.max(300, 0.35 * Math.max(b[3] - b[0], b[4] - b[1]));
-      const gx0 = Math.floor((Math.min(0, b[0]) - pad) / st) * st,
-        gx1 = Math.ceil((b[3] + pad) / st) * st,
-        gy0 = Math.floor((Math.min(0, b[1]) - pad) / st) * st,
-        gy1 = Math.ceil((b[4] + pad) / st) * st;
-      const g = [];
-      for (let x = gx0; x <= gx1 + 1e-6; x += st) g.push(x, gy0, 0, x, gy1, 0);
-      for (let y = gy0; y <= gy1 + 1e-6; y += st) g.push(gx0, y, 0, gx1, y, 0);
+        px = Math.max(st, 0.25 * (b[3] - b[0])),
+        py = Math.max(st, 0.25 * (b[4] - b[1]));
+      // (a side with a wall on it: the grid runs exactly to the wall, nearer or further than the margin)
+      const gw = theme.gridWalls || {},
+        at = (v, d) => (v != null && isFinite(v) ? v : d);
+      const gx0 = at(gw.x0, Math.floor((b[0] - px) / st) * st),
+        gx1 = at(gw.x1, Math.ceil((b[3] + px) / st) * st),
+        gy0 = at(gw.y0, Math.floor((b[1] - py) / st) * st),
+        gy1 = at(gw.y1, Math.ceil((b[4] + py) / st) * st);
+      const g = [],
+        // (the lines on the grid's own steps, and its edges)
+        steps = (a0, a1) => {
+          const L = [a0];
+          for (let v = Math.ceil(a0 / st + 1e-6) * st; v < a1 - 1e-6; v += st) L.push(v);
+          if (a1 > a0) L.push(a1);
+          return L;
+        };
+      // (turned walls: each line cut off where it leaves the room, gw.cuts: keep n . (p - a) <= 0)
+      const line = (x0, y0, x1, y1) => {
+        let t0 = 0,
+          t1 = 1;
+        for (const c of gw.cuts || []) {
+          const d0 = c.n[0] * (x0 - c.a[0]) + c.n[1] * (y0 - c.a[1]),
+            d1 = c.n[0] * (x1 - c.a[0]) + c.n[1] * (y1 - c.a[1]);
+          if (d0 > 0 && d1 > 0) return;
+          if (d0 > 0) t0 = Math.max(t0, d0 / (d0 - d1));
+          else if (d1 > 0) t1 = Math.min(t1, d0 / (d0 - d1));
+        }
+        if (t1 - t0 < 1e-6) return;
+        g.push(x0 + (x1 - x0) * t0, y0 + (y1 - y0) * t0, 0, x0 + (x1 - x0) * t1, y0 + (y1 - y0) * t1, 0);
+      };
+      for (const x of steps(gx0, gx1)) line(x, gy0, x, gy1);
+      for (const y of steps(gy0, gy1)) line(gx0, y, gx1, y);
       gridN = g.length / 3;
       gl.bindBuffer(gl.ARRAY_BUFFER, gridBuf);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(g), gl.STATIC_DRAW);
@@ -1009,6 +1134,48 @@
       gl.uniform4f(uCol, c[0], c[1], c[2], a);
       withModel(o, () => gl.drawArrays(gl.TRIANGLES, 0, o.t.length / 6));
     }
+    let fprog = null,
+      fbuf = null,
+      fu = null;
+    /** the floor's shade (theme.floorFade: { pts: four corners [x, y], z, F, a, col }) */
+    function floorFade(M) {
+      const f = theme.floorFade;
+      if (!f || !f.pts || f.pts.length !== 4) return;
+      if (!fprog) {
+        fprog = gl.createProgram();
+        gl.attachShader(fprog, sh(gl.VERTEX_SHADER, FVS));
+        gl.attachShader(fprog, sh(gl.FRAGMENT_SHADER, FFS));
+        gl.linkProgram(fprog);
+        if (!gl.getProgramParameter(fprog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(fprog));
+        fbuf = gl.createBuffer();
+        fu = {};
+        for (const k of ['uMVP', 'uZ', 'uC0', 'uC1', 'uC2', 'uC3', 'uF', 'uA', 'uCol'])
+          fu[k] = gl.getUniformLocation(fprog, k);
+        fu.aP = gl.getAttribLocation(fprog, 'aP');
+      }
+      // (the rectangle: the outline's extent and as far again as the fade reaches)
+      const X = f.pts.map((p) => p[0]),
+        Y = f.pts.map((p) => p[1]),
+        x0 = Math.min(...X) - f.F,
+        x1 = Math.max(...X) + f.F,
+        y0 = Math.min(...Y) - f.F,
+        y1 = Math.max(...Y) + f.F;
+      gl.useProgram(fprog);
+      gl.disableVertexAttribArray(aNor); // (only its corners go in: no other attribute left reading)
+      gl.bindBuffer(gl.ARRAY_BUFFER, fbuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([x0, y0, x1, y0, x0, y1, x1, y1]), gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(fu.aP);
+      gl.vertexAttribPointer(fu.aP, 2, gl.FLOAT, false, 8, 0);
+      gl.uniformMatrix4fv(fu.uMVP, false, M.mvp);
+      gl.uniform1f(fu.uZ, f.z);
+      f.pts.forEach((p, i) => gl.uniform2f(fu['uC' + i], p[0], p[1]));
+      gl.uniform1f(fu.uF, Math.max(1, f.F));
+      gl.uniform1f(fu.uA, f.a);
+      gl.uniform3f(fu.uCol, f.col[0], f.col[1], f.col[2]);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.disableVertexAttribArray(fu.aP);
+      gl.useProgram(prog);
+    }
     function render() {
       resize();
       const w = canvas.width,
@@ -1069,6 +1236,7 @@
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
         gl.depthMask(false);
+        floorFade(M);
         for (const o of objs) {
           const a = aOf(o);
           if (a < 1) tris(o, a);
@@ -1348,8 +1516,35 @@
       }
       return best;
     }
+    /** a selection box on screen (CSS pixels, x0 < x1, y0 < y1): for each object {key, place, all: every point of it
+     *  inside the box, any: some point of it inside} */
+    function boxPick(x0, y0, x1, y1) {
+      const [cw, ch] = css(),
+        M = mats().mvp,
+        out = [];
+      for (const o of objs) {
+        const t = o.t;
+        let all = true,
+          any = false;
+        for (let i = 0; i < t.length; i += 6) {
+          const w = M[3] * t[i] + M[7] * t[i + 1] + M[11] * t[i + 2] + M[15];
+          if (!(w > 0)) {
+            all = false; // (behind the camera)
+            continue;
+          }
+          const p = xf(M, t[i], t[i + 1], t[i + 2]),
+            sx = ((p[0] + 1) / 2) * cw,
+            sy = ((1 - p[1]) / 2) * ch;
+          if (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1) any = true;
+          else all = false;
+        }
+        if (t.length) out.push({ key: o.key, place: o.place || 0, all, any });
+      }
+      return out;
+    }
     return {
       cam,
+      boxPick,
       pickedCopy: () => pickedCopy,
       // (each object's own movement, fn(key, copy) -> a 4 x 4 matrix or null: drawn so without being rebuilt)
       setModels: (fn) => {

@@ -87,7 +87,7 @@ function physBodies() {
   proj.cabs.forEach((c, i) => {
     const d = i === proj.active ? design : c;
     if (!d || !d.panels || !d.panels.length || d.hidden) return;
-    const pts = cabOutline(d);
+    const pts = cabOutline(d).concat(feetPts(d)); // (standing on its feet, when it has them)
     if (pts.length < 3) return;
     const lv = d.panels.filter((p) => !p.arc && Math.abs(p.x2 - p.x1) > Math.abs(p.y2 - p.y1)),
       bot = lv.reduce((a, p) => (!a || p.y1 + p.y2 < a.y1 + a.y2 ? p : a), null);
@@ -259,6 +259,7 @@ function physStart(bodies, D, noCommit) {
       ),
       S = Math.max(0, ...below.filter((o) => o.top <= b.bottom + Math.max(tol, b.top - b.bottom)).map((o) => o.top));
     if (b.bottom < S) {
+      b.lift = (b.lift || 0) + S - b.bottom; // (mm: a move too, though it comes before the run starts)
       b.p = pv(b.p, [0, S - b.bottom, 0]);
       physShape(b);
     }
@@ -579,7 +580,11 @@ function physModel(cab, place) {
 /** the frame drawn: every 3-D view's meshes moved, the flat views redrawn (they ask physModel themselves) */
 function physShow() {
   const cabOf = (k) =>
-    k.startsWith('other:') ? +k.slice(6) : /^(panel|arc|side|driver|tube|slat|lining):/.test(k) ? proj.active : null;
+    k.startsWith('other:')
+      ? +k.slice(6)
+      : /^(panel|arc|side|driver|tube|slat|lining|foot):/.test(k)
+        ? proj.active
+        : null;
   for (const v of VPS)
     if (is3d(v) && v.v3 && v.v3.setModels) {
       v.v3.setModels((key, place) => {
@@ -608,7 +613,9 @@ function physEnd() {
         ? Math.hypot(b.x[0] - b.x0[0], b.x[2] - b.x0[2]) > 5e-4 || physTurned(b) > 8.7e-4
         : Math.hypot(...pv(b.x, b.x0, -1)) > 5e-5 || physTurned(b) > 1.7e-4) ||
       // (one dragged: written where it ended up, not where the pointer let go, if something was in the way)
-      (P.grab && P.grab.list.some((f) => f.i === b.cab && (f.place == null || f.place === b.place))),
+      (P.grab && P.grab.list.some((f) => f.i === b.cab && (f.place == null || f.place === b.place))) ||
+      // (lifted clear before the run, and nothing more: that lift is written, or it starts sunk again and again)
+      b.lift > 0.05,
   );
   if (P.vibeSession && moved.length) commit();
   for (const b of P.dyn) {

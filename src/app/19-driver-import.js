@@ -543,6 +543,7 @@ function loadDesign(d) {
     commit();
     proj.cabs = d.cabs.map((c) => Object.assign(baseDesign('Cabinet'), c));
     for (const c of proj.cabs) foldAcross(c); // (a one-copy cabinet's place across the room: all in its Off centre)
+    for (const c of proj.cabs) centreTaper(c); // (an angled cabinet slid off its place by an older re-pivot: back on it)
     for (const c of proj.cabs) if (c.taper) withDesign(c, repivotTaper); // (angled side panels: about the driver)
     for (const c of proj.cabs) dropSlipPulls(c);
     proj.hist = [];

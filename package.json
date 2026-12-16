@@ -5,7 +5,7 @@
   "scripts": {
     "build": "node build.js",
     "serve": "node serve.js",
-    "test": "node test/validate.js && node test/drawn_vs_hornresp.js",
+    "test": "node test/validate.js && node test/drawn_vs_hornresp.js && node test/pr_vs_hornresp.js",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

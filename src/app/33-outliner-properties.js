@@ -34,6 +34,7 @@ function icon(name) {
     tube: '<rect x="1.5" y="4.5" width="11" height="5" rx="1"/>',
     path: '<path d="M1.8 10.5c3 0 2.2-7 5.2-7s2.2 7 5.2 7"/>',
     boundary: '<path d="M2 12 12 2" stroke-dasharray="1.6 1.8"/>',
+    feet: '<rect x="2" y="2.5" width="10" height="6.5" rx=".8"/><path d="M3.8 9v2.8M10.2 9v2.8"/>',
     fiber:
       '<path d="M1.5 5c1.4-2 2.8 2 4.2 0s2.8 2 4.2 0 2.8 2 2.6 0M1.5 9.4c1.4-2 2.8 2 4.2 0s2.8 2 4.2 0 2.8 2 2.6 0"/>',
     group: '<path d="M2 5h10v7H2z"/><path d="M1.5 2.5h11V5h-11z"/>',
@@ -145,6 +146,15 @@ function outlineGroups() {
       ],
     ],
     [
+      'feet',
+      'Feet',
+      'feet',
+      (() => {
+        const f = feetOf(design);
+        return f ? [{ t: 'feet', id: 1, name: 'Feet', note: `4 × ${fmtL(f.D)} × ${fmtL(f.H)}` }] : [];
+      })(),
+    ],
+    [
       'bounds',
       'Boundaries',
       'boundary',
@@ -197,7 +207,7 @@ function outlineRows() {
         eye: { on: !d.hidden, btn: `#cabTabs [data-eye="${i}"]` },
       });
       if (closed) return;
-      // its copies, each where it is (a click opens the cabinet's System panel, where they are placed)
+      // its copies, by number (a click opens the cabinet's System panel, where they are placed)
       const P = placesOf(d, true);
       if (P.length > 1)
         P.forEach((q, k) =>
@@ -205,9 +215,8 @@ function outlineRows() {
             k: 's' + i + 'pl' + k,
             d: d0 + 1,
             ic: 'cabinet',
-            name: 'Copy ' + (k + 1),
+            name: String(k + 1), // (its number: the copy it is)
             place: k,
-            note: `${fmtL(+q.z || 0)} across${q.x || q.y ? `, ${fmtL(+q.y || 0)} up, ${fmtL(+q.x || 0)} back` : ''}${q.pan ? `, ${+q.pan}°` : ''}`,
             cab: i,
             cur,
           }),
@@ -541,7 +550,16 @@ var propsQueued = false,
  *  and put back after each rebuild and again once it has laid out. */
 var SIDE_SCROLLERS = '#propsEd, #propsEd .pmid, #propsEd .ppage, #propsEd .oltree', // (var: in use at start-up)
   sideScrollAt = new Map(), // key -> scrollTop, as last scrolled
-  sideRebuiltAt = 0; // (when the panel was last rebuilt: scrolls just after are the browser's, not the user's)
+  sideRebuiltAt = 0, // (when the panel was last rebuilt: scrolls just after are the browser's, not the user's)
+  sideUserAt = 0; // (the wheel, a key or a press last: a scroll right after one is the user's, rebuild or not)
+for (const t of ['wheel', 'keydown', 'pointerdown', 'touchmove'])
+  document.addEventListener(
+    t,
+    () => {
+      sideUserAt = performance.now();
+    },
+    { capture: true, passive: true },
+  );
 function sideScrollKey(el) {
   if (el.id) return '#' + el.id;
   const c = el.classList.contains('pmid') ? 'mid' : el.classList.contains('oltree') ? 'ol' : 'page';
@@ -552,8 +570,17 @@ document.addEventListener(
   (e) => {
     const el = e.target;
     if (!(el instanceof Element) || !el.matches(SIDE_SCROLLERS)) return;
-    if (performance.now() - sideRebuiltAt < 300) return;
-    sideScrollAt.set(sideScrollKey(el), el.scrollTop);
+    const now = performance.now(),
+      key = sideScrollKey(el),
+      v = sideScrollAt.get(key);
+    // just after a rebuild a scroll is the browser's (a page cut short drops it), unless the user has just scrolled and
+    // the page is long enough for where it was (the graph redrawing a dancer's ears rebuilds it a few times a second)
+    if (
+      now - sideRebuiltAt < 300 &&
+      !(now - sideUserAt < 500 && (v == null || v <= el.scrollHeight - el.clientHeight + 1))
+    )
+      return;
+    sideScrollAt.set(key, el.scrollTop);
   },
   true,
 );
@@ -612,6 +639,7 @@ function objWords() {
       boundary: 'Boundary',
       fill: 'Fiberglass fill',
       lining: 'Fiberglass lining',
+      feet: 'Feet',
     }[sel[0] && sel[0].t];
   if (!sel.length) return { kind: 'Nothing selected', name: '' };
   return { kind: kind || name || 'Properties', name: name || kind || '' };
@@ -626,6 +654,9 @@ function organizeProps() {
     UI.ptabTree = DEFAULT_TABS();
     UI.ptabCap = {};
     UI.subTree = { ...(UI.subTree || {}), cabinet: DEFAULT_CAB_SUBS() };
+    // (the Room and mic tab: Microphone above Room, both open)
+    UI.subTree.mic = { dir: 'col', kids: [['mic'], ['room']] };
+    UI.shut = { ...(UI.shut || {}), mic: false, room: false };
     UI.subPin = { ...(UI.subPin || {}), cabinet: 'results' }; // (Results pinned to the Cabinet tab's bottom: in view, the rest scrolling above it)
   }
   renderOutliner();
@@ -675,7 +706,9 @@ function organizeProps() {
         box = head.querySelector('.tgtools');
         for (const n of [...el.childNodes]) if (!(n.classList && n.classList.contains('tunettl'))) box.appendChild(n);
       } else if (el.childElementCount > 1) P.push({ tab: 'dsp', key: 'target', title: 'Target curve', el, at: 1 });
-    } else if (bar === 'mic') P.push({ tab: 'mic', key: 'mic', title: 'Microphone', el });
+    } else if (bar === 'mic') P.push({ tab: 'mic', key: 'mic', title: 'Mic', el });
+    else if (bar === 'room')
+      P.push({ tab: 'mic', key: 'room', title: 'Room', el }); // (its own sub-tab beside Microphone)
     else if (ttl === 'Box modes') P.push({ tab: 'cabinet', key: 'modes', title: 'Box modes', el, at: 11, fam: 'cab' });
     else if (ttl) P.push({ tab: 'x:' + ttl, key: 'x-' + ttl, title: ttl, el });
   }

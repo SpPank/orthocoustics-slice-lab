@@ -214,10 +214,11 @@ function micUpdate() {
       if (d && d.off == null) d.off = proj.mic.off;
     delete proj.mic.off;
   }
+  micZFix();
   if (proj.mic && proj.mic.auto) {
     const m = micDefault();
     if (m) {
-      Object.assign(proj.mic, m);
+      Object.assign(proj.mic, m, { z: cabZ(subCab()) }); // (in front of the sub, across too)
       proj.mic.side = m.x < m.ax ? 1 : -1;
     }
   }
@@ -228,10 +229,19 @@ let room = null;
 function roomUpdate() {
   const mc = proj.mic;
   room = null;
-  if (!mc || !(mc.floor || mc.wall || mc.ceil || mc.sides)) return;
+  if (mc) {
+    mc.floor = true; // (there is always a floor)
+    // (the side walls were one switch, and one material: each its own now)
+    if (mc.left == null && mc.right == null) mc.left = mc.right = !!mc.sides;
+    if (mc.mat && mc.mat.sides && !mc.mat.left) mc.mat.left = mc.mat.right = mc.mat.sides;
+    mc.sides = !!(mc.left || mc.right); // (either side wall: kept for the old checks)
+  }
+  if (proj.npcs && proj.npcs.length > NPC_MAX) proj.npcs.length = NPC_MAX; // (one Binaural Mic: an older project's first)
+  if (!mc || !(mc.floor || mc.wall || mc.ceil || mc.sides || mc.front)) return;
   let list = proj.cabs.length ? proj.cabs.map((d, i) => (i === proj.active ? design : d)) : [design];
   list = list.filter((d) => d && !d.hidden);
   if (!list.length) list = [design]; // hidden cabinets don't shape the room
+  fitCopiesToRoom(list); // (copies wider apart than the room, side walls on: closed up to fit)
   let y0 = Infinity,
     x0 = Infinity,
     x1 = -Infinity,
@@ -240,8 +250,8 @@ function roomUpdate() {
   for (const d of list) {
     const b = boxOf(d);
     if (b) {
-      if (b.y0 < y0) {
-        y0 = b.y0;
+      if (b.y0 - feetH(d) < y0) {
+        y0 = b.y0 - feetH(d); // (a cabinet on feet: the floor under them)
         bot = d;
         botB = b;
       }
@@ -250,14 +260,14 @@ function roomUpdate() {
     }
   }
   if (!isFinite(y0)) return;
+  mc.floor = true; // (there is always a floor: sound needs air, and the air sits on something)
   const side = mc.side || (isFinite(mc.x) && mc.x > (x0 + x1) / 2 ? -1 : 1),
     gap = Math.max(0, mc.gap || 0);
-  // the gap is from the back of the bottom cabinet (the one on the floor); a cabinet sticking out further back holds the wall off
-  const back = side > 0 ? botB.x1 : botB.x0,
-    far = side > 0 ? x1 : x0;
-  let xw = back + side * gap;
-  const held = side * (far - xw) > 0;
-  if (held) xw = far;
+  // the gap is from the back of the cabinet closest to the wall (the furthest back of them all)
+  const back = side > 0 ? x1 : x0,
+    far = back,
+    held = false;
+  const xw = back + side * gap;
   const H = Math.max(300, mc.ceilH || 3657.6); // ceiling height above the floor
   // side walls: the room's width runs across the cabinets (into the screen); the cabinets' middle plane sits `off` from the room's centre
   const cabW = Math.max(
@@ -268,7 +278,14 @@ function roomUpdate() {
     ),
     Wr = Math.max(cabW + 50, mc.roomW || 4876.8);
   const mat = Object.assign(
-    { floor: 'hardwood', ceil: 'sheetrock', wall: 'sheetrock', sides: 'sheetrock' },
+    {
+      floor: 'hardwood',
+      ceil: 'sheetrock',
+      wall: 'sheetrock',
+      left: 'sheetrock',
+      right: 'sheetrock',
+      front: 'sheetrock',
+    },
     mc.mat || {},
   );
   const absorb = absorberPanels(list, { xw, side, yf: y0, yc: y0 + H, Wr: Math.max(cabW + 50, mc.roomW || 4876.8) });
@@ -425,10 +442,27 @@ function roomUpdate() {
   for (const b of absorb.blocks) for (const x of cornersOf(b)) deep = Math.max(deep, into * (x - xw));
   if (mc.vol && mc.vol.on) deep = Math.max(deep, mc.vol.d[1] || 0);
   const ppl = npcShown() ? (proj.npcs || []).filter((n) => !n.hidden && npcClip(n)) : [];
-  for (const n of ppl) if (n.kind !== 'sit') deep = Math.max(deep, (+n.d || 0) + 600); // a dancer stands inside the room
+  for (const n of ppl) if (n.kind !== 'sit' && !npcAtMic(n)) deep = Math.max(deep, (+n.d || 0) + 600); // a dancer stands inside the room (at the mic: the mic's in already)
+  // the front wall: the room's length from the back wall (as far out as the furthest object, at the least)
+  const front = !!mc.front,
+    Lr = Math.max(deep + 100, mc.roomL || 6096);
   room = {
-    xf: xw + into * deep,
-    L: deep,
+    xf: xw + into * Lr, // (the room's length, with or without the front wall)
+    L: Lr,
+    Lr,
+    deep, // (the furthest object out from the back wall: the front wall is never nearer)
+    // each surface's turn (degrees; the floor never turns): the back and front walls about their middles, the side walls
+    // about their back corners, the ceiling along its back edge (26-ears.js: roomPlanes)
+    rot: ((r) => ({
+      ceil: +r.ceil || 0,
+      wall: +r.wall || 0,
+      left: +r.left || 0,
+      right: +r.right || 0,
+      front: +r.front || 0,
+    }))(mc.rot || {}),
+    front,
+    left: !!mc.left,
+    right: !!mc.right,
     absorbers: absorb.info,
     blocks: absorb.blocks,
     panels: own.concat(absorb.panels),
@@ -451,7 +485,65 @@ function roomUpdate() {
     bottom: bot && (bot.name || 'the bottom cabinet'),
     gap: side * (xw - back),
   };
+  room.rotated = ['ceil', 'wall', 'left', 'right', 'front'].some((k) => room[k] && Math.abs(room.rot[k]) > 0.01);
+  sealBlocks(room);
   if (ppl.length) peopleIn(room, ppl, mc);
+}
+/** how big each fiberglass box (a panel, an absorber cabinet) is to the sound that would bend round it, its face (the
+ *  narrower of its two long sides; 27-room-gpu.js: blockT fades it out below the frequency whose wavelength that is).
+ *  An end of a side that meets a room surface (within 3") has no way round it: with one end against a surface the side
+ *  counts double (it and its mirror image), with both (floor to ceiling, wall to wall, a corner closed off) the sound
+ *  can't get round that way at all. Both sides closed: no fade. */
+function sealBlocks(rm) {
+  const TOL = 76.2,
+    R = rm.rot || {},
+    flat = (k) => !(Math.abs(R[k] || 0) > 0.01),
+    planes = []; // [axis, where, the room side's sign]
+  if (rm.wall && flat('wall')) planes.push([0, rm.xw, -rm.side]);
+  if (rm.front && flat('front')) planes.push([0, rm.xw - rm.side * rm.Lr, rm.side]);
+  if (rm.floor) planes.push([1, rm.yf, 1]);
+  if (rm.ceil && flat('ceil')) planes.push([1, rm.yc, -1]);
+  if (rm.left && flat('left')) planes.push([2, -rm.Wr / 2, 1]);
+  if (rm.right && flat('right')) planes.push([2, rm.Wr / 2, -1]);
+  for (const b of rm.blocks) {
+    if (b.kind || !planes.length) continue;
+    const world = (p) => {
+      if (b.M) {
+        const d = [p[0] - b.c[0], p[1] - b.c[1], p[2] - b.c[2]];
+        return [0, 1, 2].map((k) => b.c[k] + b.M[k][0] * d[0] + b.M[k][1] * d[1] + b.M[k][2] * d[2]);
+      }
+      if (b.rot) {
+        const q = rotPt(b.rot, p[0], p[1], p[2] - b.zc);
+        return [q.x, q.y, q.z + b.zc];
+      }
+      return p;
+    }; // (out of the box's own frame)
+    const lo = [b.x0, b.y0, b.z0],
+      hi = [b.x1, b.y1, b.z1],
+      len = [0, 1, 2].map((k) => hi[k] - lo[k]),
+      thin = len.indexOf(Math.min(...len));
+    let face = Infinity;
+    for (let k = 0; k < 3; k++) {
+      if (k === thin) continue;
+      let shut = 0;
+      for (const at of [lo[k], hi[k]]) {
+        // this end: its four corners; shut when two of them (an edge) touch one surface
+        const cn = [];
+        const [i, j] = [0, 1, 2].filter((a) => a !== k);
+        for (const u of [lo[i], hi[i]])
+          for (const v of [lo[j], hi[j]]) {
+            const p = [0, 0, 0];
+            p[k] = at;
+            p[i] = u;
+            p[j] = v;
+            cn.push(world(p));
+          }
+        if (planes.some(([ax, w, s]) => cn.filter((P) => s * (P[ax] - w) <= TOL).length >= 2)) shut++;
+      }
+      face = Math.min(face, shut === 2 ? Infinity : len[k] * (shut ? 2 : 1));
+    }
+    b.face = isFinite(face) ? face : 1e9;
+  }
 }
 /** each person's equivalent absorption (m² sabins), by octave band (125 Hz - 4 kHz); below 125 Hz it keeps falling at
  *  the same rate per octave (a body is small next to the wavelength), to 0.02 at the least */
@@ -474,9 +566,13 @@ function peopleIn(rm, ppl, mc) {
   rm.ppl = ppl.length;
   rm.S = Math.max(
     1,
-    (mc.floor ? W * L : 0) + (mc.ceil ? W * L : 0) + (mc.wall ? W * Hm : 0) + (mc.sides ? 2 * L * Hm : 0),
+    (mc.floor ? W * L : 0) +
+      (mc.ceil ? W * L : 0) +
+      ((mc.wall ? 1 : 0) + (mc.front ? 1 : 0)) * W * Hm +
+      ((mc.left ? 1 : 0) + (mc.right ? 1 : 0)) * L * Hm,
   ); // m², the surfaces that are there
   for (const n of ppl) {
+    if (n.kind === 'static') continue; // (just a head: no body in the way)
     const c = npcClip(n),
       step = Math.max(1, Math.round(c.fps / 2));
     let hx = 0,
@@ -484,7 +580,8 @@ function peopleIn(rm, ppl, mc) {
       hy = 0,
       ny = 0,
       k = 0;
-    for (let fi = 0; fi < npcLoopLen(c); fi += step) {
+    for (let fi = 0; fi < (n.kind === 'static' ? 1 : npcLoopLen(c)); fi += step) {
+      // (standing still: one pose)
       const P = npcPose(n, fi);
       if (!P) continue;
       hx += P.hips[0];
@@ -621,7 +718,7 @@ function absorberPanels(list, R) {
       d: pl && pl.d,
       ag: pl && pl.gap,
       dens,
-      thick: Math.min(b.x1 - b.x0, b.y1 - b.y0, 2 * half),
+      thick: Math.min(b0.x1 - b0.x0, b0.y1 - b0.y0, 2 * half),
     });
   }
   return { panels, info, blocks };
@@ -629,7 +726,7 @@ function absorberPanels(list, R) {
 // ---- the mic volume (Average over a volume). proj.mic.vol: { on, z: [lo, hi] sideways from the sub's middle,
 //      d: [lo, hi] out from the back wall, h: [lo, hi] above the floor } (mm). The response is averaged over a grid of
 //      mic points in that box: the energy mean at each frequency, after the cabinets are added point by point.
-const volOn = () => !!(proj.mic && proj.mic.vol && proj.mic.vol.on && room && room.wall && room.floor);
+const volOn = () => !!(proj.mic && proj.mic.vol && proj.mic.vol.on && room && room.floor); // (no back wall needed: its depth is from the front of the cabinets)
 // ---- how the mic listens (Mic bar switch). proj.mic.mode: 'omni' | 'cardioid' | 'volume' (Spatial average: the mic
 //      volume above) | 'dance' (Dancing sim: to come; listens like omni for now). Older projects: from the volume tick.
 const MIC_MODES = [
@@ -637,45 +734,84 @@ const MIC_MODES = [
   [
     'cardioid',
     'Cardioid',
-    'Aimed at the speakers (the reference point of the mic): a path arriving at angle θ off the aim is weighted (1 + cos θ) / 2, so sound from behind is nulled; the scattered (diffuse) energy counts a third, as it does for a real cardioid',
+    'Aimed straight at the back wall, square to it wherever the mic is (then turned by Mic pan): a path arriving at angle θ off the aim is weighted (1 + cos θ) / 2, so sound from behind is nulled; the scattered (diffuse) energy counts a third, as it does for a real cardioid',
   ],
   [
     'volume',
     'Spatial average',
-    'Averages over a box of mic positions (a seat, a listening area): the energy mean over 9 across x 9 deep x 3 high points x the density (2 x 2 x 2 on the CPU), with the cabinets added at each point first. The three sliders become from-to ranges; drag the mic to move the whole box. Needs the floor and back wall.',
+    'Averages over a box of mic positions (a seat, a listening area): the energy mean over 9 across x 9 deep x 3 high points x the density (on the CPU, as many as fit about 10 s, 8 to 50, spread evenly through the box), with the cabinets added at each point first. The three sliders become from-to ranges; drag the mic to move the whole box.',
   ],
   [
     'dance',
-    'NPC',
-    'Listens at the ears of the NPCs (one is added when picked; dancing or sitting, set in this panel): each ear hears as a point on a rigid sphere head (8.75 cm, ears 10 degrees behind square): as an open mic in the bass, the far ear shadowed by the head higher up. Every frame of the clip; the response is the energy mean over all of them, and each ear has its own curve. Without a dancer it listens like omni.',
+    'Binaural Mic',
+    'Listens at the ears of the NPCs (one is added when picked; standing still, sitting or dancing, set in this panel): each ear hears as a point on a rigid sphere head (8.75 cm, ears 10 degrees behind square): as an open mic in the bass, the far ear shadowed by the head higher up. Every frame of the clip; the response is the energy mean over all of them, and each ear has its own curve. Without a dancer it listens like omni.',
   ],
 ].filter(([k]) => k !== 'dance' || !DANCE_OFF);
 const micMode = () => {
   const mc = proj.mic || {};
   return MIC_MODES.some(([k]) => k === mc.mode) ? mc.mode : mc.vol && mc.vol.on ? 'volume' : 'omni';
 };
-/** the cardioid's aim (unit vector, level, toward the mic's reference point on the speakers, then panned), or null when it isn't cardioid */
+/** the cardioid's aim (unit vector, level, straight at the back wall, then panned), or null when it isn't cardioid */
 function micAim() {
-  if (micMode() !== 'cardioid' || !room) return null;
-  const mc = proj.mic,
-    v0 = [mc.ax - mc.x, 0, cabZ(subCab()) - micZAbs()],
-    L = Math.hypot(...v0); // level: no tilt up or down
-  const v = L > 1 ? v0.map((q) => q / L) : [room.side || 1, 0, 0]; // at the reference point itself: toward the back wall
-  const pan = ((+mc.pan || 0) * Math.PI) / 180,
-    hl = Math.hypot(v[0], v[2]);
-  if (pan && hl > 1e-6) {
-    // Mic pan: turned about the vertical, + toward the right-hand wall as you face the speakers
-    const hx = v[0] / hl,
-      hz = v[2] / hl,
-      sd = room.side || 1,
-      rx = -sd * hz,
-      rz = sd * hx,
-      c = Math.cos(pan),
-      sn = Math.sin(pan);
-    v[0] = hl * (c * hx + sn * rx);
-    v[2] = hl * (c * hz + sn * rz);
+  return micMode() === 'cardioid' ? micAimVec() : null;
+}
+/** the way the mic faces whatever its type (the cardioid's aim, the Binaural Mic's head): level, straight at the back
+ *  wall, square to it wherever the mic is, then turned by Mic pan (+ toward the right-hand wall as you face it) */
+function micAimVec() {
+  if (!room || !proj.mic) return null;
+  const pan = ((+proj.mic.pan || 0) * Math.PI) / 180;
+  return [(room.side || 1) * Math.cos(pan), 0, Math.sin(pan)];
+}
+/** the sweet spot: where it makes an equilateral triangle with the two cabinets (or copies) nearest the back wall's
+ *  corners (the two furthest apart when there's no room), out into the room, at the height of their middles; and
+ *  the pan that faces the middle between them. null when there aren't two. { x, y, z (room), pan } */
+function sweetSpot() {
+  const sd = (room && room.side) || 1,
+    into = -sd,
+    pts = []; // (each copy's front face, its middle across, its middle up: [deep, across, up])
+  const list = (proj.cabs.length ? proj.cabs.map((d, i) => (i === proj.active ? design : d)) : [design]).filter(
+    (d) => d && !d.hidden,
+  );
+  for (const d of list) {
+    const b = boxOf(d);
+    if (b)
+      for (const q of placesOf(d))
+        pts.push([(sd > 0 ? b.x0 : b.x1) + (+q.x || 0), cabZ(d) + (+q.z || 0), (b.y0 + b.y1) / 2 + (+q.y || 0)]);
   }
-  return v;
+  if (pts.length < 2) return null;
+  const back = room ? room.xw : sd > 0 ? Math.max(...pts.map((p) => p[0])) : Math.min(...pts.map((p) => p[0])),
+    W2 = room ? room.Wr / 2 : 1e6,
+    dist = (p, z) => Math.hypot(p[0] - back, p[1] - z),
+    nearest = (z, not) => pts.filter((p) => p !== not).sort((p, q) => dist(p, z) - dist(q, z))[0];
+  const A = nearest(-W2),
+    B = A && nearest(W2, A);
+  if (!A || !B) return null;
+  const L = Math.hypot(B[0] - A[0], B[1] - A[1]);
+  if (L < 1) return null;
+  let n = [-(B[1] - A[1]) / L, (B[0] - A[0]) / L];
+  if (n[0] * into < 0) n = [-n[0], -n[1]]; // (out into the room)
+  const M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2],
+    h = (L * Math.sqrt(3)) / 2,
+    x = M[0] + n[0] * h,
+    z = M[1] + n[1] * h;
+  return {
+    x,
+    y: (A[2] + B[2]) / 2,
+    z,
+    pan: Math.round(((Math.atan2(M[1] - z, sd * (M[0] - x)) * 180) / Math.PI) * 10) / 10,
+  };
+}
+/** Sweet-Spot (the button): the mic to the sweet spot, facing the middle between the two; its height kept */
+function micSweetSpot() {
+  const mc = proj.mic,
+    sp = room && mc ? sweetSpot() : null;
+  if (!sp) return false;
+  mc.x = sp.x;
+  mc.z = sp.z;
+  mc.zRoom = 1;
+  mc.auto = false;
+  mc.pan = sp.pan;
+  return true;
 }
 /** the cardioid drawn around the mic (offsets in mm, room axes x y z): its pickup, (1 + cos) / 2 x R, in the upright plane
  *  through the aim (vert) and in the level plane (flat), and the aim arrow's tip */
@@ -698,22 +834,32 @@ function cardioidShape(aim, R) {
   return { vert: loop(aim, ev), flat: loop(ah, eh), tip: aim.map((q) => q * R * 1.25) };
 }
 function setMicMode(m) {
-  const mc = proj.mic;
+  const mc = proj.mic,
+    was = micMode();
+  // (the mic keeps its place whatever its type: Spatial average centres it in its box while it's on, and puts it back after)
+  if (m === 'volume' && was !== 'volume') mc.fixedAt = { x: mc.x, y: mc.y, z: micZAbs() };
+  else if (m !== 'volume' && was === 'volume' && mc.fixedAt) {
+    Object.assign(mc, mc.fixedAt);
+    delete mc.fixedAt;
+  }
   mc.mode = m;
-  npcEarClamp(); // (NPC: the mic at their ears, 5 to 7 ft)
+  npcEarClamp();
   if (m === 'dance' && !(proj.npcs || []).length && !DANCE_OFF) micAddNpc(); // (NPC: someone to listen with)
-  if (m === 'volume' && room && room.wall && room.floor) {
-    // a box around where the mic is now: 4 ft across, 4 ft deep, 2 ft high
-    if (!mc.vol) {
-      const into = -(room.side || 1),
-        dv = Math.max(0, into * (mc.x - room.xw)),
+  if (m === 'volume' && room && room.floor) {
+    // the box to start with: across, the middle two thirds of the room's width; deep, as far again, from 1 m out from
+    // the front of the closest cabinet; 2 ft high around the mic's height
+    if (!mc.vol || !mc.vol.v2) {
+      const W = room.Wr,
+        d0 = micWallLw() + 1000,
         hv = Math.max(0, mc.y - room.yf),
-        zv = mc.z || 0,
-        Hh = room.ceil ? room.H : 1e9;
+        Hh = room.ceil ? room.H : 1e9,
+        r2 = (v) => Math.round(v * 10) / 10;
       mc.vol = {
-        z: [zv - 609.6, zv + 609.6],
-        d: [Math.max(0, dv - 609.6), dv + 609.6],
-        h: [Math.max(0, hv - 304.8), Math.min(Hh, hv + 304.8)],
+        ...(mc.vol || {}),
+        v2: 1,
+        z: [r2(-W / 3), r2(W / 3)],
+        d: [r2(d0), r2(d0 + (2 * W) / 3)],
+        h: [r2(Math.max(0, hv - 304.8)), r2(Math.min(Hh, hv + 304.8))],
       };
     }
     mc.vol.on = true;
@@ -722,6 +868,7 @@ function setMicMode(m) {
   roomUpdate();
   simulate();
   saveProject();
+  refreshLegend(); // (the Mic Type picked shows as picked)
   draw();
   npcKick(); // the NPCs show (and dance) only with Dancing sim
 }
@@ -735,15 +882,19 @@ const micBounces = () => {
 /** the bounce counts the response is averaged over (proj.mic.orders; all of them when unset): the room is summed with
  *  every path of up to that many reflections, once per count, and those responses are averaged (the energy mean, each
  *  counting the same). Where the sum is cut off moves with the count, so the average smooths that out. */
-const micOrders = () => [micBounces()]; // the bounce counts summed (the code can average several; the Mic bar sets one)
+const micOrders = () => [Math.min(micBounces(), room && room.rotated ? rotMaxB() : BNC_MAX)]; // the bounce counts summed (the code can average several; the Mic bar sets one); a room with turned walls, up to rotMaxB()
+/** a room with a turned wall is traced exactly, wall by wall, up to this many bounces (26-ears.js: rotPaths) */
+// (a room with turned walls is traced exactly on the CPU, a mic point at a time, about 2.7 times longer for each bounce:
+// 8 bounces with the GPU summing the paths, 4 with the CPU doing both)
+const rotMaxB = () => (gpuWanted() ? 8 : 4);
 const maxOrder = () => {
   const o = micOrders();
   return o[o.length - 1];
 };
 let micPtsMemo = null;
 /** the mic samples to average: each point (the volume's, evenly spread end to end: on the GPU 9 across the room x 9
- *  out from the back wall x 3 up the room's height x the density, on the CPU 2 x 2 x 2; 1 where a range is a single
- *  value; or the mic itself) at each ticked bounce count, point by point with the counts inside. pts.nP: points,
+ *  out from the back wall x 3 up the room's height x the density, on the CPU cpuVolN() points spread evenly through
+ *  it; 1 where a range is a single value; or the mic itself) at each ticked bounce count, point by point with the counts inside. pts.nP: points,
  *  pts.nO: bounce counts. null for one point at one bounce count. */
 function micPts() {
   if (!room) return null;
@@ -753,11 +904,12 @@ function micPts() {
   if (!vol && !dance && ords.length < 2) return null;
   const mc = proj.mic,
     v = mc.vol,
-    g = gpuWanted(),
+    g = gpuWanted() && !room.rotated, // (a turned room's points are traced one by one on the CPU: its small grid)
     into = -(room.side || 1),
     sz = cabZ(subCab());
   const mk = JSON.stringify([
     vol && [v.z, v.d, v.h, v.mult],
+    vol && !g && cpuVolN(ords), // (the CPU's point count)
     dance && proj.npcs,
     dance && (proj.npcs || []).some((q) => q.kind === 'sit') && couchSeat(),
     g,
@@ -769,19 +921,38 @@ function micPts() {
     room.side,
     room.yf,
     sz,
+    room.rotated, // (the dance sampled more coarsely)
+    dance && mc.pan, // (the Binaural Mic faces the cardioid's way)
   ]);
   if (micPtsMemo && micPtsMemo.mk === mk) return micPtsMemo.pts;
-  let base = [{ x: mc.x, y: mc.y, z: micZAbs() }];
+  let base = [{ x: mc.x, y: mc.y, z: micZAbs() }],
+    mid = null; // (the point whose phase the average carries: the middle one)
   if (vol) {
     const ax = (r, n) =>
       Math.abs(r[1] - r[0]) < 1
         ? [(r[0] + r[1]) / 2]
         : Array.from({ length: n }, (_, i) => r[0] + ((r[1] - r[0]) * i) / (n - 1));
-    const [nz, nd, nh] = g ? volGrid(v.mult) : [2, 2, 2];
+    const at = (zz, dd, hh) => ({ x: room.xw + into * dd, y: room.yf + hh, z: zz }); // (from the room's centre)
     base = [];
-    for (const zz of ax(v.z, nz))
-      for (const dd of ax(v.d, nd))
-        for (const hh of ax(v.h, nh)) base.push({ x: room.xw + into * dd, y: room.yf + hh, z: sz + zz });
+    if (g) {
+      const [nz, nd, nh] = volGrid(v.mult);
+      for (const zz of ax(v.z, nz))
+        for (const dd of ax(v.d, nd)) for (const hh of ax(v.h, nh)) base.push(at(zz, dd, hh));
+    } else {
+      // the CPU: as many points as fit about 10 s, the box's middle first, then spread evenly through it (a Halton
+      // sequence: no two on the same plane, so a room mode's peaks and nulls don't line up with them as a grid's do)
+      const n = cpuVolN(ords),
+        hal = (i, b) => {
+          let f = 1,
+            r = 0;
+          for (; i > 0; i = Math.floor(i / b)) r += (f /= b) * (i % b);
+          return r;
+        },
+        lerp = (r, u) => r[0] + (r[1] - r[0]) * u;
+      base.push(at(lerp(v.z, 0.5), lerp(v.d, 0.5), lerp(v.h, 0.5)));
+      for (let i = 1; i < n; i++) base.push(at(lerp(v.z, hal(i, 2)), lerp(v.d, hal(i, 3)), lerp(v.h, hal(i, 5))));
+      mid = 0;
+    }
   }
   const pts = [];
   if (dance) base = danceEars(); // Dancing sim: a cardioid at each ear of each dancer, through the dance
@@ -804,6 +975,7 @@ function micPts() {
   }
   pts.nP = base.length;
   pts.nO = ords.length;
+  pts.mid = mid != null ? mid : base.length >> 1;
   if (dance) {
     // Dancing sim: which samples are each NPC's left and right ear (each one a mic that moves with the dance)
     const g = new Map();
@@ -816,6 +988,31 @@ function micPts() {
   }
   micPtsMemo = { mk, pts };
   return pts;
+}
+/** how many points the CPU averages a Spatial average over: as many as fit about 10 s of work, 8 to 50. The work is
+ *  the paths (each source's mirror images within the bounce count, as micImgs lays them out) x the frequencies, about
+ *  0.2 us each here, for every cabinet; a turned room with the GPU summing costs the CPU only its tracing (about 85 ms
+ *  a point at 8 bounces, 2.7 times that for each bounce more, for 8 sources) */
+function cpuVolN(ords) {
+  const o = Math.max(...ords),
+    rm = room,
+    geo = curGeo,
+    nSrc = geo ? geo.filter(Boolean).length * (geo.copies || [0]).length : 8,
+    nCab = Math.max(1, (proj.cabs || []).filter((d) => d && !d.hidden).length);
+  let msPt;
+  if (rm.rotated && gpuWanted()) msPt = 85 * Math.pow(2.7, o - 8) * (nSrc / 8) * nCab;
+  else {
+    // images per source: per axis, a pair of walls has one image with no bounce and two for each count after
+    const ax = (a, b) => (a && b ? (k) => (k ? 2 : 1) : a || b ? (k) => (k <= 1 ? 1 : 0) : (k) => (k ? 0 : 1));
+    const X = ax(rm.wall, rm.front),
+      Y = ax(rm.floor, rm.ceil),
+      Z = ax(rm.left, rm.right);
+    let im = 0;
+    for (let a = 0; a <= o; a++)
+      for (let b = 0; a + b <= o; b++) for (let c = 0; a + b + c <= o; c++) im += X(a) * Y(b) * Z(c);
+    msPt = im * nSrc * nCab * FREQS.length * 2e-4;
+  }
+  return Math.max(8, Math.min(50, Math.floor(10000 / msPt)));
 }
 /** the current samples, when packed per-sample pressures of n samples belong to them */
 const volOf = (n) => (micPtsMemo && micPtsMemo.pts.length === n ? micPtsMemo.pts : null);
@@ -863,7 +1060,8 @@ function npcEars(P) {
   f = nrm(f.map((v, k) => v - dot(f, r) * r[k])); // where the nose points, square to the right
   const c = Math.cos((100 * Math.PI) / 180),
     s = Math.sin((100 * Math.PI) / 180),
-    R = HEAD_A * 1000;
+    R = HEAD_A * 1000,
+    axA = (earAxisDeg() * Math.PI) / 180;
   return [1, -1].map((sg) => {
     const e = nrm([0, 1, 2].map((k) => c * f[k] + sg * s * r[k])),
       q = earQuant(Math.atan2(e[2], e[0]), Math.asin(Math.max(-1, Math.min(1, e[1]))));
@@ -876,6 +1074,7 @@ function npcEars(P) {
       side: sg > 0 ? 'R' : 'L',
       fw: f.map((v) => Math.round(v * 1e4) / 1e4),
       sg,
+      ax: nrm([0, 1, 2].map((k) => Math.cos(axA) * f[k] + sg * Math.sin(axA) * r[k])), // (where it hears best: its arrow)
     }; // fw: where the nose points (the outer ear's frame)
   });
 }
@@ -887,7 +1086,13 @@ function earQuant(an, el) {
 }
 const earDir = (an, el) => [Math.cos(el) * Math.cos(an), Math.sin(el), Math.cos(el) * Math.sin(an)];
 /** how many frames apart the ears are sampled: every frame on the GPU, every half second on the CPU */
-const npcStep = (c) => (gpuWanted() ? 1 : Math.max(1, Math.round(c.fps / 2)));
+// (on the GPU every frame; on the CPU two a second; turned walls, traced exactly on the CPU, eight poses through the clip)
+const npcStep = (c) =>
+  room && room.rotated
+    ? Math.max(1, Math.round(c.fps / 2), Math.ceil(npcLoopLen(c) / 8))
+    : gpuWanted()
+      ? 1
+      : Math.max(1, Math.round(c.fps / 2));
 /** every NPC's ears through its clip (the mic points Dancing sim averages over, and the live curves step through) */
 function danceEars() {
   const out = [];
@@ -897,7 +1102,8 @@ function danceEars() {
     if (!c) continue;
     const step = npcStep(c);
     const who = proj.npcs.indexOf(n);
-    for (let fi = 0; fi < npcLoopLen(c); fi += step) {
+    for (let fi = 0; fi < (n.kind === 'static' ? 1 : npcLoopLen(c)); fi += step) {
+      // (standing still: one pose)
       const P = npcPose(n, fi);
       if (P) out.push(...npcEars(P).map((e) => Object.assign(e, { who })));
     }
@@ -914,7 +1120,7 @@ function rmsF(a) {
   let e = 0;
   for (let i = 0; i < a.length; i++) e += a[i] * a[i];
   const m = Math.sqrt(e / n),
-    c = P ? (P.nP >> 1) * P.nO + P.nO - 1 : n >> 1,
+    c = P ? P.mid * P.nO + P.nO - 1 : n >> 1,
     cr = a[2 * c],
     ci = a[2 * c + 1],
     cm = Math.hypot(cr, ci);
@@ -1018,7 +1224,7 @@ function roomEntry(geo, f, pts) {
 function micPAll(s, geo, f, pts) {
   const n = pts.length,
     out = new Float64Array(2 * n),
-    e = room && gpuWanted() ? roomEntry(geo, f, pts) : null;
+    e = room ? roomEntry(geo, f, pts) : null; // (summed already, on the GPU or by the CPU's room job)
   if (!e) {
     // on the CPU: each point once, every bounce count of it in the same pass over its paths
     for (let q = 0; q < n;) {
@@ -1116,9 +1322,24 @@ const smoothSeries = (q, N) => {
     q.hi = q.y.map((v, i) => v + q.sd[i]);
   }
 };
-/** the mic's sideways position in the room: Mic off centre is measured from the sub's middle */
+/** the mic's sideways position in the room, from its centre (proj.mic.z, and its volume's vol.z: from the room's
+ *  centre, so the mic stays put when a cabinet moves; projects saved before kept it from the sub's middle: moved over
+ *  once, zRoom marks it done) */
+function micZFix() {
+  const mc = proj.mic;
+  if (!mc || mc.zRoom) return;
+  const sz = cabZ(subCab());
+  mc.z = sz + (+mc.z || 0);
+  if (mc.vol && Array.isArray(mc.vol.z)) mc.vol.z = mc.vol.z.map((v) => v + sz);
+  mc.zRoom = 1;
+}
 function micZAbs() {
-  return cabZ(subCab()) + ((proj.mic && proj.mic.z) || 0);
+  micZFix();
+  return (proj.mic && +proj.mic.z) || 0;
+}
+/** the mic's sideways distance from the sub's middle (its distance and time reference) */
+function micZRel() {
+  return micZAbs() - cabZ(subCab());
 }
 // Surface materials. Gypsum board on studs follows Bradley's measurements (NRC; J. Audio Eng. Soc. 45(4), 1997): a wall
 // absorbs most (0.44) at its mass-air-mass resonance f0, falling as (f0/f)^2 above it, plus a small residual from the

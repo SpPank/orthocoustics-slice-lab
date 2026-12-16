@@ -1,0 +1,894 @@
+{
+ "app": "slice-horn-lab-project",
+ "active": 1,
+ "stack": true,
+ "mic": {
+  "auto": false,
+  "on": true,
+  "floor": true,
+  "wall": true,
+  "gap": 1524,
+  "ceil": true,
+  "ceilH": 3657.6000000000004,
+  "sides": true,
+  "roomW": 10537.56,
+  "z": 0,
+  "mat": {
+   "floor": "hardwood",
+   "ceil": "hardwood",
+   "wall": "hardwood",
+   "left": "hardwood",
+   "right": "hardwood",
+   "front": "hardwood",
+   "sides": "sheetrock"
+  },
+  "panels": [
+   {
+    "surf": "back",
+    "name": "Panel 1",
+    "w": 6096,
+    "h": 3657.6,
+    "d": 304.79999999999995,
+    "dens": 48.06,
+    "u": 0,
+    "v": 1828.8,
+    "gap": 152.39999999999998
+   },
+   {
+    "surf": "ceil",
+    "name": "Panel 2",
+    "w": 5080,
+    "h": 9144,
+    "d": 203.2,
+    "dens": 96.11,
+    "u": 0,
+    "v": 7112,
+    "gap": 203.2
+   },
+   {
+    "surf": "back",
+    "name": "Panel 3",
+    "w": 1828.8000000000002,
+    "h": 3657.6000000000004,
+    "d": 609.5999999999999,
+    "dens": 160.19,
+    "u": -4572,
+    "v": 1829,
+    "pans": [
+     45,
+     -45
+    ],
+    "copies": 2,
+    "copyGap": 7315.2
+   }
+  ],
+  "x": -5133.225,
+  "y": 1473.1950000000002,
+  "ax": -292.625,
+  "ay": 450.31,
+  "cab": "Dayton 21\" PR Sub",
+  "what": "cone",
+  "side": 1,
+  "mode": "dance",
+  "vol": {
+   "z": [
+    -3206.32,
+    2600.12
+   ],
+   "d": [
+    3402.65,
+    8221.029999999999
+   ],
+   "h": [
+    1341.12,
+    1963.42
+   ],
+   "on": false,
+   "mult": 0.125,
+   "v2": 1
+  },
+  "bounces": 20,
+  "zRoom": 1,
+  "right": true,
+  "left": true,
+  "front": true,
+  "roomL": 15247.46,
+  "scat": 1,
+  "pan": 0,
+  "rot": {
+   "ceil": 0,
+   "left": 0,
+   "right": 0
+  }
+ },
+ "meas": [],
+ "npcs": [
+  {
+   "name": "Mic",
+   "kind": "static",
+   "clip": "dance01f03",
+   "d": 1795.78,
+   "z": 0,
+   "face": 0,
+   "lift": 0,
+   "height": 1701.8
+  }
+ ],
+ "cabs": [
+  {
+   "name": "Cabinet 2",
+   "W": 445.55433782200595,
+   "t": 18,
+   "snap": "in01",
+   "showLabels": true,
+   "material": "birch",
+   "space": 1,
+   "eg": 2.2583,
+   "ref1W": true,
+   "losses": false,
+   "QL": 9,
+   "chamberModes": true,
+   "xover": {
+    "on": false,
+    "lp": 100,
+    "hp": 0
+   },
+   "panels": [
+    {
+     "id": 1,
+     "x1": -175.79,
+     "y1": 9,
+     "x2": 175.78,
+     "y2": 9,
+     "paint": "#7d7d7d",
+     "bev": {
+      "1+": {
+       "mm": 18,
+       "shape": 0,
+       "ang": 45
+      }
+     }
+    },
+    {
+     "id": 2,
+     "x1": -175.79,
+     "y1": 1327.04,
+     "x2": 175.78,
+     "y2": 1327.04,
+     "paint": "#7d7d7d"
+    },
+    {
+     "id": 3,
+     "x1": -166.79,
+     "y1": 121.7,
+     "x2": -166.79,
+     "y2": 1318.04,
+     "paint": "#7d7d7d"
+    },
+    {
+     "id": 4,
+     "x1": 166.78,
+     "y1": 18,
+     "x2": 166.78,
+     "y2": 1318.04,
+     "paint": "#7d7d7d"
+    },
+    {
+     "id": 12,
+     "x1": -175.76,
+     "y1": 121.66,
+     "x2": 68.08,
+     "y2": 121.66,
+     "bev": {
+      "2-": {
+       "mm": 9,
+       "shape": 1,
+       "ang": 45
+      },
+      "1-": {
+       "mm": 18,
+       "shape": 0,
+       "ang": 45
+      }
+     },
+     "paint": "#7d7d7d"
+    }
+   ],
+   "arcs": [],
+   "boundaries": [],
+   "paths": [
+    {
+     "id": 23,
+     "name": "A",
+     "pts": [
+      {
+       "x": 112.9,
+       "y": 161
+      },
+      {
+       "x": 112.9,
+       "y": 94.1
+      },
+      {
+       "x": 87.5,
+       "y": 65.3
+      },
+      {
+       "x": -175.8,
+       "y": 65.3
+      }
+     ],
+     "loss": 1,
+     "auto": true,
+     "opening": {
+      "x": -172.2875,
+      "y": 64.45961111111112
+     }
+    }
+   ],
+   "drivers": [
+    {
+     "id": 6,
+     "x": -166.79,
+     "y": 368.12,
+     "nx": -1,
+     "ny": 0,
+     "key": "PE:Faital Pro 15PR400 8Ω",
+     "n": 1,
+     "wiring": "parallel",
+     "mount": {
+      "pid": 3,
+      "f": 0.20597823361251824,
+      "side": 1,
+      "was": [
+       -166.79,
+       121.7,
+       -166.79,
+       1318.04
+      ]
+     },
+     "mountStyle": "flush"
+    },
+    {
+     "id": 10,
+     "x": -166.79,
+     "y": 1140.22,
+     "nx": -1,
+     "ny": 0,
+     "key": "CD:Faital Pro HF1440 16Ω + Faital Pro LTH142",
+     "n": 1,
+     "wiring": "parallel",
+     "mount": {
+      "pid": 3,
+      "f": 0.8513633248073287,
+      "side": 1,
+      "was": [
+       -166.79,
+       121.7,
+       -166.79,
+       1318.04
+      ]
+     },
+     "zo": 2.54
+    },
+    {
+     "id": 22,
+     "x": -166.79,
+     "y": 794.82,
+     "nx": -1,
+     "ny": 0,
+     "key": "PE:Faital Pro 15PR400 8Ω",
+     "n": 1,
+     "wiring": "parallel",
+     "mount": {
+      "pid": 3,
+      "f": 0.5626494140461742,
+      "side": 1,
+      "was": [
+       -166.79,
+       121.7,
+       -166.79,
+       1318.04
+      ]
+     },
+     "mountStyle": "flush"
+    }
+   ],
+   "custom": {},
+   "seq": 23,
+   "driverKey": "PE:Faital Pro 15PR400 8Ω",
+   "autoCenter": true,
+   "autoPaths": true,
+   "autoMute": [],
+   "taper": {
+    "x": -166.8,
+    "y": 368.12,
+    "s": [
+     [
+      0.2229677132518868,
+      0
+     ],
+     [
+      -0.22428662208369926,
+      0
+     ]
+    ],
+    "z": -73.1952465277886
+   },
+   "views": {
+    "x": {
+     "bev": {},
+     "joints": {
+      "-2:1|3:2": "through:-2",
+      "-1:1|3:1": "through:-1",
+      "-2:2|4:2": "through:-2",
+      "-1:2|4:1": "through:-1",
+      "16:1|18:1": "rabbet:16",
+      "16:2|19:1": "rabbet:16",
+      "17:1|18:2": "rabbet:17",
+      "17:2|19:2": "rabbet:17"
+     }
+    },
+    "y": {
+     "bev": {},
+     "joints": {
+      "T|12:2": "square",
+      "T|12:1": "square"
+     }
+    }
+   },
+   "tubes": [],
+   "joints": {},
+   "sidePaint": [
+    "#7d7d7d",
+    "#7d7d7d"
+   ],
+   "sideExtV": 1,
+   "dsp": {
+    "hp": {
+     "on": true,
+     "type": "LR",
+     "order": 4,
+     "f": 100
+    },
+    "lp": {
+     "on": false,
+     "type": "BW",
+     "order": 1,
+     "f": 15000
+    },
+    "peq": [
+     {
+      "on": true,
+      "type": "pk",
+      "f": 950,
+      "g": 4.5,
+      "q": 3
+     }
+    ],
+    "gain": 0,
+    "v": 2,
+    "inv": true,
+    "delay": 1.1
+   },
+   "fills": [
+    {
+     "id": 14,
+     "x": -22.91,
+     "y": 500.62,
+     "amt": 0.5,
+     "dens": 16
+    }
+   ],
+   "linings": [
+    {
+     "id": 25,
+     "pid": 12,
+     "side": 1,
+     "d": 25.4,
+     "dens": 16,
+     "a0": 82.6,
+     "a1": 241.5,
+     "z0": 41.1,
+     "z1": 410.2
+    },
+    {
+     "id": 26,
+     "pid": 2,
+     "side": -1,
+     "d": 25.4,
+     "dens": 16,
+     "a0": 51,
+     "a1": 297
+    },
+    {
+     "id": 20,
+     "pid": -1,
+     "side": 1,
+     "d": 25.4,
+     "dens": 48,
+     "x0": -135.1,
+     "x1": 150.5,
+     "y0": 145.7,
+     "y1": 1281.5
+    },
+    {
+     "id": 21,
+     "pid": -2,
+     "side": 1,
+     "d": 25.4,
+     "dens": 48,
+     "x0": -135.1,
+     "x1": 148,
+     "y0": 155.8,
+     "y1": 1286.6
+    }
+   ],
+   "slats": [],
+   "places": [
+    {
+     "x": -685.8,
+     "y": 748.26,
+     "z": -1612.38,
+     "pan": 5,
+     "tilt": 0
+    },
+    {
+     "x": -685.8,
+     "y": 748.26,
+     "z": 1600.2,
+     "pan": -5,
+     "tilt": 0
+    }
+   ],
+   "install": "fly",
+   "cam": {
+    "main": {
+     "k": 0.5034656462784564,
+     "tx": 386.93880454184534,
+     "ty": 278.11056972186105
+    },
+    "vps": {
+     "2d": {
+      "c3": null
+     },
+     "top": {
+      "c3": null
+     },
+     "persp": {
+      "c3": {
+       "t": [
+        263.24584093096274,
+        581.198661627421,
+        519.2485114706024
+       ],
+       "yaw": -0.9999999999999993,
+       "pitch": 0.23199999999999976,
+       "dist": 3679.4999285537365,
+       "ortho": false,
+       "scale": 566.9165224632751,
+       "name": "Perspective",
+       "cut": 0,
+       "cutW": 0,
+       "auto": false
+      }
+     },
+     "front": {
+      "c3": null
+     }
+    }
+   },
+   "selPlace": 0,
+   "pxo": {
+    "on": false,
+    "f": 1600,
+    "type": "LR",
+    "order": 4,
+    "hfDb": 0,
+    "hfInv": false,
+    "zobel": false,
+    "trap": false,
+    "mode": "biamp",
+    "ampDb": {
+     "hf": -9
+    }
+   },
+   "ways": {
+    "lf": {
+     "hp": {
+      "on": false,
+      "type": "LR",
+      "order": 2,
+      "f": 100
+     },
+     "lp": {
+      "on": true,
+      "type": "BW",
+      "order": 4,
+      "f": 1250
+     },
+     "peq": [
+      {
+       "on": true,
+       "type": "pk",
+       "f": 630,
+       "g": 0,
+       "q": 1.5
+      },
+      {
+       "on": false,
+       "type": "pk",
+       "f": 140,
+       "g": 3,
+       "q": 4
+      }
+     ],
+     "gain": 0,
+     "inv": false,
+     "v": 2,
+     "delay": 0
+    },
+    "hf": {
+     "hp": {
+      "on": true,
+      "type": "LR",
+      "order": 2,
+      "f": 1000
+     },
+     "lp": {
+      "on": false,
+      "type": "BW",
+      "order": 2,
+      "f": 12500
+     },
+     "peq": [
+      {
+       "on": true,
+       "type": "pk",
+       "f": 3500,
+       "g": -6,
+       "q": 0.5
+      },
+      {
+       "on": true,
+       "type": "pk",
+       "f": 1600,
+       "g": 6,
+       "q": 6
+      },
+      {
+       "on": true,
+       "type": "pk",
+       "f": 1550,
+       "g": -5,
+       "q": 2
+      }
+     ],
+     "gain": 0,
+     "inv": true,
+     "v": 2
+    }
+   },
+   "power": 400,
+   "blocks": {
+    "1:2|4:1": true
+   },
+   "fRange": [
+    20,
+    20000,
+    1
+   ],
+   "type": "full",
+   "off": 0
+  },
+  {
+   "name": "Dayton 21\" PR Sub",
+   "W": 624.4,
+   "t": 19.05,
+   "snap": "in1",
+   "showLabels": true,
+   "material": "mdf",
+   "space": 1,
+   "eg": 2.3238,
+   "ref1W": true,
+   "losses": false,
+   "QL": 7,
+   "chamberModes": true,
+   "xover": {
+    "on": false,
+    "lp": 100,
+    "hp": 0
+   },
+   "panels": [
+    {
+     "id": 2,
+     "x1": -292.1,
+     "y1": 47.63,
+     "x2": 292.1,
+     "y2": 47.63,
+     "paint": "#7d7d7d"
+    },
+    {
+     "id": 3,
+     "x1": -292.1,
+     "y1": 751.43,
+     "x2": 292.1,
+     "y2": 751.43,
+     "paint": "#7d7d7d"
+    },
+    {
+     "id": 4,
+     "x1": -283.1,
+     "y1": 56.6,
+     "x2": -283.1,
+     "y2": 742.43,
+     "paint": "#7d7d7d"
+    },
+    {
+     "id": 5,
+     "x1": 283.1,
+     "y1": 56.6,
+     "x2": 283.1,
+     "y2": 742.43,
+     "paint": "#7d7d7d"
+    }
+   ],
+   "arcs": [],
+   "boundaries": [],
+   "paths": [],
+   "drivers": [
+    {
+     "id": 6,
+     "x": -283.1,
+     "y": 437.61,
+     "nx": -1,
+     "ny": 0,
+     "key": "PE:Dayton Audio PSS555-8",
+     "n": 1,
+     "wiring": "parallel",
+     "mount": {
+      "pid": 4,
+      "f": 0.5555393543495377,
+      "side": 1,
+      "was": [
+       -283.1,
+       56.6,
+       -283.1,
+       742.43
+      ]
+     },
+     "mountStyle": "flush"
+    },
+    {
+     "id": 16,
+     "x": 0,
+     "y": 47.63,
+     "nx": 0,
+     "ny": -1,
+     "key": "PE:Dayton Audio SS18-PR",
+     "n": 1,
+     "wiring": "parallel",
+     "mount": {
+      "pid": 2,
+      "f": 0.5,
+      "side": -1,
+      "was": [
+       -292.1,
+       47.63,
+       292.1,
+       47.63
+      ]
+     },
+     "mountStyle": "rear"
+    }
+   ],
+   "custom": {},
+   "seq": 16,
+   "driverKey": "PE:Dayton Audio SS18-PR",
+   "autoCenter": true,
+   "autoPaths": true,
+   "autoMute": [],
+   "views": {
+    "x": {
+     "bev": {},
+     "joints": {
+      "-1:1|4:1": "rabbet:-1",
+      "-1:2|5:1": "rabbet:-1",
+      "-2:1|4:2": "rabbet:-2",
+      "-2:2|5:2": "rabbet:-2"
+     }
+    },
+    "y": {
+     "bev": {},
+     "joints": {
+      "-1:1|2:1": "rabbet:2",
+      "-1:2|3:1": "rabbet:3",
+      "-2:1|2:2": "rabbet:2",
+      "-2:2|3:2": "rabbet:3"
+     }
+    }
+   },
+   "tubes": [],
+   "sideExtV": 1,
+   "joints": {
+    "2:1|4:1": "rabbet:2",
+    "2:2|5:1": "rabbet:2",
+    "3:1|4:2": "rabbet:3",
+    "3:2|5:2": "rabbet:3"
+   },
+   "dsp": {
+    "hp": {
+     "on": true,
+     "type": "BW",
+     "order": 4,
+     "f": 30
+    },
+    "lp": {
+     "on": true,
+     "type": "LR",
+     "order": 4,
+     "f": 100
+    },
+    "peq": [
+     {
+      "on": false,
+      "type": "pk",
+      "f": 61,
+      "g": -3.5,
+      "q": 1
+     }
+    ],
+    "gain": 0,
+    "v": 2,
+    "inv": false,
+    "delay": 0
+   },
+   "linings": [
+    {
+     "id": 8,
+     "pid": -2,
+     "side": 1,
+     "d": 25.4,
+     "dens": 80,
+     "x0": -270.4,
+     "x1": 250.3,
+     "y0": 64.3,
+     "y1": 692.1
+    },
+    {
+     "id": 9,
+     "pid": -1,
+     "side": 1,
+     "d": 25.4,
+     "dens": 80,
+     "x0": -267.8,
+     "x1": 250.3,
+     "y0": 64.3,
+     "y1": 692.1
+    },
+    {
+     "id": 11,
+     "pid": 3,
+     "side": -1,
+     "d": 25.4,
+     "dens": 80,
+     "a0": 43.9,
+     "a1": 540.3
+    },
+    {
+     "id": 12,
+     "pid": 5,
+     "side": 1,
+     "d": 25.4,
+     "dens": 80,
+     "a0": 26.9,
+     "a1": 659.3,
+     "z0": 25.4,
+     "z1": 599
+    }
+   ],
+   "fills": [
+    {
+     "id": 13,
+     "x": 77.9,
+     "y": 376.23,
+     "amt": 0.5,
+     "dens": 14
+    }
+   ],
+   "cam": {
+    "main": {
+     "k": 0.7119464616260858,
+     "tx": 625.5695571693009,
+     "ty": 312.3333333333333
+    },
+    "vps": {
+     "2d": {
+      "c3": null
+     },
+     "top": {
+      "c3": null
+     },
+     "persp": {
+      "c3": {
+       "t": [
+        0,
+        0,
+        374.11999755864963
+       ],
+       "yaw": -1.3359999999999994,
+       "pitch": -0.15199999999999886,
+       "dist": 2268.9187778124515,
+       "ortho": false,
+       "scale": 636.9802312293867,
+       "name": "Perspective",
+       "cut": 0,
+       "cutW": 0,
+       "auto": true
+      }
+     },
+     "front": {
+      "c3": null
+     }
+    }
+   },
+   "type": "sub",
+   "feet": {
+    "on": true,
+    "D": 76.2,
+    "gap": 50.8,
+    "H": 38.1
+   },
+   "off": 0,
+   "power": 400,
+   "fRange": [
+    20,
+    20000,
+    1
+   ],
+   "places": [
+    {
+     "x": -609.6,
+     "y": 0.01,
+     "z": -1656.25,
+     "pan": 0
+    },
+    {
+     "x": -609.6,
+     "y": 0.01,
+     "z": -993.75,
+     "pan": 0
+    },
+    {
+     "x": -609.6,
+     "y": 0.01,
+     "z": -331.25,
+     "pan": 0
+    },
+    {
+     "x": -609.6,
+     "y": 0.01,
+     "z": 331.25,
+     "pan": 0
+    },
+    {
+     "x": -609.6,
+     "y": 0.01,
+     "z": 993.75,
+     "pan": 0
+    },
+    {
+     "x": -609.6,
+     "y": 0.01,
+     "z": 1656.25,
+     "pan": 0
+    }
+   ],
+   "selPlace": null,
+   "sidePaint": [
+    "#7d7d7d",
+    "#7d7d7d"
+   ]
+  }
+ ]
+}

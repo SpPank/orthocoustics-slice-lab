@@ -367,7 +367,10 @@
       Mms = 1 / (ws * ws * Cms);
     }
     const Rms = (ws * Mms) / t.Qms;
-    const Bl = t.Bl > 0 ? t.Bl : Math.sqrt((ws * Mms * t.Re) / t.Qes);
+    // a passive radiator (type 'pr'): a cone on its suspension with no motor, Bl 0 (its coil stand-in, Re 1 ohm,
+    // carries no current: the network never drives it)
+    const pr = t.type === 'pr';
+    const Bl = pr ? 0 : t.Bl > 0 ? t.Bl : Math.sqrt((ws * Mms * t.Re) / t.Qes);
     const a = Math.sqrt(Sd / Math.PI);
     const Mair = 2 * (8 / 3) * air.rho * a * a * a; // both-side air load (Hornresp Mmd)
     return {
@@ -376,11 +379,12 @@
       Cms,
       Rms,
       Mmd: (Mms - Mair) * 1000,
-      Le: t.Le || 0,
-      Re: t.Re,
+      Le: pr ? 0 : t.Le || 0,
+      Re: pr ? 1 : t.Re,
       Xmax: t.Xmax || 0,
       Pmax: t.Pmax || 0,
-      adv: t.adv,
+      adv: pr ? undefined : t.adv,
+      ...(pr ? { pr: true } : {}),
     };
   }
   /** Inverse: Hornresp set -> T/S for display. */
@@ -487,6 +491,8 @@
           sign: 1,
           did: o.raw.id,
           setback: o.raw.setback || 0, // (mm behind the baffle face its cone sounds from: its sound leaves later)
+          // (a surface close in front: the air in the gap, an acoustic mass in series with the radiation; gapA its rim)
+          ...(o.raw.gapM > 0 || o.raw.gapA > 0 ? { gapM: o.raw.gapM || 0, gapA: o.raw.gapA || 0, gap: o.raw.gap } : {}),
         });
       if (o.rAir) radiators.push({ ni: o.ri, S: o.c.Sd, label: 'driver rear', sign: 1, did: o.raw.id });
     }
@@ -666,8 +672,9 @@
     // flow loss at a given drive (the app's compression estimate). Left out, the network is the plain linear one.
     const rx = opts.rx,
       serZ = radZ.map((z, i) => {
-        const R = (rx && rx[i] > 0 ? rx[i] : 0) + (fillR.get(P.radiators[i].ni) || 0); // (an opening in a stuffed chamber)
-        return R > 0 ? add(z, cx(R)) : z;
+        const R = (rx && rx[i] > 0 ? rx[i] : 0) + (fillR.get(P.radiators[i].ni) || 0), // (an opening in a stuffed chamber)
+          gM = P.radiators[i].gapM || 0; // (a cone close to a surface: its gap's air)
+        return R > 0 || gM > 0 ? add(z, cx(R, w * gM)) : z;
       });
     if (!pre) P.radiators.forEach((r, i) => addY(r.ni, r.ni, inv(serZ[i])));
     for (const l of pre ? [] : P.lumped) {

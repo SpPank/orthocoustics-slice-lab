@@ -129,6 +129,45 @@ if (fs.existsSync(pe)) {
     console.warn('pe_drivers.json not readable yet:', e.message);
   }
 }
+// Passive radiators from Parts Express (data/pe_pr.json, read off each product page; tools/raw/pe_pr_scrape.json):
+// a cone on its suspension with no motor (type 'pr': Bl 0, never driven). Listed under PR in the Size menu.
+let prCount = 0;
+try {
+  const IN = 25.4,
+    rows = JSON.parse(fs.readFileSync(path.join(root, 'data', 'pe_pr.json'), 'utf8'));
+  for (const r of rows) {
+    if (!r.Fs || !r.Sd_cm2 || !r.Qms || !(r.Mms_g || r.Vas_ft3)) continue;
+    const outer = r.outer_in * IN;
+    lib.push({
+      k: `PE:Dayton Audio ${r.model}`,
+      b: 'Dayton Audio',
+      m: r.model,
+      src: 'PE product page',
+      type: 'pr',
+      Fs: r.Fs,
+      Qms: r.Qms,
+      Vas: r.Vas_ft3 ? +(r.Vas_ft3 * 28.3168).toFixed(1) : undefined,
+      Sd: r.Sd_cm2,
+      Mms: r.Mms_g,
+      Xmax: r.Xmax_mm,
+      url: 'https://www.parts-express.com/' + r.slug,
+      size: r.size_in,
+      dims: {
+        outer_dia: +outer.toFixed(1),
+        cutout_dia: r.cutout_in ? +(r.cutout_in * IN).toFixed(1) : undefined,
+        // (none listed: about as deep as its sister models, a quarter of its size and a bit)
+        depth_total: r.depth_in ? +(r.depth_in * IN).toFixed(1) : +(outer * 0.27).toFixed(1),
+        bolt_circle: r.bolt_in ? +(r.bolt_in * IN).toFixed(1) : undefined,
+        bolt_count: r.holes || undefined,
+      },
+      mag: 'neo', // (drawn from its outline: no magnet)
+      cc: /alumin/i.test(r.cone || '') ? { cone: 'd' } : undefined, // (an aluminium cone: a shallow dish, no dust cap)
+    });
+    prCount++;
+  }
+} catch (e) {
+  console.warn('pe_pr.json not readable:', e.message);
+}
 // Manufacturer-site datasheets (Faital Pro / Eminence models not stocked by Parts Express)
 const mfr = path.join(root, 'data', 'mfr_drivers.json');
 let mfrCount = 0;
@@ -425,7 +464,7 @@ try {
   }
   let n = 0;
   for (const d of lib) {
-    if (d.type === 'cd' || d.type === 'coax') continue;
+    if (d.type === 'cd' || d.type === 'coax' || d.type === 'pr') continue; // (a passive radiator: its own shape, below)
     const c =
       exact.get(`${d.b}|${base(d.m)}`) ||
       fuzzy.get(`${bnorm(d.b)}|${mnorm(d.b, d.m)}`) ||
@@ -482,5 +521,5 @@ fs.writeFileSync(path.join(root, 'SliceHornLab.html'), full);
 fs.writeFileSync(path.join(root, 'index.html'), full); // GitHub Pages entry point
 console.log(`drawing profiles: ${lib.filter((d) => d.prof).length}`);
 console.log(
-  `built: ${lib.length} drivers (${peCount} from Parts Express, ${mfrCount} from manufacturer sites, ${cdCount} compression drivers), ${(full.length / 1024).toFixed(0)} KB`,
+  `built: ${lib.length} drivers (${peCount} from Parts Express, ${prCount} passive radiators, ${mfrCount} from manufacturer sites, ${cdCount} compression drivers), ${(full.length / 1024).toFixed(0)} KB`,
 );

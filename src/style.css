@@ -704,7 +704,8 @@ select:focus-visible {
   text-align: center;
   color: var(--muted);
 }
-#cv {
+#cv,
+.vp canvas.c2 {
   cursor: crosshair;
 }
 /* Rhino-style command line (top) and status bar (bottom) */
@@ -1986,6 +1987,23 @@ input.scrubbable:not(:focus) {
   gap: 4px;
   white-space: nowrap;
 }
+/* (a row of its own in the bar: the Acoustics Calculation Processor, the Mic Type) */
+.tunebar .surf.line {
+  flex-basis: 100%;
+}
+/* (the Room panel's surfaces: a name row, each with its switch, over a row of their materials; no lines) */
+.tunebar .roomgrid {
+  display: grid;
+  grid-template-columns: repeat(6, auto);
+  gap: 4px 12px;
+  align-items: center;
+  justify-content: start;
+  flex-basis: 100%;
+}
+/* (the Binaural Mic's pose switch, after the Mic Type buttons) */
+.tunebar .micseg.npcpose {
+  margin-left: 10px;
+}
 .micseg {
   display: inline-flex;
   border: 1px solid var(--line);
@@ -2035,10 +2053,16 @@ input.scrubbable:not(:focus) {
   flex-basis: 100%;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 4px;
+  min-height: 30px; /* (every slider row as tall as one with its tick marks: evenly spaced, whatever the mic type) */
 }
 .tunebar .roomsl .sl {
   grid-template-columns: 10em minmax(80px, 1fr) 5.2em 1.6em;
+}
+/* (a slider row with a button after it: X All's Center) */
+.roomsl .sl.withbtn {
+  grid-template-columns: 10em minmax(80px, 1fr) 5.2em 1.6em auto;
 }
 .ladder {
   position: fixed;
@@ -2063,13 +2087,6 @@ input.scrubbable:not(:focus) {
 .ladder .lrow.on {
   background: var(--accent);
   color: var(--accent-ink);
-}
-.ladder .lval {
-  border-top: 1px solid var(--line);
-  padding: 3px 10px;
-  text-align: right;
-  color: var(--ink);
-  font-weight: 500;
 }
 .kbd {
   font-family: var(--font-data);
@@ -3989,4 +4006,10 @@ body[data-mode="system"] .cut3d {
   .pwrcol .pttl {
     display: none;
   }
+}
+
+/* (a value being dragged with the mouse: a left-right arrow everywhere until it's let go) */
+html.scrubbing,
+html.scrubbing * {
+  cursor: ew-resize !important;
 }

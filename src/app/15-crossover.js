@@ -59,7 +59,7 @@ function pxoWays(raws, des) {
     };
   (raws || []).forEach((o, k) => {
     const key = o && keyOf(o);
-    if (!key) return;
+    if (!key || (o.d && o.d.pr)) return; // (a passive radiator: no way, never driven)
     if (!g.has(key)) g.set(key, { key, s: specOf(key) || {}, cd: !!(o.d && o.d.cd), idx: [] });
     g.get(key).idx.push(k);
   });
@@ -1196,10 +1196,16 @@ function refreshLegend() {
   const cfg = chartCfg,
     el = $('legend');
   const parts = [];
+  // (the mic's curves: one box for all of them, the Microphone panel's own SPL at the mic, the same setting)
+  if (proj.mic && ['spl', 'gd'].includes(tab))
+    parts.push(
+      `<label class="lgk${micOn() ? '' : ' off'}" title="The Mic panel's SPL at Mic: the same setting, either box"><input type="checkbox" class="micOnLg" ${micOn() ? 'checked' : ''}><i style="background:${MICC}"></i>SPL at Mic</label>`,
+    );
   if (cfg && (cfg.all || cfg.series))
     (cfg.all || cfg.series)
       .slice()
       .reverse()
+      .filter((s) => !s.mic)
       .forEach((s) => parts.push(lgItem(lgKey(s), s.color, esc(s.label))));
   const s2 = cfg && (cfg.series2All || cfg.series2);
   if (s2 && s2.lines) for (const l of s2.lines) parts.push(lgItem('dsp:' + l.legend, l.color, esc(l.legend)));
@@ -1290,7 +1296,7 @@ function refreshLegend() {
   const lower = []; // DSP bar and target live at the top of the scrolling part of the panel
   {
     // the Mic and DSP panels (each only while ticked in the View menu; each has its own tab in the Properties editor)
-    const mic = UI.showMic && (R || proj.cabs.length > 1) ? micBarHtml() : '',
+    const mic = UI.showMic && (R || proj.cabs.length > 1) ? micBarHtml() + roomBarHtml() : '',
       dsp = UI.showDsp && R && dspTabs.includes(tab) ? dspBarHtml() : '';
     if (mic) lower.push(mic);
     if (dsp) lower.push(dsp);
@@ -1315,6 +1321,17 @@ function refreshLegend() {
         <span id="tuneStatus" class="note">${T && R ? `Target miss now ${targetError(R.f, R.splRaw).toFixed(2)} dB RMS` : ''}</span></div>`);
   }
   el.innerHTML = parts.join('');
+  el.querySelectorAll('.micOnLg').forEach(
+    (cb) =>
+      (cb.onchange = () => {
+        proj.mic.on = cb.checked;
+        if (proj.mic.on && !isFinite(proj.mic.x)) proj.mic.auto = true;
+        simulate();
+        saveProject();
+        refreshLegend();
+        draw();
+      }),
+  );
   el.querySelectorAll('[data-lg]').forEach((cb) => {
     cb.onchange = () => {
       const k = tab + ':' + cb.dataset.lg;

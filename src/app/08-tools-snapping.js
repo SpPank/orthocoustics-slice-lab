@@ -78,6 +78,7 @@ const KEY_DEFAULTS = {
   autopath: 'j',
   center: 'k',
   align: 'l',
+  feet: '', // (no key of its own until one is set in Preferences)
 };
 const SLOT_DEFAULTS = Object.values(KEY_DEFAULTS);
 let ORDER = [], // the buttons, top to bottom
@@ -108,7 +109,11 @@ function loadKeys(json) {
   } catch (e) {}
   // (saved as {v: 2, keys}: keys saved before, in arrays laid out for other buttons, are dropped for the defaults)
   own = own && own.v === 2 && Array.isArray(own.keys) ? own.keys : null;
-  KEYS = Array.isArray(own) && own.length === SLOT_DEFAULTS.length ? own.map(String) : [...SLOT_DEFAULTS];
+  // (keys saved before a button was added: theirs for the places they had, the new places' defaults after them)
+  KEYS =
+    Array.isArray(own) && own.length <= SLOT_DEFAULTS.length
+      ? [...own.map(String), ...SLOT_DEFAULTS.slice(own.length)]
+      : [...SLOT_DEFAULTS];
   applyKeys();
 }
 loadOrder(LS.get('shl.order'));
@@ -189,6 +194,7 @@ function renderTools() {
     fit: `<button data-act="fit" title="Zoom to fit (${keyOf('fit')})" aria-label="Zoom to fit"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>`,
     autopath: `<button data-act="autopath" class="${design && design.autoPaths ? 'on' : ''}" title="Find air paths automatically (${design && design.autoPaths ? 'on' : 'off'}) (${keyOf('autopath')})" aria-label="Automatic air paths"><svg viewBox="0 0 24 24"><path d="M4 19c3-9 6-12 16-14" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2"/><path d="M15 15l2 2 4-5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="4" cy="19" r="2" fill="currentColor"/></svg></button>`,
     center: `<button data-act="center" title="Centre the air paths: found paths laid down afresh, drawn ones centred in their channels (${keyOf('center')})" aria-label="Centre paths"><svg viewBox="0 0 24 24"><path d="M3 5h18M3 19h18M6 12h12" stroke="currentColor" stroke-width="2"/></svg></button>`,
+    feet: `<button data-act="feet" class="${design && design.feet ? 'on' : ''}" title="Feet: four round feet under the cabinet, sized from its volume (${design && design.feet ? 'on' : 'off'})${keyOf('feet') ? ` (${keyOf('feet')})` : ''}" aria-label="Feet" aria-pressed="${!!(design && design.feet)}"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="2"/><rect x="5.5" y="16" width="3.5" height="4" fill="currentColor"/><rect x="15" y="16" width="3.5" height="4" fill="currentColor"/></svg></button>`,
     align: `<button data-act="align" class="${UI.alignEnds !== false ? 'on' : ''}" title="Align: a board's end lines up with the faces of the other boards (inside or outside of the baffle, say), with a dashed guide (${keyOf('align')})" aria-label="Align ends" aria-pressed="${UI.alignEnds !== false}"><svg viewBox="0 0 24 24"><path d="M6 3v18" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2.5 2"/><rect x="6" y="6" width="13" height="4" fill="currentColor"/><rect x="6" y="14" width="8" height="4" fill="currentColor"/></svg></button>`,
   };
   for (const t of TOOLS)
@@ -226,6 +232,7 @@ function renderTools() {
     changed();
   };
   el.querySelector('[data-act=help]').onclick = () => setHelp(!helpOpen);
+  el.querySelector('[data-act=feet]').onclick = () => toggleFeet();
   el.querySelector('[data-act=align]').onclick = () => {
     UI.alignEnds = UI.alignEnds === false;
     saveUI();

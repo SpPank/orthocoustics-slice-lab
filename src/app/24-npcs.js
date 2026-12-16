@@ -29,11 +29,13 @@ const NPC_EDGES = [
   ['rAnk', 'rToe'],
 ];
 var DANCE_OFF = false; // (true: the NPC pickup and its people taken out, the code kept)
-const NPC_MAX = 2; // NPC Mics in a project, for now
+const NPC_MAX = 1; // one Binaural Mic (NPC) in a project
 const NPC_COLS = ['#b48cf0', '#3fbf9f', '#f0a04b', '#e0607e']; // each NPC's own colour: its figure, ear arrows, tab and ear curves
 const npcCol = (n) => NPC_COLS[Math.max(0, (proj.npcs || []).indexOf(n)) % NPC_COLS.length];
 const NPC_LEGS = new Set(['lHip', 'lKnee', 'lAnk', 'lToe', 'rHip', 'rKnee', 'rAnk', 'rToe']);
 const NPC_KINDS = {
+  // (standing still: just a head, upright, its ears at the mic's height, placed as a dancer is; npcPose)
+  static: { clips: ['dance01f03', 'dance01f01'], label: 'Static', what: 'A head' },
   dance: { clips: ['dance01f03', 'dance01f01'], label: 'Dancing', what: 'Astral Lounge Dance 01' },
   sit: { clips: ['couchM01', 'couchM02'], label: 'Sitting', what: 'Couch (M)' },
 };
@@ -43,29 +45,12 @@ function npcFreeClip(kind, n) {
     L = NPC_KINDS[kind].clips;
   return L.find((c) => !used.has(c) && NPC_CLIPS[c]) || L[0];
 }
-/** switch an NPC between dancing (free to place) and sitting (on the couch, beside any other sitter) */
+/** switch an NPC between standing still, sitting and dancing (at the mic, whichever) */
 function setNpcKind(n, kind) {
   if (!n || (n.kind || 'dance') === kind) return;
-  if (kind === 'sit' && !couchSeat()) {
-    flash('Add a couch (+ Panel) for it to sit on.');
-    return;
-  }
-  if (kind === 'sit')
-    n.danceAt = { d: n.d, z: n.z, face: n.face }; // remember where it was dancing
-  else if (n.danceAt) {
-    Object.assign(n, n.danceAt);
-    delete n.danceAt;
-  } // back to that spot
-  else if (n.kind === 'sit' && room) {
-    const seat = couchSeat();
-    if (seat) {
-      const sp = seatSpot(n, seat);
-      n.d = sp.d;
-      n.z = sp.z;
-      n.face = Math.round(sp.face);
-    }
-  } // never danced: stands up where it sat
+  // (where it is: the mic's place whatever its pose)
   n.kind = kind;
+  npcEarClamp(); // (sitting: its ears 3'9" to 5'0" up)
   n.clip = npcFreeClip(kind, n);
   n.lift = 0;
   npcT0 = performance.now();
@@ -139,45 +124,76 @@ const npcLoopLen = (c) => {
 const npcFrameOf = (c) => Math.floor(npcTime() * c.fps) % npcLoopLen(c);
 /** NPC pickup: the mic's height is the NPCs' ears (standing), 5 to 7 ft; the NPCs are scaled to it */
 const NPC_EAR = [1524, 2133.6];
+/** a sitting Binaural Mic's ears, Y Position: 3'9" to 5'0" above the floor (the head is wherever the mic is otherwise;
+ *  a dancer has its own Height) */
+const NPC_SIT_Y = [1143, 1524];
+const npcSitting = () => danceOn() && (micNpc() || {}).kind === 'sit';
 function npcEarClamp() {
   const mc = proj.mic;
-  if (mc && room && micMode() === 'dance') mc.y = room.yf + clamp(mc.y - room.yf, NPC_EAR[0], NPC_EAR[1]);
+  if (mc && room && npcSitting()) mc.y = room.yf + clamp(mc.y - room.yf, NPC_SIT_Y[0], NPC_SIT_Y[1]);
 }
-/** how much the NPCs are scaled: the first dance clip's ears (its head's middle, on average) at the mic's height */
-function npcScale() {
-  const c = npcClip({ clip: NPC_KINDS.dance.clips[0] }),
-    mc = proj.mic;
-  if (!c || !mc || !room) return 1;
+/** a dancer's (or sitter's) height, 4 to 7 ft (n.height; 5'9" to start): the model is scaled to it */
+const NPC_HT = [1219.2, 2133.6],
+  NPC_HT0 = 1752.6;
+const npcHeight = (n) => clamp(+(n && n.height) || NPC_HT0, NPC_HT[0], NPC_HT[1]);
+/** how much an NPC is scaled: the first dance clip's crown (on average) at its height */
+function npcScale(n) {
+  const c = npcClip({ clip: NPC_KINDS.dance.clips[0] });
+  if (!c) return 1;
+  if (c.topH == null) {
+    const k = c.ix.crown;
+    c.topH = c.frames.reduce((a, f) => a + f[3 * k + 2], 0) / c.frames.length + 95; // (the crown joint: the head's middle-top; + the head's radius)
+  }
+  return c.topH > 0 ? npcHeight(n) / c.topH : 1;
+}
+/** a clip's ears above its feet (its head's middle, on average through the clip), before scaling */
+function npcEarH(c) {
   if (c.earH == null) {
     const h = c.ix.head,
       k = c.ix.crown;
     c.earH = c.frames.reduce((a, f) => a + (f[3 * h + 2] + f[3 * k + 2]) / 2, 0) / c.frames.length;
   }
-  return c.earH > 0 ? clamp(mc.y - room.yf, NPC_EAR[0], NPC_EAR[1]) / c.earH : 1;
+  return c.earH;
 }
+/** the NPC stands, sits or dances where the mic is, facing the cardioid's way (Mic pan) */
+const npcAtMic = (n) => !!(n && proj.mic && room);
 /** where the dancer's joints are at frame fi (now, by default), in the room: { joint: [x, y up, z across] } */
 function npcPose(n, fi) {
   const c = npcClip(n);
   if (!c || !room) return null;
-  if (n.kind === 'sit') {
-    const seat = couchSeat();
-    if (seat) n = Object.assign({}, n, seatSpot(n, seat));
-  } // a sitter stays on the couch
-  const f = c.frames[fi == null ? npcFrameOf(c) : fi],
+  const f = c.frames[n.kind === 'static' ? 0 : fi == null ? npcFrameOf(c) : fi], // (standing still: its first frame)
     sd = room.side || 1,
-    ph = ((+n.face || 0) * Math.PI) / 180,
+    atMic = npcAtMic(n),
+    av = atMic ? micAimVec() : null, // (at the mic: facing the cardioid's aim, level)
+    ph = av ? Math.atan2(av[2], sd * av[0]) : ((+n.face || 0) * Math.PI) / 180,
     cs = Math.cos(ph),
     sn = Math.sin(ph);
   const F = [sd * cs, sn],
     Rt = [-sd * sn, cs]; // forward and the dancer's right, as (x, z): facing the speakers at 0
-  const ox = room.xw - sd * (+n.d || 0),
+  const ox = atMic ? proj.mic.x : room.xw - sd * (+n.d || 0),
     oy = room.yf,
-    oz = cabZ(subCab()) + (+n.z || 0),
+    oz = atMic ? micZAbs() : cabZ(subCab()) + (+n.z || 0),
     P = {};
+  if (n.kind === 'static') {
+    // standing still: just a head, upright and level, its middle at the mic (Y Position), facing its way (no body)
+    const hy = proj.mic ? Math.max(oy + 100, proj.mic.y) : oy + 1650,
+      at = (f, r, u) => [ox + f * F[0] + r * Rt[0], hy + u, oz + f * F[1] + r * Rt[1]];
+    P.head = at(0, 0, -95);
+    P.crown = at(0, 0, 95);
+    P.lEye = at(80, -32, 0);
+    P.rEye = at(80, 32, 0);
+    return P;
+  }
   // (scaled to the mic's height: a taller or shorter person; a sitter's hips stay on the seat)
-  const s = npcScale(),
+  const s = npcScale(n),
     hz = c.hz * s,
-    lift = n.kind === 'sit' || n.lift ? c.hz + (+n.lift || 0) - hz : 0, // (a sitter's hips where the clip has them, on the seat)
+    // (a sitter: raised or lowered, its legs stretched to the floor, until its ears are at the mic's height, Y Position)
+    lift =
+      n.kind === 'sit' && proj.mic
+        ? Math.max(-0.8 * hz, proj.mic.y - oy - npcEarH(c) * s) // (never folding its legs away)
+        : n.kind === 'sit' || n.lift
+          ? c.hz + (+n.lift || 0) - hz
+          : 0,
     legK = hz > 0 ? (hz + lift) / hz : 1; // sitting: hips raised (or lowered) onto the seat, legs scaled to reach the floor
   c.joints.forEach((j, i) => {
     const lx = (f[3 * i] - c.cx) * s,
@@ -227,9 +243,9 @@ function addNpc() {
     flash('Two mics at most for now.');
     return;
   }
-  // (no questions: a dancing mic where the mic is; the pickup stays as it was, omni by default, and Sitting or another
-  // clip is picked in its bar under the graph)
-  placeNpc('dance');
+  // (no questions: a mic standing still where the mic is; the pickup stays as it was, omni by default, and Sitting or
+  // Dancing is picked in its bar)
+  placeNpc('static');
 }
 /** how many places a couch has: one per 700 mm of its length */
 const couchSeats = (seat) => Math.max(1, Math.floor(seat.len / 700));
@@ -266,7 +282,7 @@ function placeNpc(kind, seat) {
     kind,
     clip: npcFreeClip(kind, null),
     d: room && isFinite(mc.x) ? Math.max(300, -sd * (mc.x - room.xw)) : 2500,
-    z: +mc.z || 0,
+    z: micZRel(), // (from the sub's middle, as the NPCs keep it)
     face: 0,
   };
   if (kind === 'sit' && seat && room) Object.assign(n, seatSpot(n, seat)); // on the seat, facing out of the couch (and it follows the couch)
@@ -282,7 +298,7 @@ function placeNpc(kind, seat) {
   npcKick();
   npcMoved();
   flash(
-    `Added “${n.name}”: ${(NPC_CLIPS[n.clip] || {}).name || K.what}${kind === 'sit' && seat ? ` on “${seat.name}”` : ''}. Its position and facing are under the graph.`,
+    `Added “${n.name}”: ${(kind !== 'static' && (NPC_CLIPS[n.clip] || {}).name) || K.what}${kind === 'sit' && seat ? ` on “${seat.name}”` : ''}. Its position and facing are under the graph.`,
   );
 }
 /** a dancer moved, turned, came or went: Dancing sim listens again */
@@ -425,8 +441,8 @@ function npcObjs(zx) {
         if (k2 < NB - 1) m.tri(b, d, e);
       }
     for (const e of npcEars(P)) {
-      // the ear mics: an arrow out of each side of the head (shaft, then head)
-      const a = earDir(e.an, e.el || 0),
+      // the ear mics: an arrow from each ear the way it hears best (shaft, then head)
+      const a = e.ax, // (the way it hears best: forward of its side, earAxisDeg)
         at = (t) => WM([e.x + t * a[0], e.y + t * a[1], e.z + t * a[2]]);
       const p0 = at(0),
         p1 = at(90),
@@ -590,6 +606,10 @@ function panelDialog(i) {
   const cap = (t) => t[0].toUpperCase() + t.slice(1);
   const f = (id, v, len = true) =>
     `<input class="num" id="${id}" type="text" inputmode="decimal" ${len ? 'data-len="1"' : ''} value="${v}" style="width:6em">`;
+  // (its size and place in the room: feet and inches, or metres in metric, as the room's own lengths)
+  const L = (id, mm) =>
+      `<input class="num" id="${id}" type="text" inputmode="decimal" data-ftin="1" value="${esc(roomLen(mm))}" style="width:6em">`,
+    LU = isIn() ? '' : ' (m)';
   modal(
     `<h3 style="margin:0" id="pnTitle"></h3>
       <div class="note" id="pnWhat"></div>
@@ -599,13 +619,13 @@ function panelDialog(i) {
         <label>Goes on <select id="pnSurf">${Object.entries(SURF)
           .map(([k, v]) => `<option value="${k}" ${k === q.surf ? 'selected' : ''}>${v[0]}</option>`)
           .join('')}</select></label>
-        <label>Width (${U}) ${f('pnW', toU(q.w))}</label>
-        <label><span id="pnHl">Height</span> (${U}) ${f('pnH', toU(q.h))}</label>
+        <label>Width${LU} ${L('pnW', q.w)}</label>
+        <label><span id="pnHl">Height</span>${LU} ${L('pnH', q.h)}</label>
         <label><span id="pnDl">Thickness</span> (${U}) ${f('pnD', toU(q.d))}</label>
         <label id="pnKrow">Density (${dU}) ${f('pnK', dv(q.dens || 48), false)}</label>
         <label id="pnFrow">Fullness (%) ${f('pnF', Math.round((q.full != null ? q.full : 0.9) * 100), false)}</label>
-        <label><span id="pnUl"></span> (${U}) ${f('pnU', toU(q.u))}</label>
-        <label id="pnVrow"><span id="pnVl"></span> (${U}) ${f('pnV', toU(q.v))}</label>
+        <label><span id="pnUl"></span>${LU} ${L('pnU', q.u)}</label>
+        <label id="pnVrow"><span id="pnVl"></span>${LU} ${L('pnV', q.v)}</label>
       </div>
       <div class="note" id="pnNote"></div>
       <div class="row">${isNew ? '' : '<button id="pnDel">Remove</button><span class="grow" style="flex:1"></span>'}<button id="pnOk" class="primary">${isNew ? 'Add' : 'Save'}</button></div>`,
@@ -654,11 +674,11 @@ function panelDialog(i) {
       const fill = () => {
         g('pnName').value = q.name || '';
         g('pnSurf').value = q.surf;
-        g('pnW').value = toU(q.w);
-        g('pnH').value = toU(q.h);
+        g('pnW').value = roomLen(q.w);
+        g('pnH').value = roomLen(q.h);
         g('pnD').value = toU(q.d);
-        g('pnU').value = toU(q.u);
-        g('pnV').value = toU(q.v);
+        g('pnU').value = roomLen(q.u);
+        g('pnV').value = roomLen(q.v);
       };
       show();
       g('pnKind').onchange = () => {
@@ -669,11 +689,11 @@ function panelDialog(i) {
         show();
       };
       g('pnSurf').onchange = () => {
-        const w = parseL(g('pnW').value) || q.w,
-          h = parseL(g('pnH').value) || q.h,
+        const w = parseRoomLen(g('pnW').value) || q.w,
+          h = parseRoomLen(g('pnH').value) || q.h,
           p = panelSpot(g('pnSurf').value, w, h, !!KINDS[g('pnKind').value].floor);
-        g('pnU').value = toU(p.u);
-        g('pnV').value = toU(p.v);
+        g('pnU').value = roomLen(p.u);
+        g('pnV').value = roomLen(p.v);
         show();
       };
       g('pnOk').onclick = () => {
@@ -683,11 +703,11 @@ function panelDialog(i) {
             ...q,
             name: g('pnName').value.trim() || undefined,
             surf: g('pnSurf').value,
-            w: parseL(g('pnW').value),
-            h: parseL(g('pnH').value),
+            w: parseRoomLen(g('pnW').value),
+            h: parseRoomLen(g('pnH').value),
             d: parseL(g('pnD').value),
-            u: parseL(g('pnU').value),
-            v: parseL(g('pnV').value),
+            u: parseRoomLen(g('pnU').value),
+            v: parseRoomLen(g('pnV').value),
           };
         if (k === 'fiber') {
           delete n.kind;

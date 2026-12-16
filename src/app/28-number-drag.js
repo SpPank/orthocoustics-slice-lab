@@ -8,15 +8,23 @@
 const LADDER = [1000, 100, 10, 1, 0.1, 0.01, 0.001];
 /** the ladder's steps: lengths in the grid's unit get only the sensible ones (inches: a foot down to 1/100; mm: a metre down to 1) */
 const ladderFor = (el) =>
-  el.dataset.deg
-    ? [15, 10, 5, 1]
-    : el.dataset.len
-      ? unit() === 'in'
-        ? [12, 1, 0.1, 0.01]
-        : unit() === 'mm'
-          ? [1000, 100, 10, 1]
-          : [100, 10, 1, 0.1]
-      : LADDER;
+  el.dataset.int
+    ? [1] // (a count: one at a time)
+    : isFtIn(el)
+      ? isIn()
+        ? [304.8, 25.4] // (mm: a foot, an inch; the box keeps to whole inches)
+        : [1000, 100, 10] // (mm: a metre, 0.1, 0.01 m; the box keeps to centimetres)
+      : el.dataset.deg
+        ? appMode() !== 'cabinet'
+          ? [1, 0.1]
+          : [15, 10, 5, 1]
+        : el.dataset.len
+          ? unit() === 'in'
+            ? [12, 1, 0.1, 0.01]
+            : unit() === 'mm'
+              ? [1000, 100, 10, 1]
+              : [100, 10, 1, 0.1]
+          : LADDER;
 const isNumField = (el) =>
   !!(
     el &&
@@ -26,6 +34,17 @@ const isNumField = (el) =>
     !el.readOnly &&
     el.id !== 'drvSearch' &&
     /^\s*[-+]?(\d+\.?\d*|\.\d+)\s*$/.test(el.value)
+  );
+/** a distance shown in ft'in" (imperial) or metres (metric): typed, or moved with the middle button an inch or a
+ *  centimetre at a time */
+const isFtIn = (el) =>
+  !!(
+    el &&
+    el.tagName === 'INPUT' &&
+    el.type === 'text' &&
+    !el.disabled &&
+    !el.readOnly &&
+    (el.dataset.ftin || /^\s*-?\d+'\d+(\.\d+)?"?\s*$/.test(el.value))
   );
 const decOf = (st) => Math.max(0, Math.ceil(-Math.log10(st) - 1e-9));
 let ladderEl = null;
@@ -47,9 +66,11 @@ function scrubApply(v) {
   const d = Math.min(6, Math.max(sc.dec, decOf(sc.step))),
     mn = parseFloat(sc.el.dataset.min); // (a field with a floor: dragged down, it stops there)
   if (isFinite(mn) && v < mn) v = mn;
+  const mx = parseFloat(sc.el.dataset.max); // (and a ceiling)
+  if (isFinite(mx) && v > mx) v = mx;
+  if (sc.el.dataset.int) v = Math.round(v); // (a count: whole numbers)
   sc.v = v;
-  sc.el.value = String(+v.toFixed(d));
-  if (ladderEl) ladderEl.querySelector('.lval').textContent = sc.el.value;
+  sc.el.value = sc.fmt ? sc.fmt(v) : String(+v.toFixed(d));
   if (sc.raf) return; // one change per frame: the panel re-solves once per frame at most
   sc.raf = requestAnimationFrame(() => {
     if (!scrub) return;
@@ -63,16 +84,26 @@ function scrubFire() {
   el.dispatchEvent(new Event('change', { bubbles: true }));
   scrub.fired = el.value;
 }
+const el2deg = (el) => !!(el && el.dataset.deg);
 function ladderShow(sc, x, y) {
   ladderEl = document.createElement('div');
   ladderEl.className = 'ladder';
-  ladderEl.innerHTML =
-    sc.lad
-      .map(
-        (st, i) =>
-          `<div class="lrow ${i === sc.row ? 'on' : ''}">${st >= 1 ? st : st.toFixed(decOf(st))}${sc.el.dataset.len && unit() === 'in' && st === 12 ? ' (1 ft)' : ''}</div>`,
-      )
-      .join('') + `<div class="lval">${sc.el.value}</div>`;
+  ladderEl.innerHTML = sc.lad
+    .map(
+      (st, i) =>
+        `<div class="lrow ${i === sc.row ? 'on' : ''}">${
+          sc.fmt
+            ? isIn()
+              ? { 304.8: 'ft', 25.4: 'in' }[st]
+              : { 1000: 'm', 100: '0.1', 10: '0.01' }[st]
+            : el2deg(sc.el)
+              ? st + '°'
+              : st >= 1
+                ? st
+                : st.toFixed(decOf(st))
+        }${sc.el.dataset.len && unit() === 'in' && st === 12 ? ' (1 ft)' : ''}</div>`,
+    )
+    .join(''); // (the steps only: the value shows in its own box)
   document.body.appendChild(ladderEl);
   const rowH = 22;
   ladderEl.style.left = x - 34 + 'px';
@@ -111,23 +142,47 @@ document.addEventListener(
   'pointerdown',
   (e) => {
     const el = e.target;
-    if (!isNumField(el)) return;
+    const ftin = isFtIn(el);
+    if (!isNumField(el) && !(e.button === 1 && ftin)) return;
+    // the middle button on a distance or an angle: an inch (or a centimetre), or a degree, at a time; on anything else
+    // (and Alt + left anywhere) the value ladder
+    // the middle button (or Alt + left): the value ladder; on a distance or an angle it starts on an inch (a
+    // centimetre) or a degree, so a straight sideways drag moves it by that
+    const fixed =
+      (e.button === 1 || (e.button === 0 && e.altKey)) &&
+      (ftin || !!el.dataset.len || !!el.dataset.deg || !!el.dataset.int);
+    if (ftin && !isFinite(parseRoomLen(el.value))) return;
     const ladder = e.button === 1 || (e.button === 0 && e.altKey);
     if (!ladder && (e.button !== 0 || document.activeElement === el)) return; // a focused box: click to place the caret, as usual
     e.preventDefault();
     e.stopPropagation();
-    const v0 = parseFloat(el.value),
-      dec = ((el.value.split('.')[1] || '').match(/\d*/) || [''])[0].length;
+    const v0 = ftin ? parseRoomLen(el.value) : parseFloat(el.value),
+      dec = ftin ? 0 : ((el.value.split('.')[1] || '').match(/\d*/) || [''])[0].length;
     const whole = el.id === 'dN' || el.id === 'cabCopies'; // counts stay whole numbers
-    const step = +el.dataset.step
-      ? +el.dataset.step // (a field with its own step: a cabinet's place moves an inch at a time)
-      : dec > 0
-        ? Math.pow(10, -dec)
-        : !whole && Math.abs(v0) < 10 && !el.dataset.deg
-          ? 0.1
-          : 1; // small whole numbers (Q 3, 0 dB) still slide finely
+    const step = fixed
+      ? el.dataset.int
+        ? 1
+        : el.dataset.deg
+          ? 1
+          : ftin
+            ? isIn()
+              ? 25.4
+              : 10 // (mm: the value is ft'in" or metres)
+            : unit() === 'in'
+              ? 1
+              : unit() === 'cm'
+                ? 1
+                : 10
+      : +el.dataset.step
+        ? +el.dataset.step // (a field with its own step: a cabinet's place moves an inch at a time)
+        : dec > 0
+          ? Math.pow(10, -dec)
+          : !whole && Math.abs(v0) < 10 && !el.dataset.deg
+            ? 0.1
+            : 1; // small whole numbers (Q 3, 0 dB) still slide finely
     scrub = {
       lad: ladderFor(el),
+      fmt: ftin ? (v) => roomLen(v, 2) : null, // (ft'in" or metres, from mm)
       el,
       id: el.id,
       idx: [...document.querySelectorAll('input[type=text]')].indexOf(el),
@@ -148,6 +203,7 @@ document.addEventListener(
     try {
       el.setPointerCapture(e.pointerId);
     } catch (err) {}
+    document.documentElement.classList.add('scrubbing'); // (a left-right arrow while a value is dragged)
     if (ladder) ladderOpen(scrub, e.clientX, e.clientY);
     else {
       const sc = scrub;
@@ -182,10 +238,7 @@ document.addEventListener(
           ladderEl.remove();
           ladderEl = null;
         }
-        try {
-          const r = document.documentElement.requestPointerLock && document.documentElement.requestPointerLock();
-          if (r && r.catch) r.catch(() => {});
-        } catch (err) {}
+        // (no pointer lock: the left-right arrow stays in sight)
       } else sc.acc += e.movementX || 0;
       const n = Math.round(sc.acc / 8);
       if (n || sc.moved) {
@@ -230,7 +283,7 @@ const scrubEnd = (e) => {
   }
   if (sc.moved) {
     // the last value always lands
-    const str = String(+sc.v.toFixed(Math.min(6, Math.max(sc.dec, decOf(sc.step)))));
+    const str = sc.fmt ? sc.fmt(sc.v) : String(+sc.v.toFixed(Math.min(6, Math.max(sc.dec, decOf(sc.step)))));
     if (sc.fired !== str) {
       const el = scrubEl();
       el.value = str;
@@ -242,6 +295,7 @@ const scrubEnd = (e) => {
     ladderEl = null;
   }
   scrub = null;
+  document.documentElement.classList.remove('scrubbing');
   if (!sc.moved && !sc.ladder && e && e.type === 'pointerup' && document.contains(sc.el)) {
     sc.el.focus();
     sc.el.select();
@@ -252,7 +306,7 @@ document.addEventListener('pointercancel', scrubEnd, true);
 document.addEventListener(
   'auxclick',
   (e) => {
-    if (e.button === 1 && isNumField(e.target)) e.preventDefault();
+    if (e.button === 1 && (isNumField(e.target) || isFtIn(e.target))) e.preventDefault();
   },
   true,
 ); // no middle-click paste / autoscroll

@@ -161,7 +161,8 @@ function pushCab(d) {
     b = boxOf(d);
   delete d.cam; // (a new cabinet is framed afresh)
   if (appMode() === 'cabinet') design.cam = camSnap();
-  if (top && me && b && isFinite(top.y1)) shiftDesign(d, (me.x0 + me.x1) / 2 - (b.x0 + b.x1) / 2, top.y1 - b.y0); // stacked on top, centred
+  if (top && me && b && isFinite(top.y1))
+    shiftDesign(d, (me.x0 + me.x1) / 2 - (b.x0 + b.x1) / 2, top.y1 - b.y0 + feetH(d)); // stacked on top (on its feet), centred
   proj.cabs[proj.active] = design;
   parkHist();
   proj.cabs.push(d);

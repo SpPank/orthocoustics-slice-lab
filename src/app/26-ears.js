@@ -110,6 +110,29 @@ function pinnaDb(f, cs, fw, up) {
   return (f >= 2000 ? 1 : Math.log2(f / 1000)) * ((1 - a) * s0 + a * s1);
 }
 const pinna = (f, cs, fw, up) => Math.pow(10, pinnaDb(f, cs, fw, up) / 20);
+/** where an ear listens best, in degrees round from the nose toward its side (level with the head): the head and the
+ *  outer ear's level averaged (power) over 2 to 8 kHz in third octaves, at its peak. The ear sits at 100 degrees, but
+ *  the outer ear opens forward, so it hears best about 50 degrees round (Shaw 1974: more gain at 60 than at 0 or 90).
+ *  Only the ear arrows show it: the sums use the full head and outer ear for every direction. */
+let earAxisMemo = null;
+function earAxisDeg() {
+  if (earAxisMemo != null) return earAxisMemo;
+  const fl = [];
+  for (let f = 2000; f <= 8001; f *= Math.pow(2, 1 / 3)) fl.push(f);
+  let best = -1e9;
+  earAxisMemo = 100;
+  for (let az = 0; az <= 180; az++) {
+    const a = (az * Math.PI) / 180,
+      cs = Math.cos(a) * EAR_C + Math.sin(a) * EAR_S,
+      fw = Math.cos(a);
+    const p = fl.reduce((s, f) => s + Math.pow(headMag(f, cs) * pinna(f, cs, fw, 0), 2), 0);
+    if (p > best) {
+      best = p;
+      earAxisMemo = az;
+    }
+  }
+  return earAxisMemo;
+}
 /** an ear's head frame: its outward direction e (100 degrees round from the nose f, toward side sg: 1 right, -1 left)
  *  gives the head's right r = sg (e - cos100 f) / sin100, and the crown f x r (same sums on the GPU) */
 const EAR_C = Math.cos((100 * Math.PI) / 180),
@@ -239,12 +262,44 @@ const SCATTER = {
   furnished: { name: 'Furnished room', s: 0.3 },
   cluttered: { name: 'Cluttered room', s: 0.5 },
 };
+// Air absorption (ISO 9613-1), at 20 °C, 50 % relative humidity and sea-level pressure: the oxygen and nitrogen
+// relaxations plus the classical loss. AIRK.a, b, c and the two relaxation frequencies give the amplitude loss in
+// nepers per metre: f^2 (a + b / (fO + f^2 / fO) + c / (fN + f^2 / fN)); 20 log10(e) = 8.686 times that is dB/m
+// (about 0.005 dB/m at 1 kHz, 0.03 at 4 kHz, 0.1 at 10 kHz). Every path loses it over its whole length, so a long,
+// many-bounce path keeps far less treble than the direct sound. The GPU's sum uses the same numbers (AIRK in its code).
+const AIRK = (() => {
+  const T = 293.15,
+    T0 = 293.15,
+    T01 = 273.16,
+    RH = 50,
+    h = RH * Math.pow(10, -6.8346 * Math.pow(T01 / T, 1.261) + 4.6151), // molar water vapour, % (pressure at reference)
+    t = T / T0;
+  return {
+    fO: 24 + (4.04e4 * h * (0.02 + h)) / (0.391 + h),
+    fN: Math.pow(t, -0.5) * (9 + 280 * h * Math.exp(-4.17 * (Math.pow(t, -1 / 3) - 1))),
+    a: 1.84e-11 * Math.sqrt(t),
+    b: Math.pow(t, -2.5) * 0.01275 * Math.exp(-2239.1 / T),
+    c: Math.pow(t, -2.5) * 0.1068 * Math.exp(-3352 / T),
+  };
+})();
+/** air absorption at f: nepers per metre (amplitude) */
+const airNp = (f) => {
+  const K = AIRK,
+    f2 = f * f;
+  return f2 * (K.a + K.b / (K.fO + f2 / K.fO) + K.c / (K.fN + f2 / K.fN));
+};
+/** the room's scattering at the top (0 to 1, the Room panel's Scattering slider); projects saved with the old menu
+ *  (bare / furnished / cluttered) read as its value */
+function scatTop() {
+  const v = proj.mic && proj.mic.scat;
+  if (typeof v === 'number' && isFinite(v)) return Math.max(0, Math.min(1, v));
+  return (SCATTER[v || 'furnished'] || SCATTER.furnished).s;
+}
 const TEST = { scat0: false }; // test switches (test/room_checks.js): scat0 = no scattering, for exact image-source checks
 const scatOf = (f) => {
   if (TEST.scat0) return 0;
-  const S = SCATTER[(proj.mic && proj.mic.scat) || 'furnished'] || SCATTER.furnished,
-    x = f / 500;
-  return (S.s * x * x) / (1 + x * x);
+  const x = f / 500;
+  return (scatTop() * x * x) / (1 + x * x);
 }; // reflection tables: cos(theta) bins, powers (bounces)
 /** images between two parallel surfaces at 0 and L (has0 / has1: is that surface there) of a source at u:
  *  [position, bounces off the 0 surface, bounces off the L surface], up to N round trips */
@@ -258,6 +313,163 @@ function chain(u, L, has0, has1, N) {
     }
   } else if (has0) out.push([-u, 1, 0]);
   else if (has1) out.push([2 * L - u, 0, 1]);
+  return out;
+}
+// ---- a room with turned walls: each surface a plane of its own, the paths traced exactly (images of images, each
+//      checked to land on its wall inside the room), up to rotMaxB() bounces
+const SURF_IX = { floor: 0, ceil: 1, wall: 2, left: 3, right: 4, front: 5 }; // (the order of a path's bounce counts, n)
+/** the room's surfaces that are on, as planes: { sf, ix (its place in n), p (a point on it), n (its outward normal),
+ *  turned }. The back and front walls turn about their middles (+: the right-hand end, as you face the speakers from
+ *  the mic, away from the room), the side walls about their back corners and the ceiling along its back edge (+: the
+ *  room opens out toward the front) */
+function roomPlanes(rm) {
+  const sd = rm.side || 1,
+    into = -sd,
+    r = rm.rot || {},
+    rad = (a) => ((+a || 0) * Math.PI) / 180,
+    out = [];
+  const add = (sf, p, n, a) => out.push({ sf, ix: SURF_IX[sf], p, n, turned: Math.abs(a || 0) > 0.01 });
+  if (rm.floor) add('floor', [0, rm.yf, 0], [0, -1, 0], 0);
+  if (rm.ceil) {
+    const a = rad(r.ceil);
+    add('ceil', [rm.xw, rm.yc, 0], [-into * Math.sin(a), Math.cos(a), 0], r.ceil);
+  }
+  if (rm.wall) {
+    const a = rad(r.wall);
+    add('wall', [rm.xw, 0, 0], [sd * Math.cos(a), 0, -Math.sin(a)], r.wall);
+  }
+  if (rm.front) {
+    const a = rad(r.front);
+    add('front', [rm.xw + into * rm.Lr, 0, 0], [into * Math.cos(a), 0, -Math.sin(a)], r.front);
+  }
+  if (rm.left) {
+    const a = rad(r.left);
+    add('left', [rm.xw, 0, -rm.Wr / 2], [-into * Math.sin(a), 0, -Math.cos(a)], r.left);
+  }
+  if (rm.right) {
+    const a = rad(r.right);
+    add('right', [rm.xw, 0, rm.Wr / 2], [-into * Math.sin(a), 0, Math.cos(a)], r.right);
+  }
+  return out;
+}
+const v3sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+  v3dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+/** every path from S to M off the planes PL, up to order bounces: [{ D (mm), seq (plane indices, from the source), R
+ *  (the reflection points, from the source), cs (the cos of each one's angle to its wall) }] */
+function rotPaths(S, M, PL, order) {
+  const out = [],
+    eps = 0.5; // mm
+  const inside = (P, skip) => PL.every((pl, j) => j === skip || v3dot(v3sub(P, pl.p), pl.n) <= eps);
+  const walk = (imgs, seq) => {
+    // (back from the mic: each leg must cross its wall between its two ends, and land inside the room)
+    const R = [],
+      cs = [];
+    let P = M;
+    for (let k = seq.length - 1; k >= 0; k--) {
+      const pl = PL[seq[k]],
+        I = imgs[k + 1],
+        d = v3sub(I, P),
+        den = v3dot(d, pl.n);
+      if (Math.abs(den) < 1e-9) return null;
+      const t = v3dot(v3sub(pl.p, P), pl.n) / den;
+      if (!(t > 1e-6 && t < 1 - 1e-6)) return null;
+      const Q = [P[0] + t * d[0], P[1] + t * d[1], P[2] + t * d[2]];
+      if (!inside(Q, seq[k])) return null;
+      R.unshift(Q);
+      cs.unshift(Math.abs(den) / Math.hypot(...d));
+      P = Q;
+    }
+    const D = Math.hypot(...v3sub(M, imgs[seq.length]));
+    return { D, seq: seq.slice(), R, cs };
+  };
+  const rec = (imgs, seq) => {
+    const p = walk(imgs, seq);
+    if (p) out.push(p);
+    if (seq.length >= order) return;
+    const I = imgs[imgs.length - 1];
+    PL.forEach((pl, j) => {
+      if (j === seq[seq.length - 1]) return;
+      const h = v3dot(v3sub(I, pl.p), pl.n);
+      if (h >= 0) return; // (only what's on the room's side of a wall reflects in it)
+      const I2 = [I[0] - 2 * h * pl.n[0], I[1] - 2 * h * pl.n[1], I[2] - 2 * h * pl.n[2]];
+      imgs.push(I2);
+      seq.push(j);
+      rec(imgs, seq);
+      imgs.pop();
+      seq.pop();
+    });
+  };
+  rec([S], []);
+  return out;
+}
+/** micImgs for a room with turned walls: the same path records, each bounce's own angle kept (bb: [surface, angle bin]) */
+function rotImgs(rm, cps, at, nrm, vax, mc, mz, order, aim, ear, efw, eup) {
+  const PL = roomPlanes(rm),
+    M = [mc.x, mc.y, mz],
+    SN = { floor: 'floor', ceil: 'ceil', wall: 'back', left: 'left', right: 'right' }; // (the panels' names for them)
+  const out = [];
+  for (let k = 0; k < cps.length; k++) {
+    const zc = cps[k],
+      q = at(k),
+      S = [q.x, q.y, zc + q.z],
+      nn = nrm(k),
+      va = vax(k);
+    for (const P of rotPaths(S, M, PL, order)) {
+      const n = [0, 0, 0, 0, 0, 0],
+        bb = [];
+      P.seq.forEach((j, i) => {
+        n[PL[j].ix]++;
+        bb.push([PL[j].ix, Math.min(RNB - 1, Math.floor(P.cs[i] * RNB)), PL[j], P.R[i]]);
+      });
+      const first = P.R.length ? P.R[0] : M,
+        last = P.R.length ? P.R[P.R.length - 1] : S,
+        o = v3sub(first, S),
+        Lo = Math.hypot(...o) || 1,
+        u = v3sub(last, M),
+        Lu = Math.hypot(...u) || 1; // (the way it leaves the radiator; where it comes to the mic from)
+      const path = {
+        d: Math.max(0.05, P.D / 1000),
+        n,
+        ct: (nn.x * o[0] + nn.y * o[1] + nn.z * o[2]) / Lo,
+      };
+      if (va) path.cv = (va.x * o[0] + va.y * o[1] + va.z * o[2]) / Lo;
+      if (aim) {
+        const cs = (u[0] * aim[0] + u[1] * aim[1] + u[2] * aim[2]) / Lu;
+        if (ear) path.hc = cs;
+        else path.mg = 0.5 * (1 + cs);
+      }
+      if (efw) {
+        const N = PIN_N;
+        path.hc = pinDeq(pinQ(path.hc, N[0]), N[0]);
+        path.hf = pinDeq(pinQ((u[0] * efw[0] + u[1] * efw[1] + u[2] * efw[2]) / Lu, N[1]), N[1]);
+        path.hu = pinDeq(pinQ((u[0] * eup[0] + u[1] * eup[1] + u[2] * eup[2]) / Lu, N[2]), N[2]);
+      }
+      // a bounce on a panel (on a wall that isn't turned) takes the panel's reflection in place of the wall's
+      if (rm.panels.length)
+        for (let i = bb.length - 1; i >= 0; i--) {
+          const [ix, , pl, R] = bb[i],
+            sf = SN[pl.sf];
+          if (!sf || pl.turned) continue;
+          const pi = panelOn(rm, sf, R);
+          if (pi != null) {
+            (path.ph || (path.ph = [])).push(pi);
+            n[ix]--;
+            bb.splice(i, 1);
+          }
+        }
+      path.bb = bb.map(([ix, b]) => [ix, b]);
+      if ((rm.blocks || []).length) {
+        const skip = (path.ph || []).map((pi) => rm.panels[pi].blk).filter((b) => b != null),
+          bl = blocksOn(
+            rm,
+            [S, ...P.R, M].slice(1).map((B, i, a) => [i ? a[i - 1] : S, B]),
+            skip,
+          ); // (every leg)
+        if (bl) path.blk = bl;
+      }
+      out.push(path);
+    }
+  }
   return out;
 }
 /** per radiator: every path to the mic as its distance (m) and how many times it bounces off each surface
@@ -295,41 +507,43 @@ function micImgs(geo, pt) {
           D = Math.hypot(ex, ey, ez) || 1;
         return {
           d: Math.max(0.05, D / 1000),
-          n: [0, 0, 0, 0, 0],
+          n: [0, 0, 0, 0, 0, 0],
           ct: (nn.x * ex + nn.y * ey + nn.z * ez) / D,
           cv: va ? (va.x * ex + va.y * ey + va.z * ez) / D : 0,
         };
       });
+    if (rm.rotated) return rotImgs(rm, cps, at, nrm, vax, mc, mz, order, aim, ear, efw, eup); // (turned walls)
     const out = [];
     const a0 = -rm.Wr / 2; // left side wall (the room's centre is z = 0)
     for (let k = 0; k < cps.length; k++) {
       // every copy of the cabinet, at its own sideways position and pan
       const zc = cps[k],
         q = at(k);
-      const xs = [[q.x, 0]];
-      if (rm.wall) xs.push([2 * rm.xw - q.x, 1]);
       const NC = Math.ceil(order / 2); // enough round trips for the chosen number of bounces
+      // (out from the back wall into the room: the back wall at 0, the front wall at the room's length)
+      const into = -(rm.side || 1),
+        xs = chain(into * (q.x - rm.xw), rm.Lr, rm.wall, rm.front, NC).map(([s, n0, n1]) => [rm.xw + into * s, n0, n1]);
       const ys = chain(q.y - rm.yf, rm.H, rm.floor, rm.ceil, NC);
-      const zs = rm.sides ? chain(zc + q.z - a0, rm.Wr, true, true, NC) : [[zc + q.z - a0, 0, 0]];
-      for (const [x, nw] of xs)
+      const zs = chain(zc + q.z - a0, rm.Wr, rm.left, rm.right, NC);
+      for (const [x, nw, nfr] of xs)
         for (const [y, nf, nc] of ys)
           for (const [z, nl, nr] of zs) {
-            if (nw + nf + nc + nl + nr > order) continue; // more bounces than asked for
+            if (nw + nfr + nf + nc + nl + nr > order) continue; // more bounces than asked for
             const ex = mc.x - x,
               ey = mc.y - rm.yf - y,
               ez = a0 + z - mz,
               D = Math.sqrt(ex * ex + ey * ey + ez * ez) || 1,
               bin = (v) => Math.min(RNB - 1, Math.floor((Math.abs(v) / D) * RNB));
             const nn = nrm(k),
-              mx = nw % 2 ? -1 : 1,
+              mx = (nw + nfr) % 2 ? -1 : 1,
               my = (nf + nc) % 2 ? -1 : 1,
               mzz = (nl + nr) % 2 ? -1 : 1; // the image faces the mirrored way
             const path = {
               d: Math.max(0.05, D / 1000),
-              n: [nf, nc, nw, nl, nr],
+              n: [nf, nc, nw, nl, nr, nfr],
               cb: [bin(ey), bin(ex), bin(ez)],
               ct: (mx * nn.x * ex + my * nn.y * ey - mzz * nn.z * ez) / D,
-            }; // cos of the angle to the floor/ceiling, back wall, side walls
+            }; // bounces off the floor, ceiling, back, left, right and front walls; cos of the angle to the floor/ceiling, back/front walls, side walls
             const va = vax(k);
             if (va) path.cv = (mx * va.x * ex + my * va.y * ey - mzz * va.z * ez) / D; // a horn: the share along its narrow axis
             if (aim) {
@@ -343,9 +557,13 @@ function micImgs(geo, pt) {
               path.hf = pinDeq(pinQ((-ex * efw[0] - ey * efw[1] + ez * efw[2]) / D, N[1]), N[1]);
               path.hu = pinDeq(pinQ((-ex * eup[0] - ey * eup[1] + ez * eup[2]) / D, N[2]), N[2]);
             } // and to the nose and crown, in the GPU's steps   // an ear: the angle it arrives at, for the head's level at each frequency; a cardioid: (1 + cos) / 2
-            if (rm.panels.length && nf + nc + nw + nl + nr) {
+            const nbn = nf + nc + nw + nl + nr + nfr,
+              Ii = [x, rm.yf + y, a0 + z],
+              Mi = [mc.x, mc.y, mz],
+              wc = nbn && (rm.panels.length || (rm.blocks || []).length) ? wallCross(rm, Ii, Mi) : null; // where each bounce lands
+            if (rm.panels.length && nbn) {
               // every bounce that lands on a panel takes the panel's reflection
-              const bh = bounceHits(rm, [x, rm.yf + y, a0 + z], [mc.x, mc.y, mz], path.n);
+              const bh = bounceHits(rm, wc, path.n);
               if (bh.ph.length) {
                 path.ph = bh.ph;
                 path.n = bh.n;
@@ -354,14 +572,7 @@ function micImgs(geo, pt) {
             if ((rm.blocks || []).length) {
               // free-standing (or any) absorbers in the way
               const skip = (path.ph || []).map((pi) => rm.panels[pi].blk).filter((b) => b != null),
-                bl = pathBlocks(
-                  rm,
-                  [q.x, q.y, zc + q.z],
-                  [mc.x, mc.y, mz],
-                  [x, rm.yf + y, a0 + z],
-                  [nf, nc, nw, nl, nr],
-                  skip,
-                );
+                bl = pathBlocks(rm, [q.x, q.y, zc + q.z], Mi, wc, skip);
               if (bl) path.blk = bl;
             }
             out.push(path);
@@ -394,35 +605,22 @@ function segInBox(A, B, bx) {
   }
   return (t1 - t0) * Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]);
 }
-/** where the line from A toward B first leaves the room (through a surface that's on): the point */
-function roomExit(rm, A, B) {
-  let t = 1;
-  const D = [B[0] - A[0], B[1] - A[1], B[2] - A[2]];
-  const hit = (k, plane) => {
-    if (Math.abs(D[k]) < 1e-9) return;
-    const u = (plane - A[k]) / D[k];
-    if (u > 1e-9 && u < t) t = u;
-  };
-  if (rm.wall) hit(0, rm.xw);
-  if (rm.floor) hit(1, rm.yf);
-  if (rm.ceil) hit(1, rm.yc);
-  if (rm.sides) {
-    hit(2, -rm.Wr / 2);
-    hit(2, rm.Wr / 2);
-  }
-  return [A[0] + t * D[0], A[1] + t * D[1], A[2] + t * D[2]];
-}
-/** the absorber boxes a path crosses on its way from the source S to the mic M (image I; bounces n): [{j, L (mm)}].
- *  The first leg (from the source) and the last leg (to the mic) are followed; legs between two walls aren't. */
-function pathBlocks(rm, S, M, I, n, skip) {
+/** the absorber boxes a path crosses on its way from the source S to the mic M: [{j, L (mm)}]. Every leg is followed,
+ *  wall to wall as well (wc: wallCross's bounces; none: the direct sound), so a trap in a corner soaks every path that
+ *  passes through that corner, however many bounces in. */
+function pathBlocks(rm, S, M, wc, skip) {
+  const pts = [S];
+  if (wc)
+    wc.filter((e) => e[0] > 0 && e[0] < 1)
+      .sort((a, b) => a[0] - b[0])
+      .forEach((e) => pts.push(e[2]));
+  pts.push(M);
   const segs = [];
-  if (!n.some(Boolean)) segs.push([S, M]);
-  else {
-    segs.push([M, roomExit(rm, M, I)]);
-    const par = [n[2], n[0] + n[1], n[3] + n[4]].map((v) => v % 2); // per axis: an odd number of bounces mirrors it
-    const Mi = [0, 1, 2].map((k) => (par[k] ? I[k] + S[k] - M[k] : M[k] - I[k] + S[k])); // the mic seen from the source's side
-    segs.push([S, roomExit(rm, S, Mi)]);
-  }
+  for (let i = 1; i < pts.length; i++) segs.push([pts[i - 1], pts[i]]);
+  return blocksOn(rm, segs, skip);
+}
+/** the absorber boxes these legs ([[A, B], ...]) cross: [{j, L (mm)}], or null */
+function blocksOn(rm, segs, skip) {
   const out = [];
   rm.blocks.forEach((bx, j) => {
     if (skip.includes(j)) return;
@@ -455,14 +653,16 @@ function panelOn(rm, sf, P) {
   return i >= 0 ? i : null;
 }
 /** every bounce on the way from image I to the mic M: the straight line through the mirrored rooms crosses a wall plane
- *  at each bounce; folded back into the real room, that crossing is where the bounce lands. Returns the panels hit
- *  (indices) and how many bounces each bare surface keeps [floor, ceiling, back, left, right]. */
-function bounceHits(rm, I, M, n) {
+ *  at each bounce; folded back into the real room, that crossing is where the bounce lands. Returns [t along I -> M,
+ *  surface, the point in the real room] for each (in no set order). */
+function wallCross(rm, I, M) {
   const d = [M[0] - I[0], M[1] - I[1], M[2] - I[2]],
     a0 = -rm.Wr / 2,
     ev = [],
     md = (a, m) => ((a % m) + m) % m;
-  if (rm.wall && (I[0] - rm.xw) * (M[0] - rm.xw) < 0) ev.push([(rm.xw - I[0]) / d[0], 'back']);
+  const into = -(rm.side || 1),
+    sOf = (x) => into * (x - rm.xw), // (out from the back wall: the front wall at the room's length)
+    xOf = (s) => rm.xw + into * s;
   const planes = (i, base, L, s0, s1) => {
     if (Math.abs(d[i]) < 1e-9) return;
     const a = (I[i] - base) / L,
@@ -472,21 +672,59 @@ function bounceHits(rm, I, M, n) {
       ev.push([(base + m * L - I[i]) / d[i], md(m, 2) === 0 ? s0 : s1]);
     }
   };
+  // (one wall of a pair: crossing it once; both: every plane between, alternately)
+  const pair = (i, base, L, has0, has1, s0, s1) => {
+    if (has0 && has1) return planes(i, base, L, s0, s1);
+    const at = has0 ? base : base + L;
+    if ((has0 || has1) && (I[i] - at) * (M[i] - at) < 0) ev.push([(at - I[i]) / d[i], has0 ? s0 : s1]);
+  };
+  if (rm.wall || rm.front) {
+    // the back and front walls, out from the back wall (the x axis may run either way)
+    const sI = sOf(I[0]),
+      sM = sOf(M[0]),
+      ds = sM - sI,
+      L = rm.Lr;
+    if (rm.wall && rm.front) {
+      if (Math.abs(ds) > 1e-9)
+        for (let m = Math.ceil(Math.min(sI, sM) / L - 1e-9); m <= Math.floor(Math.max(sI, sM) / L + 1e-9); m++) {
+          if (Math.abs(m - sI / L) < 1e-9 || Math.abs(m - sM / L) < 1e-9) continue;
+          ev.push([(m * L - sI) / ds, md(m, 2) === 0 ? 'back' : 'front']);
+        }
+    } else {
+      const at = rm.wall ? 0 : L;
+      if ((sI - at) * (sM - at) < 0) ev.push([(at - sI) / ds, rm.wall ? 'back' : 'front']);
+    }
+  }
   planes(1, rm.yf, rm.H, 'floor', 'ceil');
-  if (rm.sides) planes(2, a0, rm.Wr, 'left', 'right');
+  pair(2, a0, rm.Wr, rm.left, rm.right, 'left', 'right');
   const fold = (v, base, L) => {
     const r = md(v - base, 2 * L);
     return base + (r > L ? 2 * L - r : r);
   };
+  // (back into the real room: a pair folds, one wall mirrors what's past it)
+  const back = (v, m, base, L, has0, has1) => {
+    if (has0 && has1) return fold(v, base, L);
+    const at = has0 ? base : base + L;
+    return (has0 || has1) && (v - at) * (m - at) < 0 ? 2 * at - v : v;
+  };
+  for (const e of ev) {
+    const t = e[0],
+      P = [I[0] + t * d[0], I[1] + t * d[1], I[2] + t * d[2]];
+    P[0] = xOf(back(sOf(P[0]), sOf(M[0]), 0, rm.Lr, rm.wall, rm.front));
+    P[1] = fold(P[1], rm.yf, rm.H);
+    P[2] = back(P[2], M[2], a0, rm.Wr, rm.left, rm.right);
+    e.push(P);
+  }
+  return ev;
+}
+/** the panels a path's bounces (wallCross) land on (indices), and how many bounces each bare surface keeps [floor,
+ *  ceiling, back, left, right, front] */
+function bounceHits(rm, wc, n) {
   const nn = n.slice(),
     ph = [],
-    IX = { floor: 0, ceil: 1, back: 2, left: 3, right: 4 };
-  for (const [t, sf] of ev) {
+    IX = { floor: 0, ceil: 1, back: 2, left: 3, right: 4, front: 5 };
+  for (const [t, sf, P] of wc) {
     if (!(t > 0 && t < 1)) continue;
-    const P = [I[0] + t * d[0], I[1] + t * d[1], I[2] + t * d[2]];
-    if (rm.wall && (P[0] - rm.xw) * (M[0] - rm.xw) < 0) P[0] = 2 * rm.xw - P[0];
-    P[1] = fold(P[1], rm.yf, rm.H);
-    if (rm.sides) P[2] = fold(P[2], a0, rm.Wr);
     const pi = panelOn(rm, sf, P);
     if (pi != null && nn[IX[sf]] > 0) {
       ph.push(pi);
@@ -502,20 +740,124 @@ function panelR(q, w) {
     rc = HC.AIR.rho * HC.AIR.c;
   return HC.div(HC.sub(Zs, { r: rc, i: 0 }), HC.add(Zs, { r: rc, i: 0 }));
 }
+/** the room's transfer from each radiator to one mic point at f, every bounce count in ords at once: per radiator,
+ *  null (it reaches the mic only directly) or [re, im, scattered energy] for each bounce count, the free-air factor in.
+ *  use(i): which radiators (all when left out); noHg: leave a horn's forward gain out (the cache adds it when read). */
+function roomT(geo, f, pt, ords, use, noHg) {
+  const mc = proj.mic,
+    w = 2 * Math.PI * f,
+    c = HC.AIR.c,
+    rm = room;
+  const r0x = Math.hypot(mc.x - mc.ax, mc.y - mc.ay, micZRel()) / 1000, // time zero: sound leaving the anchor
+    r0 = isFinite(r0x) ? r0x : 0; // (no mic placed yet: System Sum still has its own point)
+  const k = rm ? geo.free : 1;
+  const imgs = micImgs(geo, pt);
+  const rt = rm ? surfTabs(rm, f) : null; // per surface: its reflection at each angle, to each power
+  const airA = TEST.scat0 ? 0 : airNp(f); // the air's loss per metre (off for the exact image-source checks)
+  const gainOf = (im) => {
+    const n = im.n,
+      b = im.cb;
+    if (rt && im.bb) {
+      // (a room with turned walls: each bounce at its own angle)
+      let g = 1;
+      for (const [ix, bin] of im.bb) g *= rt[ix][bin * RNP + 1];
+      return g;
+    }
+    if (!rt || !b) return 1;
+    return (
+      rt[0][b[0] * RNP + n[0]] *
+      rt[1][b[0] * RNP + n[1]] *
+      rt[2][b[1] * RNP + n[2]] *
+      rt[3][b[2] * RNP + n[3]] *
+      rt[4][b[2] * RNP + n[4]] *
+      rt[5][b[1] * RNP + (n[5] || 0)]
+    );
+  };
+  const pR = rm && rm.panels.length ? panelRs(rm, f) : null; // each panel's reflection at this frequency
+  const tC = new Map(),
+    tOf = (b) => {
+      const Lb = Math.round(b.L / 5),
+        key = b.j + ':' + Lb;
+      let T = tC.get(key);
+      if (!T) {
+        T = blockT(rm, b.j, Lb, f);
+        tC.set(key, T);
+      }
+      return T;
+    };
+  const sc = rm ? scatOf(f) : 0,
+    keepS = [];
+  for (let n = 0; n <= 3 * RNP; n++) keepS.push(Math.pow(1 - sc, n)); // specular energy kept after n bounces
+  const ear = !!(pt && pt.an != null),
+    dfac = ear ? headDif(f) : micAim() ? 1 / 3 : 1; // diffuse (scattered) energy: an ear on a head takes the head's diffuse-field share, a cardioid a third
+  const OR = ords || [Infinity],
+    nO = OR.length,
+    T = [];
+  const tr = new Float64Array(nO),
+    ti = new Float64Array(nO),
+    e = new Float64Array(nO);
+  geo.forEach((_, i) => {
+    const L = imgs[i];
+    if (!L || (use && !use(i))) {
+      T[i] = null;
+      return;
+    }
+    const g = geo[i],
+      ka = g && g.S ? (w / c) * Math.sqrt(g.S / Math.PI) : 0; // the radiator's size next to the wavelength
+    const hz = g && g.hz,
+      hg = hz && !noHg ? hornGain(hz, f, !!rm) : 1; // a horn: its own pattern, and its forward gain
+    tr.fill(0);
+    ti.fill(0);
+    e.fill(0); // the room's transfer for this radiator (coherent), and its diffuse (scattered) energy
+    for (let j = 0; j < L.length; j++) {
+      const im = L[j],
+        n = im.n,
+        ph = (-w * (im.d - r0)) / c,
+        cs = Math.cos(ph),
+        sn = Math.sin(ph),
+        D = hz ? hg * hornDir(hz, w / c, im.ct, im.cv || 0) : dirOf(ka, im.ct, g && g.br ? (w / c) * g.br : 0);
+      let G = { r: gainOf(im), i: 0 }; // the bare surfaces it bounced off
+      if (im.ph && pR) for (const p of im.ph) G = HC.mul(G, pR[p]); // and the panels it landed on
+      if (im.blk) for (const b of im.blk) G = HC.mul(G, tOf(b)); // through an absorber
+      const nb = n[0] + n[1] + n[2] + n[3] + n[4] + (n[5] || 0) + (im.ph ? im.ph.length : 0),
+        ks = keepS[Math.min(nb, keepS.length - 1)],
+        aw = Math.exp(-airA * im.d), // (what the air soaks up over the path's length)
+        a =
+          ((D * Math.sqrt(ks) * aw) / im.d) *
+          (im.hc != null
+            ? headMag(f, im.hc) * (im.hf != null ? pinna(f, im.hc, im.hf, im.hu) : 1)
+            : im.mg != null
+              ? im.mg
+              : 1);
+      const cr = (G.r * cs - G.i * sn) * a,
+        ci = (G.r * sn + G.i * cs) * a,
+        ce = nb && sc ? (((G.r * G.r + G.i * G.i) * D * D * aw * aw * (1 - ks)) / (im.d * im.d)) * dfac : 0; // and what scattered off this path still arrives, as energy
+      for (let q = 0; q < nO; q++)
+        if (nb <= OR[q]) {
+          tr[q] += cr;
+          ti[q] += ci;
+          e[q] += ce;
+        } // into every bounce count it's within
+    }
+    const t = new Float64Array(3 * nO);
+    for (let q = 0; q < nO; q++) {
+      t[3 * q] = tr[q] * k;
+      t[3 * q + 1] = ti[q] * k;
+      t[3 * q + 2] = e[q] * k * k;
+    }
+    T[i] = t;
+  });
+  return { nO, T };
+}
 /** pressure at the mic from one solve of a cabinet: every radiator over every path, 1/r, r/c delay and the
  *  reflection of each surface it bounced off, at this frequency. ords (CPU only): the bounce counts to sum up to, all
  *  in one pass over the paths (pt.o, the highest of them, sets which paths there are): returns one pressure for each. */
 let MICP_PARTS = false; // micP: return the coherent sum and the scattered energy apart ({ r, i, Ed }), for the room's impulse response
 function micP(s, geo, f, pt, ords) {
-  const mc = proj.mic,
-    w = 2 * Math.PI * f,
-    c = HC.AIR.c,
-    rm = room;
-  const r0 = Math.hypot(mc.x - mc.ax, mc.y - mc.ay, mc.z || 0) / 1000; // time zero: sound leaving the anchor
-  const k = rm ? geo.free : 1;
-  const TC = rm && !ords && gpuWanted() ? roomCached(geo, f, pt) : null;
+  const rm = room;
+  const TC = rm && !ords ? roomCached(geo, f, pt) : null; // (summed already, on the GPU or by the CPU's room job)
   if (TC) {
-    // the GPU already summed the room for each radiator
+    // the room already summed for each radiator
     let pr = 0,
       pi = 0,
       Ed = 0;
@@ -545,95 +887,29 @@ function micP(s, geo, f, pt, ords) {
     }
     return { r: pr, i: pi };
   }
-  const imgs = micImgs(geo, pt);
-  const rt = rm ? surfTabs(rm, f) : null; // per surface: its reflection at each angle, to each power
-  const gainOf = (im) => {
-    const n = im.n,
-      b = im.cb;
-    if (!rt || !b) return 1;
-    return (
-      rt[0][b[0] * RNP + n[0]] * rt[1][b[0] * RNP + n[1]] * rt[2][b[1] * RNP + n[2]] * rt[3][b[2] * RNP + n[3] + n[4]]
-    );
-  };
-  const pR = rm && rm.panels.length ? panelRs(rm, f) : null; // each panel's reflection at this frequency
-  const tC = new Map(),
-    tOf = (b) => {
-      const Lb = Math.round(b.L / 5),
-        key = b.j + ':' + Lb;
-      let T = tC.get(key);
-      if (!T) {
-        T = blockT(rm, b.j, Lb, f);
-        tC.set(key, T);
-      }
-      return T;
-    };
-  const sc = rm ? scatOf(f) : 0,
-    keepS = [];
-  for (let n = 0; n <= 3 * RNP; n++) keepS.push(Math.pow(1 - sc, n)); // specular energy kept after n bounces
-  const ear = !!(pt && pt.an != null),
-    dfac = ear ? headDif(f) : micAim() ? 1 / 3 : 1; // diffuse (scattered) energy: an ear on a head takes the head's diffuse-field share, a cardioid a third
-  const OR = ords || [Infinity],
-    nO = OR.length,
+  const R = roomT(geo, f, pt, ords, (i) => !!(s.rad[i] && s.rad[i].p1)),
+    nO = R.nO,
     pr = new Float64Array(nO),
     pi = new Float64Array(nO),
     Ed = new Float64Array(nO);
-  const tr = new Float64Array(nO),
-    ti = new Float64Array(nO),
-    e = new Float64Array(nO);
   s.rad.forEach((r, i) => {
     if (!r.p1) return;
-    const L = imgs[i];
-    if (!L) {
+    const t = R.T[i];
+    if (!t) {
       for (let q = 0; q < nO; q++) {
         pr[q] += r.p1.r;
         pi[q] += r.p1.i;
       }
       return;
     }
-    const g = geo[i],
-      ka = g && g.S ? (w / c) * Math.sqrt(g.S / Math.PI) : 0; // the radiator's size next to the wavelength
-    const hz = g && g.hz,
-      hg = hz ? hornGain(hz, f, !!rm) : 1; // a horn: its own pattern, and its forward gain
-    tr.fill(0);
-    ti.fill(0);
-    e.fill(0); // the room's transfer for this radiator (coherent), and its diffuse (scattered) energy
-    for (let j = 0; j < L.length; j++) {
-      const im = L[j],
-        n = im.n,
-        ph = (-w * (im.d - r0)) / c,
-        cs = Math.cos(ph),
-        sn = Math.sin(ph),
-        D = hz ? hg * hornDir(hz, w / c, im.ct, im.cv || 0) : dirOf(ka, im.ct, g && g.br ? (w / c) * g.br : 0);
-      let G = { r: gainOf(im), i: 0 }; // the bare surfaces it bounced off
-      if (im.ph && pR) for (const p of im.ph) G = HC.mul(G, pR[p]); // and the panels it landed on
-      if (im.blk) for (const b of im.blk) G = HC.mul(G, tOf(b)); // through an absorber
-      const nb = n[0] + n[1] + n[2] + n[3] + n[4] + (im.ph ? im.ph.length : 0),
-        ks = keepS[Math.min(nb, keepS.length - 1)],
-        a =
-          ((D * Math.sqrt(ks)) / im.d) *
-          (im.hc != null
-            ? headMag(f, im.hc) * (im.hf != null ? pinna(f, im.hc, im.hf, im.hu) : 1)
-            : im.mg != null
-              ? im.mg
-              : 1);
-      const cr = (G.r * cs - G.i * sn) * a,
-        ci = (G.r * sn + G.i * cs) * a,
-        ce = nb && sc ? (((G.r * G.r + G.i * G.i) * D * D * (1 - ks)) / (im.d * im.d)) * dfac : 0; // and what scattered off this path still arrives, as energy
-      for (let q = 0; q < nO; q++)
-        if (nb <= OR[q]) {
-          tr[q] += cr;
-          ti[q] += ci;
-          e[q] += ce;
-        } // into every bounce count it's within
-    }
     const p1 = r.p1,
       m1 = p1.r * p1.r + p1.i * p1.i;
     for (let q = 0; q < nO; q++) {
-      const a = tr[q] * k,
-        b = ti[q] * k;
+      const a = t[3 * q],
+        b = t[3 * q + 1];
       pr[q] += p1.r * a - p1.i * b;
       pi[q] += p1.r * b + p1.i * a;
-      Ed[q] += m1 * e[q] * k * k;
+      Ed[q] += m1 * t[3 * q + 2];
     }
   });
   const out = [];

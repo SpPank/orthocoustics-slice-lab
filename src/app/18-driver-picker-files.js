@@ -124,12 +124,14 @@ function pickerList(q) {
   let res = all.filter((d) => tests.every((t) => t.test(d)));
   if (brand === 'user') res = res.filter((d) => d.user || /^User import/.test(d.src || ''));
   else if (brand) res = res.filter((d) => BRANDS[brand].test(d.b || '') && /^PE|datasheet/.test(d.src || '')); // Parts Express + manufacturer sheets
-  if (size === 'all8') res = res.filter((d) => nominal(d) >= 8 && nominal(d) <= 24);
+  if (size === 'pr')
+    res = res.filter((d) => isPR(d)); // PR: passive radiators
+  else if (size === 'all8') res = res.filter((d) => !isPR(d) && nominal(d) >= 8 && nominal(d) <= 24);
   else if (size === 'cd')
     res = res.filter((d) => (isCD(d) && !isCoax(d)) || d.hf === true); // HF: compression drivers and tweeters
   else if (size === 'coax')
     res = res.filter((d) => isCoax(d)); // Coax: two units in one driver
-  else if (size) res = res.filter((d) => !isCD(d) && d.hf !== true && Math.round(nominal(d)) === +size);
+  else if (size) res = res.filter((d) => !isCD(d) && !isPR(d) && d.hf !== true && Math.round(nominal(d)) === +size);
   const rank = (d) => (/^PE|datasheet/.test(d.src || '') ? 0 : /WinISD/.test(d.src || '') ? 1 : 2);
   const rank2 = (d) => (d.user ? -1 : rank(d));
   const words = tests.filter((t) => t.kind === 'text').map((t) => t.sq);
@@ -169,7 +171,7 @@ function showPicker() {
   const num = (v, dp) => (v == null || !isFinite(v) ? '' : (+v).toFixed(dp));
   const row = (d, i) =>
     `<div class="${i === pickHi ? 'hi' : ''}${d.k === design.driverKey ? ' cur' : ''}" data-i="${i}" title="${esc(d.src || '')}"><span>${esc(d.b)} ${esc(d.m)}${d.prof ? ' <span class="auto" title="Outline traced from the technical drawing">drawing</span>' : ''}</span>` +
-    `<small>${isCD(d) ? `${+((d.Exit || 25) / 25.4).toFixed(1)}" ${isCoax(d) ? 'coaxial ' : ''}compression driver` : nominal(d) + '"'}${d.Fs ? ' · Fs ' + num(d.Fs, 0) : ''}${d.Xmax ? ' · Xmax ' + num(d.Xmax, d.Xmax < 10 ? 1 : 0) : ''}${d.Pe ? ' · ' + num(d.Pe, 0) + ' W' : ''} · ${esc(srcTag(d))}</small></div>`;
+    `<small>${isCD(d) ? `${+((d.Exit || 25) / 25.4).toFixed(1)}" ${isCoax(d) ? 'coaxial ' : ''}compression driver` : nominal(d) + '"' + (isPR(d) ? ' passive radiator' : '')}${d.Fs ? ' · Fs ' + num(d.Fs, 0) : ''}${d.Xmax ? ' · Xmax ' + num(d.Xmax, d.Xmax < 10 ? 1 : 0) : ''}${d.Pe ? ' · ' + num(d.Pe, 0) + ' W' : ''} · ${esc(srcTag(d))}</small></div>`;
   el.innerHTML =
     pickRes.map(row).join('') ||
     `<div class="pickhead">No driver matches that. Try fewer words${$('drvBrand').value || $('drvSize').value ? ', set Brand and Size back to All,' : ''} or use Import driver… to add your own.</div>`;

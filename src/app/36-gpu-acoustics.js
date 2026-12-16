@@ -310,8 +310,9 @@ function gaSolve(P, freqs, sigs) {
       perF[o++] = z.i;
     };
     P.radiators.forEach((r, i) => {
-      const R = fill(r.ni);
-      put(HC.inv(R > 0 ? HC.add(rz[i], HC.cx(R)) : rz[i]));
+      const R = fill(r.ni),
+        gM = r.gapM || 0; // (a cone close to a surface: its gap's air, as core.js has it)
+      put(HC.inv(R > 0 || gM > 0 ? HC.add(rz[i], HC.cx(R, w * gM)) : rz[i]));
     });
     for (const l of P.lumped) {
       const fr = l.bi >= 0 ? fill(l.ai) + fill(l.bi) : 0;

@@ -287,7 +287,121 @@ function measDialog() {
 /** a curve's lasting name for the legend's tick boxes: its label without the changing part in brackets (the power) */
 const lgKey = (q) => q.key || String(q.label || '').replace(/\s*\([^)]*\)\s*$/, '');
 const lgHid = (k) => !!(UI.hideLg && UI.hideLg[tab + ':' + k]);
+/** System mode with more than one cabinet: the SPL and Group delay graphs are the system's, whichever cabinet is
+ *  picked */
+const sysGraph = () => appMode() !== 'cabinet' && proj.cabs.length > 1;
+/** the system's graph: every cabinet that isn't hidden, each in its own colour by its place in the project (the
+ *  one picked no different: picking another changes nothing here), the stack summed, the mics and measurements;
+ *  each cabinet at its own power, through its own crossover, EQ and delay. null with nothing to show */
+function systemSeries() {
+  const [f0, f1] = fRange(),
+    fx = R ? R.f : FREQS,
+    ka = kAmp(),
+    dB = (h) => 20 * Math.log10(HC.abs(h) / 2e-5 + 1e-20),
+    sum = fx.map(() => HC.cx(0)),
+    cabs = [];
+  proj.cabs.forEach((c, i) => {
+    const d = i === proj.active ? design : c;
+    if (!d || d.hidden) return;
+    // (each from its own solve, the one picked too: the same numbers whichever it is)
+    let H, P, gd;
+    const r = respOf(d);
+    if (r) [H, P] = [r.H, r.P];
+    else if (i === proj.active && R && R.H) [H, P, gd] = [R.H.map((h) => HC.scl(h, ka)), pw(), R.gd];
+    else return;
+    if (proj.stack) H.forEach((h, j) => (sum[j] = HC.add(sum[j], h)));
+    cabs.push({ d, i, H, P, gd, col: STACK_COL[i % STACK_COL.length] });
+  });
+  if (!cabs.length) return null;
+  const name = (q) => q.d.name || 'Cabinet ' + (q.i + 1),
+    both = proj.stack && cabs.length > 1;
+  const cfg = { xlog: true, xmin: f0, xmax: f1, series: [] };
+  if (tab === 'gd') {
+    const cyc = !!UI.gdCyc,
+      cv = (y) => (cyc ? y.map((v, i) => (v * fx[i]) / 1000) : y),
+      ds = cabs.map((q) => dspOf(q.d).delay || 0);
+    cfg.yLabel = cyc ? 'cycles late' : 'ms';
+    for (const q of cabs)
+      cfg.series.push({
+        x: fx,
+        y: cv(q.gd || groupDelay(fx, q.H, dspOf(q.d).delay || 0)),
+        color: q.col,
+        width: 1.6,
+        label: name(q),
+        key: 'cab:' + name(q),
+      });
+    if (both)
+      cfg.series.push({
+        x: fx,
+        y: cv(groupDelay(fx, sum, Math.min(...ds))),
+        color: C.ink || C.text || '#888',
+        width: 2.6,
+        label: 'System: all cabinets together',
+      });
+    // (group delay: fitted to the curves)
+    const vals = cfg.series.flatMap((q) =>
+      q.y.filter((v, i) => fx[i] >= Math.max(f0, 15) && fx[i] <= f1 && isFinite(v)),
+    );
+    if (vals.length) {
+      const lo = Math.min(...vals),
+        hi = Math.max(...vals),
+        pad = (hi - lo) * 0.06 || 1;
+      cfg.ymin = lo - pad;
+      cfg.ymax = hi + pad;
+    }
+    return cfg;
+  }
+  cfg.yLabel = `dB SPL @ 1 m${micOn() ? `; ${volOn() ? `mic averaged over its volume (${(micPts() || []).nP} points)` : danceOn() ? `the NPCs' ears (sphere head, ${(micPts() || []).nP} spots through their clips)` : 'the mic'} in the room` + (micOrders().length > 1 ? ` (${micOrders().length} bounce counts averaged)` : '') : ''}, each cabinet at its own power`;
+  for (const q of cabs)
+    cfg.series.push({
+      x: fx,
+      y: q.H.map(dB),
+      color: q.col,
+      width: 1.8,
+      label: `${name(q)} (${fmtW(q.P)})`,
+      key: 'cab:' + name(q), // (its own tick box, the same whichever cabinet is picked)
+    });
+  // System Sum: every cabinet added at the sweet spot, the direct sound only (an omni mic in free air): whatever the
+  // mic, its place or the room
+  const sw = cabs.length > 1 ? systemSum() : null;
+  if (sw)
+    cfg.series.push({
+      x: FREQS,
+      y: sw.map(dB),
+      color: C.ink || C.text || '#888',
+      width: 2.6,
+      label: 'System Sum',
+      key: 'syssum',
+    });
+  cfg.series.push(...biampOthers(true)); // (each bi-amp cabinet's woofer and horn, each its own, dashed)
+  cfg.series.push(...measSeries(), ...micSeries(), ...liveSeries());
+  if (UI.smooth) {
+    cfg.series.forEach((q) => smoothSeries(q, UI.smooth));
+    cfg.yLabel += `, 1/${UI.smooth} octave smoothed`;
+  }
+  [cfg.ymin, cfg.ymax] = dbLimits(); // (the Range slider's bottom and top, as in Cabinet mode: a filtered cabinet's tail doesn't stretch it)
+  return cfg;
+}
+/** System Sum: every cabinet that isn't hidden, added at the sweet spot (sweetSpot), the direct sound only; null when
+ *  any cabinet's isn't worked out yet, or there's no sweet spot */
+function systemSum() {
+  if (!sweetSpot()) return null;
+  let sum = null;
+  for (const [i, c] of proj.cabs.entries()) {
+    const d = i === proj.active ? design : c;
+    if (!d || d.hidden) continue;
+    const r = respOf(d);
+    if (!r || !r.Hsw) return null;
+    sum = sum ? sum.map((h, j) => HC.add(h, r.Hsw[j])) : r.Hsw.slice();
+  }
+  return sum;
+}
 function seriesFor() {
+  // (System mode: the system's own SPL and group delay, the same whichever cabinet is picked)
+  if (sysGraph() && (tab === 'spl' || tab === 'gd')) {
+    const sc = systemSeries();
+    if (sc) return sc;
+  }
   if (!R) {
     // this cabinet has no driver (an absorber, say): show the others as the mic hears them
     if (tab !== 'spl' || proj.cabs.length < 2) return null;
@@ -458,6 +572,18 @@ function seriesFor() {
         color: C.ink,
         label: `${R.XlimK} ${R.Xlim} mm (${R.XlimK === 'Xdamage' ? 'damage' : 'mechanical limit'})`,
       });
+    // the passive radiators' own: their excursion, and their Xmax (the smallest, when they differ)
+    if (R.xPr) {
+      const xm = Math.min(
+        ...design.drivers
+          .map((d) => specOf(d.key))
+          .filter((q) => isPR(q) && q.Xmax > 0)
+          .map((q) => q.Xmax),
+      );
+      base.series.push({ x: f, y: R.xPr.map((v) => v * kx), color: C.driver, width: 2, label: 'PR excursion' });
+      if (isFinite(xm))
+        (base.hlines = base.hlines || []).push({ y: xm, color: C.warn, dash: [5, 3], label: `PR Xmax ${xm} mm` });
+    }
     overlays().forEach((p) =>
       base.series.unshift({
         x: p.f,
@@ -494,7 +620,7 @@ function seriesFor() {
         base.series.unshift({ x: p.f, y: cv(p.f, p.gd), color: p.col, dash: p.dash, width: 1.2, label: p.name }),
     );
     // (fitted to the curves shown, over the frequencies shown: a hidden curve's spikes don't stretch it)
-    const shown = base.series.filter((q) => !lgHid(lgKey(q))),
+    const shown = base.series.filter((q) => q.mic || !lgHid(lgKey(q))),
       vals = shown.flatMap((q) => q.y.filter((v, i) => q.x[i] >= Math.max(f0, 15) && q.x[i] <= f1 && isFinite(v)));
     if (vals.length) {
       let lo = Math.min(...vals),
@@ -513,7 +639,12 @@ function seriesFor() {
       const p = R.ports[k],
         pi = p ? (A.paths || []).findIndex((q) => q.src.id === p.pid) : -1;
       const col = pi >= 0 ? pathColor(pi) : k ? C.driver : C.accent;
-      const nm = p && p.port && !p.tube ? `${prettyRad(lb).replace(/ (mouth|start)$/, '')} port` : prettyRad(lb);
+      const nm =
+        p && p.name
+          ? p.name
+          : p && p.port && !p.tube
+            ? `${prettyRad(lb).replace(/ (mouth|start)$/, '')} port`
+            : prettyRad(lb);
       if (p)
         base.series.push({
           x: f,
@@ -683,7 +814,7 @@ function drawChart() {
   if (cfg && cfg.series) {
     // curves unticked in the legend: kept for the legend, not drawn, not in the scale or the hover
     cfg.all = cfg.series;
-    cfg.series = cfg.series.filter((q) => !lgHid(lgKey(q)));
+    cfg.series = cfg.series.filter((q) => q.mic || !lgHid(lgKey(q))); // (the mic's: shown while the mic is on)
     cfg.series2All = cfg.series2;
     if (cfg.series2 && cfg.series2.lines) {
       const Ls = cfg.series2.lines.filter((l) => !lgHid('dsp:' + l.legend));
@@ -1205,10 +1336,29 @@ function biampNames() {
 /** System mode: every other cabinet that is bi-amped, its woofer and its horn as their own curves (each at its own
  *  amp's power, through its chain and the input's, its copies together), dashed, beside the cabinet being worked on */
 var biampMemo = new WeakMap(); // a cabinet's solve -> its two curves
-function biampOthers() {
+function biampOthers(withActive) {
   if (appMode() === 'cabinet') return [];
   const out = [];
   proj.cabs.forEach((d, i) => {
+    // (the cabinet picked, on the system's graph: its own two curves from its solve, at its power)
+    if (i === proj.active && withActive) {
+      if (!design.hidden && R && R.splLf && R.splHf) {
+        const nm = design.name || 'Cabinet ' + (i + 1),
+          N = biampNames(),
+          dB = pdB();
+        for (const k of ['lf', 'hf'])
+          out.push({
+            x: R.f,
+            y: R[k === 'lf' ? 'splLf' : 'splHf'].map((v) => v + dB),
+            color: BIAMP_C[k],
+            width: 1.4,
+            dash: [6, 3],
+            label: `${nm}: ${N[k]}`,
+            key: `bw:${nm}:${k}`,
+          });
+      }
+      return;
+    }
     if (i === proj.active || !d || d.hidden || !biamp(d)) return;
     const SV = otherSolved(d);
     if (!SV || !SV.S.length || !SV.S[0].ways) return;

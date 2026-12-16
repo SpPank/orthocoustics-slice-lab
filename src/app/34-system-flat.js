@@ -15,7 +15,16 @@ function sysFv() {
 function sysSceneKey() {
   const cab = (d) =>
     d && [d.panels, d.drivers, d.tubes, d.W, d.t, placeKey(d), d.hidden, d.views, d.material, d.sidePaint];
-  return JSON.stringify([proj.active, cab(design), proj.cabs.map(cab), room && room.side, sysMicKey()]);
+  return JSON.stringify([proj.active, cab(design), proj.cabs.map(cab), room && room.side, sysMicKey(), sysHeadKey()]);
+}
+/** the Binaural Mic's head standing still (drawn in the flat views; a dancer moves, so it isn't) */
+function sysHeadKey() {
+  try {
+    const n = danceOn() ? micNpc() : null;
+    return n && n.kind === 'static' ? [n.kind, micMode()] : null;
+  } catch (e) {
+    return null;
+  }
 }
 /** a side seen from: each of across (U), up (V) and toward the viewer (D) as factors on a 3-D mesh point (across the
  *  width, deep, up). The side view: the drawing's own x and y, the mirror for the right side being the view's */
@@ -39,7 +48,8 @@ function sysFlatScene(fv) {
   if (sysObjsMemo && sysObjsMemo.key === sk) objs = sysObjsMemo.objs;
   else {
     try {
-      objs = scene3d().filter((o) => o.key !== 'npc');
+      const head = !!sysHeadKey(); // (the head standing still is drawn; a dancer or sitter isn't)
+      objs = scene3d().filter((o) => o.key !== 'npc' || head);
     } catch (e) {
       console.warn('system flat view', e);
     }
@@ -48,7 +58,8 @@ function sysFlatScene(fv) {
   // (the room's walls and the mic: from above, below, the front or the back as the 3-D scene has them; the side view
   // draws its own)
   const all = objs; // (the acoustic panels found from these, even where they aren't drawn)
-  if (fv === 'Side') objs = objs.filter((o) => !/^room/.test(o.key) && o.key !== 'mic');
+  if (fv === 'Side')
+    objs = objs.filter((o) => !/^room/.test(o.key) && o.key !== 'mic' && o.key !== 'npc'); // (the side view draws its own)
   else {
     // (a wall wholly nearer than every cabinet, the ceiling from above, the floor from below, the back wall from
     // behind, is left out: it would only veil them)
@@ -70,7 +81,11 @@ function sysFlatScene(fv) {
   const ax = sysAxes(fv),
     [U, V, D] = [ax.U, ax.V, ax.D],
     cabOf = (k) =>
-      k.startsWith('other:') ? +k.slice(6) : /^(panel|arc|side|driver|tube|slat|lining):/.test(k) ? proj.active : null,
+      k.startsWith('other:')
+        ? +k.slice(6)
+        : /^(panel|arc|side|driver|tube|slat|lining|foot):/.test(k)
+          ? proj.active
+          : null,
     // (each copy's outline from this side: only each column's lowest and highest point and each row's leftmost and
     // rightmost go to the hull, so it is made from a few hundred points, not every one)
     N = 256,
@@ -190,7 +205,11 @@ function drawSystemFlat() {
     S = sysFlatScene(fv),
     D = drag && drag.kind === 'sysmove' && (drag.ax || drag.ay) ? drag : null,
     cabOf = (k) =>
-      k.startsWith('other:') ? +k.slice(6) : /^(panel|arc|side|driver|tube|slat|lining):/.test(k) ? proj.active : null,
+      k.startsWith('other:')
+        ? +k.slice(6)
+        : /^(panel|arc|side|driver|tube|slat|lining|foot):/.test(k)
+          ? proj.active
+          : null,
     moving = (cab, place) =>
       D && (D.list || [{ i: D.i, place: D.place }]).some((q) => cab === q.i && (q.place == null || place === q.place)),
     items = S.objs.map((o) => {
@@ -253,6 +272,87 @@ function drawSystemFlat() {
     ctx.stroke();
   }
   ctx.restore();
+  // a selection box being dragged (the right button): solid left to right (a window), dashed right to left (crossing)
+  if (drag && drag.kind === 'sysbox') {
+    const [a, b] = w2s(drag.wx, drag.wy),
+      [c, d] = w2s(drag.x2, drag.y2),
+      crossing = c < a;
+    ctx.save();
+    ctx.fillStyle = rgba(C.accent, crossing ? 0.1 : 0.05);
+    ctx.fillRect(Math.min(a, c), Math.min(b, d), Math.abs(c - a), Math.abs(d - b));
+    ctx.setLineDash(crossing ? [4, 3] : []);
+    ctx.strokeStyle = C.accent;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(Math.min(a, c), Math.min(b, d), Math.abs(c - a), Math.abs(d - b));
+    ctx.restore();
+  }
+}
+/** the cabinets (each copy) a selection box takes in: left to right those wholly inside it, right to left those it
+ *  touches. Picked in their place (the first the panel's), added with Shift, taken away with Ctrl; a box over
+ *  nothing lets everything go */
+function sysBoxPick(w) {
+  const x0 = Math.min(w.wx, w.x2),
+    x1 = Math.max(w.wx, w.x2),
+    y0 = Math.min(w.wy, w.y2),
+    y1 = Math.max(w.wy, w.y2),
+    crossing = w.x2 < w.wx,
+    inBox = ([u, v]) => u >= x0 && u <= x1 && v >= y0 && v <= y1,
+    inPolyUV = (P, u, v) => {
+      let c = false;
+      for (let i = 0, j = P.length - 1; i < P.length; j = i++)
+        if (P[i][1] > v !== P[j][1] > v && u < ((P[j][0] - P[i][0]) * (v - P[i][1])) / (P[j][1] - P[i][1]) + P[i][0])
+          c = !c;
+      return c;
+    },
+    // (two segments crossing: an edge of the outline across an edge of the box)
+    cross = (a, b, c, d) => {
+      const o = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
+      return o(a, b, c) !== o(a, b, d) && o(c, d, a) !== o(c, d, b);
+    },
+    box = [
+      [x0, y0],
+      [x1, y0],
+      [x1, y1],
+      [x0, y1],
+    ],
+    takes = (P) =>
+      crossing
+        ? P.some(inBox) ||
+          box.some(([u, v]) => inPolyUV(P, u, v)) ||
+          P.some((a, i) => box.some((c, k) => cross(a, P[(i + 1) % P.length], c, box[(k + 1) % 4])))
+        : P.every(inBox);
+  const got = [];
+  for (const h of sysFlatScene(sysFv()).hulls) {
+    if (h.poly.length < 3 || !takes(h.poly)) continue;
+    const d = h.cab === proj.active ? design : proj.cabs[h.cab];
+    if (!d || d.hidden) continue;
+    const place = copiesOf(d) > 1 ? h.place : null;
+    if (!got.some((q) => q.cab === h.cab && q.place === place)) got.push({ cab: h.cab, place });
+  }
+  sysApplyPicks(got, w.add, w.sub);
+}
+/** cabinets (copies) taken in by a selection box, in a 2-D or a 3-D view: picked in their place (the first the
+ *  panel's), added (add), or taken away (sub); none taken in, everything let go */
+function sysApplyPicks(got, add, sub) {
+  if (sub) {
+    for (const q of got) if (sysIsPicked(q.cab, q.place == null ? 0 : q.place)) sysToggle(q.cab, q.place);
+    return;
+  }
+  if (add) {
+    for (const q of got) if (!sysIsPicked(q.cab, q.place == null ? 0 : q.place)) sysToggle(q.cab, q.place);
+    return;
+  }
+  if (!got.length) return sysDeselect();
+  // (the first the panel's: the Cabinet tab shows it; the rest picked with it)
+  const [first, ...rest] = got;
+  sysNoPick = false;
+  activePan = null;
+  activeNpc = null;
+  if (first.cab !== proj.active) switchCab(first.cab);
+  design.selPlace = first.place;
+  sysPicks = rest;
+  renderCabTabs();
+  sysPicksChanged();
 }
 function sysFlatFit() {
   const b = sysFlatScene(sysFv()).box;
@@ -297,9 +397,8 @@ function sysMicMove(fv, du, dv) {
     npcEarClamp();
     mc.z = (mc.z || 0) + dz;
     if (room && room.Wr) {
-      const lim = room.Wr / 2 - 10,
-        z0 = cabZ(subCab());
-      mc.z = Math.max(-lim - z0, Math.min(lim - z0, mc.z));
+      const lim = room.Wr / 2 - 10; // (from the room's centre: inside each side wall that's on)
+      mc.z = Math.max(room.left ? -lim : -Infinity, Math.min(room.right ? lim : Infinity, mc.z));
     }
   }
   mc.auto = false;
@@ -394,10 +493,25 @@ function sysIsPicked(cab, place) {
   }
   return (sysPicks || []).some((q) => q.cab === cab && (q.place == null || q.place === place));
 }
-/** every pick, the panel's first: [{ cab, place }] */
+/** every pick, the panel's first: [{ cab, place }], each once: a pick of a copy that's gone (or of a cabinet that's
+ *  gone) left out, a copy of a cabinet picked whole left out */
 function sysAllPicks() {
   if (sysNoPick) return [];
-  return [{ cab: proj.active, place: pickedPlace(design) }, ...(sysPicks || [])];
+  const all = [{ cab: proj.active, place: pickedPlace(design) }, ...(sysPicks || [])]
+      .map((q) => {
+        const d = q.cab === proj.active ? design : proj.cabs[q.cab],
+          n = d ? copiesOf(d) : 0;
+        return d && { cab: q.cab, place: n > 1 && q.place != null && q.place < n ? q.place : null };
+      })
+      .filter(Boolean),
+    whole = new Set(all.filter((q) => q.place == null).map((q) => q.cab)),
+    seen = new Set();
+  return all.filter((q) => {
+    const k = q.cab + ':' + q.place;
+    if ((q.place != null && whole.has(q.cab)) || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
 }
 /** Ctrl + click on copy `place` of cabinet `cab` (place null: a cabinet without copies, or its whole row): picked
  *  if it wasn't, else let go (the panel's own let go: the next pick becomes the panel's) */

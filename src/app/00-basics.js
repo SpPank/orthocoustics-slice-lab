@@ -64,12 +64,26 @@ function ownPlaces(d) {
 function copiesOf(d) {
   return placesOf(d).length;
 }
+/** how many copies a cabinet's own curve adds up (in phase, at one point): Cabinet mode, the cabinet alone; System
+ *  mode, every copy */
+function solveCopies(d) {
+  return typeof appMode === 'function' && appMode() === 'cabinet' ? 1 : copiesOf(d);
+}
 /** what the views show of a cabinet's copies while a new one waits for OK (d.pendingPlace): the row as it will be,
  *  side by side and centred, the existing copies moved over to the left and the new one (pending: true) on the right */
 function placesShown(d) {
   const P = placesOf(d),
     pend = d && d.pendingPlace;
   if (!pend) return P;
+  // (several copies picked: one new copy of each, in a row past the last one)
+  if (pend.multi) {
+    const add = multiNew(d, pend),
+      sh = multiShift(P, add); // (the row kept centred where it was: every one moved over by as much)
+    return [
+      ...P.map((q) => ({ ...q, z: (+q.z || 0) + sh })),
+      ...add.map((q) => ({ ...q, z: q.z + sh, pending: true })),
+    ];
+  }
   // (a mirrored second copy: the first where it is, the new one across the room from it)
   if (pend.mirror)
     return [...P, { x: +pend.x || 0, y: +pend.y || 0, z: +pend.z || 0, pan: +pend.pan || 0, pending: true }];
@@ -85,6 +99,28 @@ function placesShown(d) {
     pan: k === n ? -(+q0.pan || 0) : +q0.pan || 0,
     ...(k === n ? { pending: true } : {}),
   }));
+}
+/** the new copies + Copy makes of several copies picked (d.pendingPlace.multi): each the copy it was made from (its
+ *  height, depth, pan and tilt), in a row past the cabinet's last copy, the gap apart */
+function multiNew(d, pend) {
+  const P = placesOf(d, true),
+    gap = Math.max(0, +pend.gap || 0);
+  let z = Math.max(...P.map((q) => +q.z || 0)),
+    h = copyHalf(d, +(P.reduce((a, q) => ((+q.z || 0) >= (+a.z || 0) ? q : a), P[0]) || {}).pan || 0);
+  return pend.multi.map((q) => {
+    const h2 = copyHalf(d, +q.pan || 0);
+    z += h + h2 + gap;
+    h = h2;
+    const o = { ...q, z: Math.round(z * 100) / 100 };
+    delete o.sim;
+    delete o.home; // (a new copy: no Set of its own yet)
+    return o;
+  });
+}
+/** how far a row with these copies added moves over so its middle stays where the row's was */
+function multiShift(P, add) {
+  const mid = (L) => L.reduce((a, q) => a + (+q.z || 0), 0) / Math.max(1, L.length);
+  return Math.round((mid(P) - mid([...P, ...add])) * 100) / 100;
 }
 /** copy k's move in the side view: {x, y} */
 function copyShift(d, k) {
@@ -123,9 +159,9 @@ function rowZs(d, pans, gap, pitch) {
  *  kept clear of the side walls when they're on */
 function cabZ(d) {
   const o = (d && d.off) || 0;
-  if (typeof room === 'undefined' || !room || !room.sides) return o;
+  if (typeof room === 'undefined' || !room || !(room.left || room.right)) return o;
   const [lo, hi] = cabZRange(d, room.Wr);
-  return Math.max(lo, Math.min(hi, o));
+  return Math.max(room.left ? lo : -Infinity, Math.min(room.right ? hi : Infinity, o)); // (each wall that's on)
 }
 /** a copy's pan (degrees): its own entry, else the old single turn */
 function panOf(d, k) {
