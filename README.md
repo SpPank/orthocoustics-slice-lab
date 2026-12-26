@@ -13,7 +13,7 @@ Nothing to install. It's one self-contained HTML page that runs entirely in your
 ## Quick start
 
 1. **Open the app.** It starts with the default project: an 18" tapped horn on a B&C 18DS115.
-2. **Change the driver** with the search box at the top (press **/**), the **Brand** and **Size** menus (**HF** lists compression drivers and tweeters, **PR** passive radiators), or **Import driver…** to add your own.
+2. **Change the driver** with the search box at the top (press **/**), the **Brand** and **Size** menus (**HF** lists compression drivers and tweeters, **Coax** coaxial compression drivers and coaxial or triaxial cones, **PR** passive radiators), or **Import driver…** to add your own.
 3. **Edit the cabinet** on the left. Drag board ends, middles or sides; the SPL curve on the right updates as you go.
 4. **Read the result** on the chart tabs (SPL, Impedance, Excursion…) and in the **Properties** tab's Results.
 5. **Save it.** **File → Download design (.json)** downloads your project; **File → Open** loads it back. Your current design is also kept automatically in this browser.
@@ -309,6 +309,8 @@ You review every value before saving. Imported drivers appear under **Brand → 
 **Driver panel**: select a driver to see and edit its T/S parameters, the number of drivers and wiring, and the **Advanced driver model (Hornresp)** section (semi-inductance voice coil and frequency-dependent damping). Editing makes a copy of the driver inside your design, so the library stays untouched.
 
 ### Horns and compression drivers
+
+**Coaxial and triaxial cones.** A cone with a compression driver through its middle carries that driver's own model (`cd_key` in `data/mfr_drivers.json`): it fires through the woofer's pole into the cone, which works as a short conical waveguide (from the driver's exit out to the cone's area, about 0.6 of the cone's radius deep), and its sound leaves where the cone's does. The cabinet then has two ways, so the crossover card (Passive or Bi-amp) appears. The mic hears it as a horn the cone's size with the coaxial's published coverage. The B&C **15HTX100** and **18HTX100** triaxials carry the fitted **DCX354** and **DCX464** (each with its own two rings, split at B&C's recommended 4.5 and 4 kHz; 60 × 40°). The twelve **Faital Pro HX** coaxials carry their own built-in compression drivers (on their own terminals), each fitted in that same chain to its sheet's HF response and impedance curves (vector-extracted): within 1.6 to 3.3 dB rms from 0.9 × its lowest crossover to 16 kHz, the main impedance peak within 1 %; they aren't listed on their own. The **Eminence Beta-8CX and Beta-10CX** have a mount for a screw-on 1" compression driver: pick one in Config → **Compression driver** (the library's bare 1" drivers: Selenium D220Ti, Lavoce DN10.172KS / DF10.172KS, Faital Pro HF108 / HF109, B&C DE550), or None for the woofer alone.
 
 Each compression driver on a horn is a driver of its own in the library (Size → **Compression drivers**, or Brand → Selenium): the **Selenium D220Ti**, **Lavoce DN10.172KS** (neodymium) and **Lavoce DF10.172KS** (ferrite), each on the **Selenium HC23-25** and on the **Dayton H6512**: six so far. The horns and the pairings live in `data/horns.json` (`combos`); a new pairing is one line there. The bare driver isn't listed, but older designs that used it still open (on the horn they had). **File → Horn + compression driver** gives you a small box with the pair on its baffle and a 1.5 kHz Linkwitz-Riley high-pass. To stack it on a sub or a top, use **+ Cabinet → preset**.
 

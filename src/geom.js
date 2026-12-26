@@ -319,10 +319,27 @@
           b: { id: B.p.id, end: B.e },
         };
         out.push(j0);
-        if (resolved === 'square') continue;
         // which face of each board looks toward the other board's body
         const sA = sideOf(A.p, fa, B.fx, B.fy),
           sB = sideOf(B.p, fb, A.fx, A.fy);
+        if (type === 'block' || (design.blocks && design.blocks[key])) {
+          // a corner block, whatever the joint: a triangle in the inside corner, its legs twice a board's thickness
+          // along each inside face; ids[0] the board it is drawn (and run across the width) with: the one that runs
+          // through, else the first
+          const fA = face(A.p, fa, sA),
+            I = lineHit(fA.x, fA.y, fA.dx, fA.dy, face(B.p, fb, sB));
+          if (I) {
+            const leg = (E, f) => {
+                const l = (Math.sign((E.fx - E.x) * f.ux + (E.fy - E.y) * f.uy) || 1) * 2 * tDef;
+                return { x: I.x + f.ux * l, y: I.y + f.uy * l };
+              },
+              tid = /^(through|butt|rabbet):/.test(resolved) ? +resolved.split(':')[1] : A.p.id,
+              pts = [I, leg(A, fa), leg(B, fb)];
+            BLOCKS.push({ key, ids: tid === B.p.id ? [B.p.id, A.p.id] : [A.p.id, B.p.id], pts });
+            j0.block = pts;
+          }
+        }
+        if (resolved === 'square') continue;
         if (resolved === 'miter') {
           const inner = lineHit(face(A.p, fa, sA).x, face(A.p, fa, sA).y, fa.ux, fa.uy, face(B.p, fb, sB));
           const outer = lineHit(face(A.p, fa, -sA).x, face(A.p, fa, -sA).y, fa.ux, fa.uy, face(B.p, fb, -sB));
@@ -369,19 +386,6 @@
             }
           } else if (!resolved.startsWith('butt:'))
             setCut(T.p.id, T.e, { ...face(U.p, fu, -sU), through: true, inner: sT });
-          if (type === 'block' || (design.blocks && design.blocks[key])) {
-            // the block: a triangle in the inside corner, its legs twice a board's thickness along each inside face
-            const fT = face(T.p, ft, sT),
-              I = lineHit(fT.x, fT.y, fT.dx, fT.dy, face(U.p, fu, sU));
-            if (I) {
-              const way = (E, f) => (Math.sign((E.fx - E.x) * f.ux + (E.fy - E.y) * f.uy) || 1) * 2 * tDef,
-                lt = way(T, ft),
-                lu = way(U, fu),
-                pts = [I, { x: I.x + ft.ux * lt, y: I.y + ft.uy * lt }, { x: I.x + fu.ux * lu, y: I.y + fu.uy * lu }];
-              BLOCKS.push({ key, ids: [T.p.id, U.p.id], pts });
-              j0.block = pts;
-            }
-          }
         }
       }
     // consecutive pieces of one curved board (p.arc): mitre them on the bisector so the bend is one continuous band
@@ -2556,7 +2560,7 @@
       return { kind: 'path', path: P.src.id, s: pj.s, x: pj.x, y: pj.y };
     };
     const driverInfo = (design.drivers || []).map((d) => {
-      const spec = lib(d.key);
+      const spec = lib(d.key, d);
       const nl = len(d.nx, d.ny) || 1,
         nx = d.nx / nl,
         ny = d.ny / nl;
@@ -3078,6 +3082,99 @@
           ? ((g) => (g ? { gapM: g.M, gapA: g.A, gap: g } : {}))(lib.gap(di.d, design))
           : {}),
       });
+      if (di.spec.emb && !pr) {
+        // a coaxial or triaxial cone: the compression driver behind its motor fires through the pole into the cone,
+        // which is its waveguide (a cone from the driver's exit out to the cone's area, as deep as the cone is, about
+        // 0.6 of its radius); its sound leaves where the cone's does. It shares the cone's id and has its own key (the
+        // crossover tells the two ways apart by it)
+        const e = di.spec.emb,
+          cd = e.cd || {},
+          id = di.d.id,
+          St = Math.PI * Math.pow((cd.exit || 25) / 2000, 2),
+          Sc = ((di.spec.Sd || 500) / 1e4) * (di.d.n || 1),
+          Lc = 0.6 * Math.sqrt(Sc / Math.PI);
+        const F = mk(`D${id}xf`),
+          T = mk(`D${id}xt`),
+          M = mk(`D${id}xm`),
+          Rn = mk(`D${id}xr`);
+        if (cd.Vtc > 0) net.chambers.push({ node: F, V: cd.Vtc * 1e-6 });
+        const Si = cd.exitIn > 0 ? Math.PI * Math.pow(cd.exitIn / 2000, 2) : St;
+        if (cd.exitL > 0)
+          net.ducts.push({
+            a: F,
+            b: T,
+            pieces: [
+              {
+                type: cd.exitIn > 0 ? 'con' : 'cyl',
+                S1: Si,
+                S2: St,
+                L: cd.exitL / 1000,
+                P1: (Math.PI * (cd.exitIn || cd.exit || 25)) / 1000,
+                P2: (Math.PI * (cd.exit || 25)) / 1000,
+              },
+            ],
+            loss: lossMul,
+          });
+        else unite(F, T);
+        net.ducts.push({
+          a: T,
+          b: M,
+          pieces: [
+            {
+              type: 'con',
+              S1: St,
+              S2: Sc,
+              L: Lc,
+              P1: (Math.PI * (cd.exit || 25)) / 1000,
+              P2: 2 * Math.sqrt(Math.PI * Sc),
+            },
+          ],
+          loss: lossMul,
+        });
+        net.lumped.push({ a: Rn, b: 'gnd', Z: () => ({ r: 1e-3, i: 0 }) }); // (its back sealed in its own cover)
+        // (heard as a horn the cone's size with the coaxial's published coverage: it beams as the cone lets it)
+        const cov = di.spec.embCov || [90, 90],
+          dm = 2000 * Math.sqrt(Sc / Math.PI);
+        if (fN === 'air')
+          net.radiators.push({
+            node: M,
+            S: Sc,
+            label: 'coax exit',
+            did: id,
+            horn: { w: dm, h: dm, cH: cov[0], cV: cov[1], rot: false },
+          });
+        else unite(M, fN);
+        const wire = di.d.iso ? design.wiring || 'parallel' : di.d.wiring || 'parallel';
+        net.drivers.push({ front: F, rear: Rn, d: e, n: di.d.n || 1, wiring: wire, id, key: di.spec.embKey });
+        if (e.hf) {
+          // (its own two rings, as a coaxial compression driver on a horn: each through its side of its crossover)
+          const hc = e.hf.cd || {},
+            F2 = mk(`D${id}xhf`),
+            R2 = mk(`D${id}xhr`);
+          if (hc.Vtc > 0) net.chambers.push({ node: F2, V: hc.Vtc * 1e-6 });
+          const Si2 = hc.exitIn > 0 ? Math.PI * Math.pow(hc.exitIn / 2000, 2) : St;
+          net.ducts.push({
+            a: F2,
+            b: T,
+            pieces: [
+              {
+                type: hc.exitIn > 0 ? 'con' : 'cyl',
+                S1: Si2,
+                S2: St,
+                L: Math.max(1, hc.exitL || 0) / 1000,
+                P1: (Math.PI * (hc.exitIn || cd.exit || 25)) / 1000,
+                P2: (Math.PI * (cd.exit || 25)) / 1000,
+              },
+            ],
+            loss: lossMul,
+          });
+          net.lumped.push({ a: R2, b: 'gnd', Z: () => ({ r: 1e-3, i: 0 }) });
+          const mf = net.drivers[net.drivers.length - 1];
+          mf.unit = 'mf';
+          mf.xo = Object.assign({}, e.xo || {}, di.d.xo || {});
+          net.drivers.push({ ...mf, front: F2, rear: R2, d: e.hf, unit: 'hf' });
+        }
+      }
       const disp = di.d.disp != null ? di.d.disp : (di.spec && di.spec.disp) || 0; // (typed, else the spec sheet's)
       if (di.rear.kind === 'chamber' && disp)
         dispByChamber.set(di.rear.label, (dispByChamber.get(di.rear.label) || 0) + disp * (di.d.n || 1));

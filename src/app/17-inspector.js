@@ -243,6 +243,13 @@ function configDriversHtml() {
             )
             .join('')}</select></label>
         </div>
+        ${
+          s.cx === 'mt'
+            ? `<div class="grid2"><label title="The 1&quot; compression driver screwed onto its mount: it fires through the pole into the cone, a second way (the crossover card)">Compression driver <select id="cCd${d.id}"><option value="">None</option>${screwOnCDs()
+                .map((q) => `<option value="${esc(q.k)}">${esc(q.b + ' ' + q.m)}</option>`)
+                .join('')}</select></label></div>`
+            : ''
+        }
         ${isPR(s) ? `<div class="grid2"><label title="Mass glued to its cone: it tunes lower">Added mass (g) ${numIn('cAddM' + d.id, d.addM || 0)}</label></div>` : ''}
         ${b ? sliderRow('cPos' + d.id, 'Position', b.u, lo, hi, gridStep()) : ''}
         ${d.iso || (d.n || 1) > 1 ? wireHtml('cWire' + d.id) : ''}
@@ -261,6 +268,15 @@ function bindConfigDrivers() {
       $('cMount' + id).onchange = (e) => setMount(d, e.target.value);
     }
     bindSlider('cPos' + id, (v) => setDriverPos(d, v));
+    if ($('cCd' + id)) {
+      $('cCd' + id).value = d.cdk || '';
+      $('cCd' + id).onchange = (e) => {
+        commit();
+        if (e.target.value) d.cdk = e.target.value;
+        else delete d.cdk;
+        changed();
+      };
+    }
     if ($('cAddM' + id))
       $('cAddM' + id).onchange = (e) => {
         const g = parseFloat(e.target.value);

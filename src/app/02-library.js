@@ -10,10 +10,10 @@ function specOf(key) {
   return (design && design.custom && design.custom[key]) || LIBMAP.get(key) || null; // (no design yet at start-up)
 }
 const hrCache = new Map();
-function hrOf(key) {
+function hrOf(key, cdk) {
   const s = specOf(key);
   if (!s) return null;
-  const sig = JSON.stringify(s);
+  const sig = JSON.stringify(s) + (cdk || '');
   if (hrCache.has(sig)) return hrCache.get(sig);
   let hr = null;
   try {
@@ -26,6 +26,16 @@ function hrOf(key) {
     hr.Pe = s.Pe || 0;
     hr.Xmax = s.Xmax || 0;
     hr.disp = s.disp || 0; // (its own volume from the spec sheet, L)
+    // a coaxial or triaxial cone: the compression driver through its middle (s.cdk, its own library model), fired
+    // through the pole into the cone; a triaxial's maker gives the crossover between its two rings
+    // (a woofer with a mount for one, s.cx 'mt': the one screwed on, the placed driver's own pick, cdk)
+    const ek = s.cx === 'mt' ? cdk : s.cdk,
+      e = ek && ek !== key ? hrOf(ek) : null;
+    if (e) {
+      hr.emb = s.tri && s.tri.xo_Hz && e.xo ? { ...e, xo: { ...e.xo, f: +s.tri.xo_Hz[1] || e.xo.f } } : e;
+      hr.embKey = ek;
+      hr.embCov = s.cxCov || [90, 90]; // (its coverage: the mic hears it as a horn of the cone's size)
+    }
   }
   hrCache.set(sig, hr);
   return hr;
@@ -236,4 +246,6 @@ function hornFor(d) {
   ); // a pairing's own horn; a bare driver (older designs): the one picked for it, else one that fits
 }
 /** the library's pairings of a compression driver with a horn: every one with the same driver */
+/** the 1" compression drivers that screw onto a coaxial woofer's mount (s.cx 'mt'): the library's bare ones */
+const screwOnCDs = () => LIB.filter((q) => q.type === 'cd' && !q.builtin && !q.base && !q.horn && /^CD:/.test(q.k) && (q.Exit || 25) <= 26); // (not one built into a coaxial)
 const combosOf = (s) => LIB.filter((q) => isCD(q) && q.horn && q.base && q.base === (s.base || s.k));

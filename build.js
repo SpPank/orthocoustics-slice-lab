@@ -212,6 +212,12 @@ if (fs.existsSync(mfr)) {
         disp: (d.dims && d.dims.displacement_L) || d.displacement_L || undefined, // (from the spec sheet, L)
         size: d.size_in || undefined,
         mag: d.mag || undefined,
+        // a cone with a compression driver through its middle: 'co' coaxial, 'tri' triaxial (its MF and HF units'
+        // published figures in tri); the cone is the driver the app solves, the Coax size filter lists it too
+        cx: d.coaxial === 'triaxial' ? 'tri' : d.coaxial === 'mount' ? 'mt' : d.coaxial ? 'co' : undefined, // (mt: a mount for a screw-on 1" one)
+        tri: d.triaxial || undefined,
+        cdk: d.cd_key || undefined, // (the compression driver through its middle: a library key, its own model)
+        cxCov: d.cd_cov || undefined, // (and its coverage, horizontal x vertical, degrees)
         prof:
           d.prof ||
           (d.prof_file ? profFor(d.prof_file) : undefined) ||

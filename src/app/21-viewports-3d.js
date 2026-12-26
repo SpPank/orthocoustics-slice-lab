@@ -1401,13 +1401,13 @@ function scene3dOnce() {
   const pts = [];
   for (const p of design.panels) {
     const hs = holes.get(p.id),
-      // bevelled corners in 3-D (a board with driver holes keeps its four corners: the holes are cut from those)
-      // (as [x, y], each round's point keeping its NURBS arc: HornGeom.nurbs.mapPts)
-      q = HG.nurbs.mapPts(HG.withRabbets(p.id, hs && hs.length ? HG.panelQuad(p, t) : HG.panelOutline(p, t)), (v) => v);
+      // its outline as drawn, bevelled corners and all (a board with holes too: Horn3D.board cuts them from the stretch
+      // they reach along and builds its ends from the outline) (as [x, y], each round's point keeping its NURBS arc)
+      q = HG.nurbs.mapPts(HG.withRabbets(p.id, HG.panelOutline(p, t)), (v) => v);
     const cons = consOf(p.id),
       // a bevelled board's bevels run between the side panels' inside faces only (a port's mouth): where it runs on
       // under or into a side panel it stays square
-      bev = !(hs && hs.length) && p.bev && Object.values(p.bev).some((b) => b && b.mm > 0),
+      bev = p.bev && Object.values(p.bev).some((b) => b && b.mm > 0),
       sq = bev && HG.nurbs.mapPts(HG.withRabbets(p.id, HG.panelOutline({ ...p, bev: null }, t)), (v) => v);
     // (the side panels cover a free end's bevel square, a port's mouth: the bevel is between them; a bevel on the box's
     // outside corner, an end joined to another board, rounds them too)

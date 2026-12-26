@@ -54,6 +54,7 @@ const chainActive = (d) =>
 function pxoWays(raws, des) {
   const g = new Map(),
     keyOf = (o) => {
+      if (o.key) return o.key; // (a coaxial cone's compression driver: its own key, the cone's id)
       const dd = ((des && des.drivers) || []).find((q) => q.id === o.id);
       return dd ? dd.key : null;
     };

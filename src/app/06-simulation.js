@@ -49,7 +49,7 @@ function ghostDelta() {
   });
   return best && { ...best, W: g.W };
 }
-const libFn = (key) => hrOf(key);
+const libFn = (key, d) => hrOf(key, d && d.cdk); // (d: the placed driver: a coaxial woofer's screwed-on compression driver)
 libFn.horn = hornFor; // the geometry asks which horn a compression driver is on
 libFn.setback = (d) => driverSetback(d); // and how far behind the baffle face a cone sounds from
 libFn.gap = (d, des) => coneGap(d, des); // and the air between its cone and a surface close in front (39-feet.js)

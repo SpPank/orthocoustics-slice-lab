@@ -5126,7 +5126,12 @@
     ]
    },
    "why": "vc_dia = 'Voice Coil Diameter' 65 mm (2.56 in) (LF section); basket_dia = the drawing's diameter of the basket just behind the flange (data/sheets_mfr/faital_8HX150_8_drawing.pdf), checked by eye"
-  }
+  },
+  "cd_key": "CD:Faital Pro 8HX150 HF",
+  "cd_cov": [
+   90,
+   90
+  ]
  },
  {
   "brand": "Faital Pro",
@@ -5192,7 +5197,12 @@
     ]
    },
    "why": "vc_dia = 'Voice Coil Diameter' 65 mm (2.56 in) (LF section); basket_dia = the drawing's diameter of the basket just behind the flange (data/sheets_mfr/faital_8HX200_8_drawing.pdf), checked by eye"
-  }
+  },
+  "cd_key": "CD:Faital Pro 8HX200 HF",
+  "cd_cov": [
+   90,
+   90
+  ]
  },
  {
   "brand": "Faital Pro",
@@ -5258,7 +5268,12 @@
     ]
    },
    "why": "vc_dia = 'Voice Coil Diameter' 52 mm (2.05 in) (LF section); basket_dia = the drawing's diameter of the basket just behind the flange (data/sheets_mfr/faital_8HX210_8_drawing.pdf), checked by eye"
-  }
+  },
+  "cd_key": "CD:Faital Pro 8HX210 HF",
+  "cd_cov": [
+   90,
+   90
+  ]
  },
  {
   "brand": "Faital Pro",
@@ -5324,7 +5339,12 @@
     ]
    },
    "why": "vc_dia = 'Voice Coil Diameter' 65 mm (2.56 in) (LF section); basket_dia = the drawing's diameter of the basket just behind the flange (data/sheets_mfr/faital_8HX230_8_drawing.pdf), checked by eye"
-  }
+  },
+  "cd_key": "CD:Faital Pro 8HX230 HF",
+  "cd_cov": [
+   100,
+   100
+  ]
  },
  {
   "brand": "Faital Pro",
@@ -5390,7 +5410,12 @@
     ]
    },
    "why": "vc_dia = 'Voice Coil Diameter' 65 mm (2.56 in) (LF section); basket_dia = the drawing's diameter of the basket just behind the flange (data/sheets_mfr/faital_8HX240_8_drawing.pdf), checked by eye"
-  }
+  },
+  "cd_key": "CD:Faital Pro 8HX240 HF",
+  "cd_cov": [
+   100,
+   100
+  ]
  },
  {
   "brand": "Faital Pro",
@@ -5456,7 +5481,12 @@
     ]
    },
    "why": "vc_dia = 'Voice Coil Diameter' 65 mm (2.56 in) (LF section); basket_dia = the drawing's diameter of the basket just behind the flange (data/sheets_mfr/faital_10HX230_8_drawing.pdf), checked by eye"
-  }
+  },
+  "cd_key": "CD:Faital Pro 10HX230 HF",
+  "cd_cov": [
+   110,
+   110
+  ]
  },
  {
   "brand": "Faital Pro",
@@ -5523,7 +5553,12 @@
     ]
    },
    "why": "vc_dia = 'Voice Coil Diameter' 65 mm (2.56 in) (LF section); basket_dia = the drawing's diameter of the basket just behind the flange (data/sheets_mfr/faital_10HX240_8_drawing.pdf), checked by eye"
-  }
+  },
+  "cd_key": "CD:Faital Pro 10HX240 HF",
+  "cd_cov": [
+   110,
+   110
+  ]
  },
  {
   "brand": "Faital Pro",
@@ -5590,7 +5625,12 @@
     ]
    },
    "why": "vc_dia = 'Voice Coil Diameter' 65 mm (2.56 in) (LF section); basket_dia = the drawing's diameter of the basket just behind the flange (data/sheets_mfr/faital_12HX230_8_drawing.pdf), checked by eye"
-  }
+  },
+  "cd_key": "CD:Faital Pro 12HX230 HF",
+  "cd_cov": [
+   100,
+   100
+  ]
  },
  {
   "brand": "Faital Pro",
@@ -5657,7 +5697,12 @@
     ]
    },
    "why": "vc_dia = 'Voice Coil Diameter' 65 mm (2.56 in) (LF section); basket_dia = the drawing's diameter of the basket just behind the flange (data/sheets_mfr/faital_12HX230_16_drawing.pdf), checked by eye"
-  }
+  },
+  "cd_key": "CD:Faital Pro 12HX230 HF 16Ω",
+  "cd_cov": [
+   100,
+   100
+  ]
  },
  {
   "brand": "Faital Pro",
@@ -5723,7 +5768,12 @@
     ]
    },
    "why": "vc_dia = 'Voice Coil Diameter' 65 mm (2.56 in) (LF section); basket_dia = the drawing's diameter of the basket just behind the flange (data/sheets_mfr/faital_12HX240_8_drawing.pdf), checked by eye"
-  }
+  },
+  "cd_key": "CD:Faital Pro 12HX240 HF",
+  "cd_cov": [
+   100,
+   100
+  ]
  },
  {
   "brand": "Faital Pro",
@@ -5784,7 +5834,12 @@
     ]
    },
    "why": "vc_dia = 'Voice Coil Diameter' 77 mm (3 in) (LF section)"
-  }
+  },
+  "cd_key": "CD:Faital Pro 12HX500 HF",
+  "cd_cov": [
+   100,
+   100
+  ]
  },
  {
   "brand": "Faital Pro",
@@ -5845,7 +5900,12 @@
     ]
    },
    "why": "vc_dia = 'Voice Coil Diameter' 77 mm (3,03 in) (LF section)"
-  }
+  },
+  "cd_key": "CD:Faital Pro 15HX500 HF",
+  "cd_cov": [
+   100,
+   100
+  ]
  },
  {
   "brand": "Faital Pro",
@@ -7928,7 +7988,7 @@
   "Xlim_mm": 6.9,
   "vc_dia_mm": 51.0,
   "datasheet_file": "sheets_mfr/eminence_Beta_8CX.pdf",
-  "coaxial": true,
+  "coaxial": "mount",
   "pe_rating_std": "Eminence Power Rating (EIA 426A, continuous)",
   "spl_ref": "1W/1m",
   "mfr_check": {
@@ -7941,7 +8001,11 @@
     ]
    },
    "why": "Eminence figures (sheet text): vc_dia missing -> 51 ('2.0”, 51 mm') (= the row's top-level vc_dia_mm 51)"
-  }
+  },
+  "cd_cov": [
+   90,
+   90
+  ]
  },
  {
   "brand": "Eminence",
@@ -8052,7 +8116,7 @@
   "Xlim_mm": 7.6,
   "vc_dia_mm": 51.0,
   "datasheet_file": "sheets_mfr/eminence_Beta_10CX.pdf",
-  "coaxial": true,
+  "coaxial": "mount",
   "pe_rating_std": "Eminence Power Rating (EIA 426A, continuous)",
   "spl_ref": "1W/1m",
   "mfr_check": {
@@ -8065,7 +8129,11 @@
     ]
    },
    "why": "Eminence figures (sheet text): vc_dia missing -> 51 ('2.0”, 51 mm') (= the row's top-level vc_dia_mm 51)"
-  }
+  },
+  "cd_cov": [
+   90,
+   90
+  ]
  },
  {
   "brand": "Eminence",
@@ -9857,5 +9925,228 @@
    "why": "B&C's product data (bcspeakers.com); basket and magnet sizes read off the outline of B&C's drawing (approximate)"
   },
   "prof_file": "sheets_mfr/bc_12SW115_drawing.pdf"
+ },
+ {
+  "brand": "B&C",
+  "model": "15HTX100",
+  "source": "mfr_sheet",
+  "url": "https://www.bcspeakers.com/en/products/triaxial/15/8/15HTX100",
+  "product_url": "https://www.bcspeakers.com/en/products/triaxial/15/8/15HTX100",
+  "size_in": 15,
+  "nominal_ohms": 8,
+  "Fs": 52,
+  "Re": 5.5,
+  "Le_mH": 0.9,
+  "Qms": 5.9,
+  "Qes": 0.305,
+  "Qts": 0.29,
+  "Vas_L": 78,
+  "Sd_cm2": 855,
+  "Mms_g": 125,
+  "Bl": 27,
+  "Xmax_mm": 10,
+  "Xvar_mm": 8.5,
+  "Pe_W": 800,
+  "Pe_max_W": 1600,
+  "SPL_dB": 99,
+  "vc_dia_mm": 100,
+  "mag": "neo",
+  "EBP": 170,
+  "eta0_pct": 3.5,
+  "dims": {
+   "outer_dia": 393,
+   "cutout_dia": 355,
+   "bolt_circle": 372,
+   "bolt_count": 8,
+   "depth_total": 261,
+   "flange_thickness": 15,
+   "vc_dia": 100
+  },
+  "dims_source": "page",
+  "dims_notes": "OD, bolt circle, cutout, depth and flange+gasket from the product page table; 8 bolt holes counted on the rear photo (hole size not given). No dimension drawing is published for it.",
+  "data_warnings": [],
+  "discontinued": false,
+  "spl_ref": "1W/1m",
+  "coaxial": "triaxial",
+  "triaxial": {
+   "cd": "DCX354",
+   "coverage": "60x40",
+   "range_Hz": [
+    52,
+    20000
+   ],
+   "xo_Hz": [
+    700,
+    4500
+   ],
+   "lf": {
+    "range_Hz": [
+     52,
+     1000
+    ],
+    "vc_mm": 100,
+    "winding_mm": 25.1,
+    "gap_mm": 10.2,
+    "flux_T": 1.5,
+    "Zmin": 7
+   },
+   "mf": {
+    "Z": 8,
+    "Zmin": 7.5,
+    "Pe_W": 90,
+    "Pe_max_W": 180,
+    "SPL_dB": 108.5,
+    "range_Hz": [
+     500,
+     5500
+    ],
+    "xo_Hz": 700,
+    "vc_mm": 76,
+    "Le_mH": 0.26,
+    "flux_T": 1.9,
+    "diaphragm": "HT polymer ring"
+   },
+   "hf": {
+    "Z": 8,
+    "Zmin": 6.5,
+    "Pe_W": 50,
+    "Pe_max_W": 100,
+    "SPL_dB": 108.5,
+    "range_Hz": [
+     5000,
+     20000
+    ],
+    "xo_Hz": 4500,
+    "vc_mm": 51,
+    "Le_mH": 0.1,
+    "flux_T": 1.95,
+    "diaphragm": "HT polymer ring"
+   }
+  },
+  "weight_kg": 10.8,
+  "mfr_check": {
+   "date": "2026-12-22",
+   "src": "https://www.bcspeakers.com/en/products/triaxial/15/8/15HTX100"
+  },
+  "cd_key": "CX:B&C DCX354 8Ω",
+  "cd_cov": [
+   60,
+   40
+  ]
+ },
+ {
+  "brand": "B&C",
+  "model": "18HTX100",
+  "source": "mfr_sheet",
+  "url": "https://www.bcspeakers.com/en/products/triaxial/18/8/18HTX100",
+  "product_url": "https://www.bcspeakers.com/en/products/triaxial/18/8/18HTX100",
+  "size_in": 18,
+  "nominal_ohms": 8,
+  "Fs": 44,
+  "Re": 5.4,
+  "Le_mH": 1.16,
+  "Qms": 6.3,
+  "Qes": 0.34,
+  "Qts": 0.32,
+  "Vas_L": 173,
+  "Sd_cm2": 1210,
+  "Mms_g": 158.5,
+  "Bl": 26.3,
+  "Xmax_mm": 10,
+  "Xvar_mm": 13,
+  "Pe_W": 800,
+  "Pe_max_W": 1600,
+  "SPL_dB": 100,
+  "vc_dia_mm": 100,
+  "mag": "neo",
+  "EBP": 129,
+  "eta0_pct": 4.3,
+  "dims": {
+   "outer_dia": 460,
+   "cutout_dia": 423,
+   "bolt_circle": 440,
+   "bolt_count": 8,
+   "bolt_hole_dia": 7,
+   "depth_total": 279,
+   "flange_thickness": 16,
+   "basket_dia": 422,
+   "magnet_dia": 157,
+   "magnet_depth": 130,
+   "vc_dia": 100
+  },
+  "dims_source": "drawing",
+  "drawing_url": "https://bcspeakers.com/uploads/products/dataSheetDrawings/2023_01_25_17_08_10_695_18HTX100_drawing.png",
+  "dims_notes": "From the dimension drawing: OD 460, BC 440, 8 x 7 mm holes, basket 422, flange 16, overall 299 from the HF waveguide lip to the back; the lip stands about 20 mm in front of the flange, so 279 behind its front face. Cutout 423 from the page table. magnet_dia and magnet_depth scaled off the side view (LF motor plus the coaxial compression driver behind it).",
+  "data_warnings": [
+   "The page gives no Xmax: 10 mm is B&C's own formula, (winding depth - gap)/2 + gap/4 = (25.1 - 10.2)/2 + 10.2/4, the same coil and gap as the 15HTX100, whose page gives 10 mm. Xvar 13 mm."
+  ],
+  "discontinued": false,
+  "spl_ref": "1W/1m",
+  "coaxial": "triaxial",
+  "triaxial": {
+   "cd": "DCX464",
+   "coverage": "60x40",
+   "range_Hz": [
+    44,
+    18000
+   ],
+   "xo_Hz": [
+    600,
+    4000
+   ],
+   "lf": {
+    "range_Hz": [
+     44,
+     800
+    ],
+    "vc_mm": 100,
+    "winding_mm": 25.1,
+    "gap_mm": 10.2,
+    "flux_T": 1.5,
+    "Zmin": 6.6
+   },
+   "mf": {
+    "Z": 8,
+    "Zmin": 6,
+    "Pe_W": 110,
+    "Pe_max_W": 220,
+    "SPL_dB": 110,
+    "range_Hz": [
+     500,
+     5500
+    ],
+    "xo_Hz": 600,
+    "vc_mm": 100,
+    "Le_mH": 0.21,
+    "flux_T": 1.9,
+    "diaphragm": "HT polymer ring"
+   },
+   "hf": {
+    "Z": 8,
+    "Zmin": 9,
+    "Pe_W": 80,
+    "Pe_max_W": 160,
+    "SPL_dB": 110,
+    "range_Hz": [
+     3500,
+     18000
+    ],
+    "xo_Hz": 4000,
+    "vc_mm": 65,
+    "Le_mH": 0.1,
+    "flux_T": 2.14,
+    "diaphragm": "HT polymer ring"
+   }
+  },
+  "weight_kg": 12.65,
+  "mfr_check": {
+   "date": "2026-12-22",
+   "src": "https://www.bcspeakers.com/en/products/triaxial/18/8/18HTX100"
+  },
+  "cd_key": "CX:B&C DCX464 8Ω",
+  "cd_cov": [
+   60,
+   40
+  ]
  }
 ]
