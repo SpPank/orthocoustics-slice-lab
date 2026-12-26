@@ -59,6 +59,12 @@ const TOOLS = [
     name: 'Weight-saving hole: click a board to cut a 3" hole through it',
     icon: '<rect x="3" y="3" width="18" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="8" y="8" width="8" height="8" rx="4" fill="none" stroke="currentColor" stroke-width="2"/>',
   },
+  {
+    id: 'mouth',
+    key: '',
+    name: 'Mouth: an opening cut through the side panel (40-mouths.js)',
+    icon: '<rect x="3" y="3" width="18" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M21 9a12 12 0 0 0-12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2"/><path d="M9 21h12V9" fill="none" stroke="currentColor" stroke-width="2"/>',
+  },
 ];
 // The toolbar's eleven buttons, top to bottom: the tools above, then fit, automatic air paths, centre paths and the
 // 3-D view. KEY_DEFAULTS gives their default order and keys. The user can drag the buttons into another order
@@ -79,6 +85,7 @@ const KEY_DEFAULTS = {
   center: 'k',
   align: 'l',
   feet: '', // (no key of its own until one is set in Preferences)
+  mouth: '',
 };
 const SLOT_DEFAULTS = Object.values(KEY_DEFAULTS);
 let ORDER = [], // the buttons, top to bottom
@@ -143,6 +150,8 @@ const HINTS = {
   driver:
     'Click on a board to mount a driver there · it faces the way the View switch says (Left or Right) · F flips it',
   boundary: 'Draw a line that seals off a chamber without adding wood (e.g. to split one volume into two)',
+  mouth:
+    'Click the corners of an opening through the side panel · click the first again or double-click to close · Esc cancels',
   tube: 'Press on a board and drag: along the board sets the diameter, away from it the length · a click puts a 4" × 8" port · drag a port to move it, its inner end or a wall to size it, a corner of its bore to flare that end (double-click: round / straight)',
 };
 // Rhino mode: prompts are on the command line, so the chip over the drawing stays empty (hidden) while selecting

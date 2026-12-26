@@ -21,6 +21,21 @@ const boxR = (d) => {
 function radGeo(d, A2, Pp, raw) {
   // raw: without the cabinet's rotation (where the mic's default spot is measured from)
   const out = Pp.radiators.map((r) => {
+    if (r.mouth) {
+      // a mouth through a side panel (40-mouths.js): its middle on the panel's outside face, facing out of it
+      const nz = r.mouth.side ? 1 : -1;
+      return {
+        x: r.mouth.x,
+        y: r.mouth.y,
+        z: nz * ((d.W || 500) / 2 + (d.t || 18)),
+        nx: 0,
+        ny: 0,
+        nz,
+        S: r.S,
+        kind: 'opening',
+        port: false,
+      };
+    }
     const m = /path (\d+) (start|end)/.exec(r.label || '');
     if (m) {
       const P = (A2.paths || []).find((q) => q.src.id === +m[1]);
@@ -85,13 +100,21 @@ function radGeo(d, A2, Pp, raw) {
       out.forEach((g) => {
         if (!g) return;
         g.cp = Rs.map((R, k) => {
-          const q = R ? rotPt(R, g.x, g.y) : { x: g.x, y: g.y, z: 0 };
+          const q = R ? rotPt(R, g.x, g.y, g.z || 0) : { x: g.x, y: g.y, z: g.z || 0 };
           return { ...q, x: q.x + Sh[k].x, y: q.y + Sh[k].y };
         });
-        g.cn = Rs.map((R) => (R ? rotPt({ ...R, px: 0, py: 0 }, g.nx, g.ny) : { x: g.nx, y: g.ny, z: 0 }));
+        g.cn = Rs.map((R) =>
+          R ? rotPt({ ...R, px: 0, py: 0 }, g.nx, g.ny, g.nz || 0) : { x: g.nx, y: g.ny, z: g.nz || 0 },
+        );
         if (g.va) g.cva = Rs.map((R) => (R ? rotPt({ ...R, px: 0, py: 0 }, g.va.x, g.va.y, g.va.z) : g.va));
       }); // and a horn's narrow axis
   }
+  // (a side panel's mouth sits off the middle plane and faces across: given per copy even when nothing turns)
+  out.forEach((g) => {
+    if (!g || g.nz == null || g.cp) return;
+    g.cp = copyOffsets(d).map(() => ({ x: g.x, y: g.y, z: g.z }));
+    g.cn = copyOffsets(d).map(() => ({ x: 0, y: 0, z: g.nz }));
+  });
   const bR = boxR(d);
   out.forEach((g) => {
     if (g && !g.hz) g.br = bR;
@@ -200,6 +223,7 @@ function micDefault() {
   return {
     x: o.x + o.nx * 1000,
     y: o.y + o.ny * 1000,
+    ...(o.nz ? { dz: o.z + o.nz * 1000 } : {}), // (a side panel's mouth: across, from the cabinet's middle)
     ax: o.x,
     ay: o.y,
     cab: d.name || 'the sub',
@@ -218,7 +242,8 @@ function micUpdate() {
   if (proj.mic && proj.mic.auto) {
     const m = micDefault();
     if (m) {
-      Object.assign(proj.mic, m, { z: cabZ(subCab()) }); // (in front of the sub, across too)
+      Object.assign(proj.mic, m, { z: cabZ(subCab()) + (m.dz || 0) }); // (in front of the sub, across too)
+      delete proj.mic.dz;
       proj.mic.side = m.x < m.ax ? 1 : -1;
     }
   }
@@ -1433,6 +1458,68 @@ function zOf(alpha) {
 }
 const RNB = 192,
   RNP = 24; // reflection-angle bins (0.03 dB from the exact angle), and hit counts per surface tabulated
+// ---- one bounce off a surface as a spherical wave (Weyl - van der Pol): Q = R + (1 - R) F(w), R the plane-wave
+// reflection (z cos - 1) / (z cos + 1) and w = (cos + 1/z) sqrt(i k d / 2) the numerical distance (d the image path,
+// k the wavenumber). Near grazing R goes to -1, and the plane-wave image would cancel the direct sound; F keeps a nearly
+// rigid surface doubling it, as measured over ground (Embleton, Piercy & Olson, JASA 59, 1976). z is real here, so
+// w = s (1 + i), s = (cos + 1/z) sqrt(k d) / 2, and F is one table over s: F = 1 + i sqrt(pi) w W(w), W the Faddeeva
+// function, by its power series up to |w| = 4 and Laplace's continued fraction past it.
+const GW_DS = 0.01,
+  GW_N = 2001; // (s from 0 to 20; past it the asymptotic series)
+const GW = (() => {
+  const t = new Float64Array(2 * GW_N),
+    SP = Math.sqrt(Math.PI);
+  for (let k = 0; k < GW_N; k++) {
+    const s = k * GW_DS,
+      z = { r: s, i: s };
+    let W;
+    if (Math.hypot(z.r, z.i) <= 4) {
+      // sum over n of (i z)^n / Gamma(n / 2 + 1), the even and odd terms each by the last of theirs
+      const iz = { r: -z.i, i: z.r },
+        iz2 = HC.mul(iz, iz);
+      let te = { r: 1, i: 0 },
+        to = HC.scl(iz, 2 / SP);
+      W = HC.add(te, to);
+      for (let n = 2; n < 400; n++) {
+        if (n % 2 === 0) {
+          te = HC.scl(HC.mul(te, iz2), 2 / n);
+          W = HC.add(W, te);
+        } else {
+          to = HC.scl(HC.mul(to, iz2), 2 / n);
+          W = HC.add(W, to);
+        }
+        if (n > 2 * (z.r * z.r + z.i * z.i) + 10 && HC.abs(te) + HC.abs(to) < 1e-16 * HC.abs(W)) break;
+      }
+    } else {
+      // i / sqrt(pi) / (z - (1/2) / (z - (2/2) / (z - (3/2) / ...)))
+      let d = z;
+      for (let m = 80; m >= 1; m--) d = HC.sub(z, HC.scl(HC.div({ r: 1, i: 0 }, d), m / 2));
+      W = HC.div({ r: 0, i: 1 / SP }, d);
+    }
+    const F = HC.add({ r: 1, i: 0 }, HC.mul({ r: 0, i: SP }, HC.mul(z, W)));
+    t[2 * k] = F.r;
+    t[2 * k + 1] = F.i;
+  }
+  return t;
+})();
+/** the ground wave's F at s (see GW) */
+function gwF(s) {
+  if (!(s < GW_DS * (GW_N - 1))) {
+    const s2 = s * s;
+    return { r: 3 / (16 * s2 * s2), i: 1 / (4 * s2) };
+  }
+  const x = s / GW_DS,
+    i = Math.min(GW_N - 2, Math.floor(x)),
+    a = x - i;
+  return { r: GW[2 * i] * (1 - a) + GW[2 * i + 2] * a, i: GW[2 * i + 1] * (1 - a) + GW[2 * i + 3] * a };
+}
+/** one bounce off a surface of impedance z (in rho c) at angle bin b, wavenumber k, image path d (m): Q (complex) */
+function bounceQ(z, b, k, d) {
+  const cs = (b + 0.5) / RNB,
+    R = (z * cs - 1) / (z * cs + 1),
+    F = gwF(((cs + 1 / z) * Math.sqrt(k * d)) / 2);
+  return { r: R + (1 - R) * F.r, i: (1 - R) * F.i };
+}
 /** a flat piston's far-field pattern 2 J1(x) / x, x = ka sin(theta), tabulated */
 const PIST = (() => {
   const t = new Float64Array(4001);

@@ -1746,19 +1746,22 @@ function scene3dOnce() {
         ])
           objs.push({
             key: k,
-            mesh: dadoSide(
-              id,
-              ends(id, grown(id)),
-              consOf(id).map((c) => ({
-                ...c,
-                F: shiftF(c.F, o),
-                // (a sloped bottom or top board: the Front view has it at one height, so the side panel takes its
-                // bottom or top from the side view's outline instead, following the slope)
-                ...(c.k === 1 && (slopedEnds[0] || slopedEnds[1]) ? { relax: slopedEnds } : {}),
-              })),
-              x0 + o,
-              x1 + o,
-            ),
+            // (a mouth cut through it, 13-drawing.js: a flat slab of its outline less the mouths)
+            mesh: mouthsOn(id).length
+              ? H3.slab(ends(id, grown(id)), mouthsOn(id), x0 + o, x1 + o)
+              : dadoSide(
+                  id,
+                  ends(id, grown(id)),
+                  consOf(id).map((c) => ({
+                    ...c,
+                    F: shiftF(c.F, o),
+                    // (a sloped bottom or top board: the Front view has it at one height, so the side panel takes its
+                    // bottom or top from the side view's outline instead, following the slope)
+                    ...(c.k === 1 && (slopedEnds[0] || slopedEnds[1]) ? { relax: slopedEnds } : {}),
+                  })),
+                  x0 + o,
+                  x1 + o,
+                ),
             ...c3(sideC(id === -2 ? 1 : 0)),
             alpha: 1,
             nopick: true,
@@ -2750,6 +2753,7 @@ function sync3dNow() {
             d.drivers,
             d.tubes,
             d.slats,
+            d.mouths,
             d.holes,
             d.arcs,
             d.views,
@@ -2777,6 +2781,7 @@ function sync3dNow() {
     design.taper,
     design.holes,
     design.slats,
+    design.mouths,
     design.tubes, // (round ports: their size, place, count, spacing and offset across)
     design.arcs,
     design.drivers.map((d) => {

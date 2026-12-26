@@ -836,6 +836,7 @@ window.addEventListener('keydown', (e) => {
     finishPath();
     return;
   }
+  if (k === 'Enter' && draft && draft.kind === 'mouth') return void finishMouth();
   if (k === 'Delete' || k === 'Backspace') {
     inActiveView(() => deleteSel());
     return;

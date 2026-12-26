@@ -501,6 +501,7 @@ function drawFlat() {
       rect(b, null, boardC(b.p).e);
     }
   drawSlats();
+  drawMouths(); // (the gaps the side panels' mouths cut: 40-mouths.js)
   drawFeet(); // (under the bottom: 39-feet.js)
   // the air, as the side view colours it, over the boards seen flat (as the side view's air shows through its side
   // panels): each strip of its grid along the view's axis (columns from

@@ -1156,6 +1156,35 @@
       .slice(0, -1)
       .concat(rdp(pts.slice(idx), eps));
   }
+  // ---------------- mouths through a side panel ----------------
+  // design.mouths: openings cut through a side panel, {id, side (0: the panel at z = 0, 1: at z = W), pts: [{x, y},
+  // ...] (the outline in the side view)}. The air under one goes out through it, so an air path that ends there is
+  // open, its area the mouth's (over the air its channel has there), facing out of the side panel.
+  const mouthsOf = (design) => (design.mouths || []).filter((m) => m.pts && m.pts.length >= 3);
+  function inPoly(pts, x, y) {
+    let c = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const a = pts[i],
+        b = pts[j];
+      if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) c = !c;
+    }
+    return c;
+  }
+  const mouthAt = (design, x, y) => mouthsOf(design).find((m) => inPoly(m.pts, x, y)) || null;
+  /** a mouth's area (mm²) and middle */
+  function mouthMid(m) {
+    let A = 0,
+      cx = 0,
+      cy = 0;
+    m.pts.forEach((a, i) => {
+      const b = m.pts[(i + 1) % m.pts.length],
+        k = a.x * b.y - b.x * a.y;
+      A += k;
+      cx += (a.x + b.x) * k;
+      cy += (a.y + b.y) * k;
+    });
+    return A ? { A: Math.abs(A) / 2, x: cx / (3 * A), y: cy / (3 * A) } : { A: 0, x: m.pts[0].x, y: m.pts[0].y };
+  }
   /** Find the air paths from the boards alone: every opening in the cabinet outline is a mouth/vent;
    *  the path follows the middle of the channel (max clearance) inward to the farthest dead end,
    *  and stops where the channel suddenly widens into a chamber (that makes it a port). */
@@ -1245,6 +1274,20 @@
             break;
           }
       }
+    // and the air under a mouth in a side panel (mouthCell: which one, from 1)
+    const ms = mouthsOf(design),
+      mouthCell = new Int32Array(N);
+    if (ms.length)
+      for (let j = 1; j < g.ny - 1; j++)
+        for (let i = 1; i < g.nx - 1; i++) {
+          const k = j * g.nx + i;
+          if (!air(k)) continue;
+          const mi = ms.findIndex((m) => inPoly(m.pts, g.x0 + (i + 0.5) * c, g.y0 + (j + 0.5) * c));
+          if (mi >= 0) {
+            mouthCell[k] = mi + 1;
+            isOpen[k] = 1;
+          }
+        }
     const clusters = [],
       seen = new Uint8Array(N);
     for (let k = 0; k < N; k++) {
@@ -1276,12 +1319,19 @@
       [-1, 1, D2],
       [1, 1, D2],
     ];
-    const out = [];
-    for (const cl of clusters) {
-      // Dijkstra from the opening; stepping costs more near boards, so the route keeps to the middle
+    const cellXY = (k) => [g.x0 + ((k % g.nx) + 0.5) * c, g.y0 + (Math.floor(k / g.nx) + 0.5) * c],
+      cellAt = (x, y) => {
+        const i = Math.floor((x - g.x0) / c),
+          j = Math.floor((y - g.y0) / c);
+        return i < 0 || j < 0 || i >= g.nx || j >= g.ny ? -1 : j * g.nx + i;
+      };
+    /** Dijkstra from the seed cells through the air; stepping costs more near boards, so routes keep to the middle.
+     *  order: the cells as they were settled */
+    function dijkstra(seeds) {
       const cost = new Float64Array(N).fill(Infinity),
         plen = new Float32Array(N),
-        par = new Int32Array(N).fill(-1);
+        par = new Int32Array(N).fill(-1),
+        order = [];
       const heap = [];
       const push = (k, v) => {
         heap.push([v, k]);
@@ -1312,13 +1362,14 @@
         }
         return top;
       };
-      for (const k of cl) {
+      for (const k of seeds) {
         cost[k] = 0;
         push(k, 0);
       }
       while (heap.length) {
         const [v, k] = pop();
         if (v > cost[k]) continue;
+        order.push(k);
         const i = k % g.nx,
           j = (k - i) / g.nx;
         for (const [di, dj, dl] of nb) {
@@ -1336,30 +1387,23 @@
           }
         }
       }
-      // start: the farthest point along the channel that sits on the centre ridge
-      let best = -1,
-        bl = -1;
-      for (let k = 0; k < N; k++) {
-        if (!isFinite(cost[k]) || clr[k] < 2 * c) continue;
-        const i = k % g.nx;
-        let ridge = true;
-        for (const [di, dj] of nb) {
-          const n = k + di + dj * g.nx;
-          const ni = i + di;
-          if (ni < 0 || ni >= g.nx || n < 0 || n >= N) continue;
-          if (clr[n] > clr[k] + 0.01) {
-            ridge = false;
-            break;
-          }
-        }
-        if (ridge && plen[k] > bl) {
-          bl = plen[k];
-          best = k;
-        }
+      return { cost, plen, par, order };
+    }
+    /** on the channel's centre ridge (no neighbour further from the boards), clear of them */
+    const ridge = (k) => {
+      if (clr[k] < 2 * c) return false;
+      const i = k % g.nx;
+      for (const [di, dj] of nb) {
+        const n = k + di + dj * g.nx,
+          ni = i + di;
+        if (ni < 0 || ni >= g.nx || n < 0 || n >= N) continue;
+        if (clr[n] > clr[k] + 0.01) return false;
       }
-      if (best < 0) continue;
-      const chain = [];
-      for (let k = best; k >= 0; k = par[k]) chain.push(k);
+      return true;
+    };
+    /** where a chain of cells (start -> its far end) leaves a duct for a chamber, walking in from the far end: the
+     *  index it is cut at (0: none) */
+    const chamberCut = (chain) => {
       // chain runs start -> opening. Walk from the opening inward; if the channel gets 2.5x wider than its
       // narrowest point over the last 150 mm, we have left a duct and entered a chamber: the duct is a port.
       const cl2 = chain.map((k) => clr[k]);
@@ -1391,6 +1435,33 @@
           break;
         }
       }
+      return cut;
+    };
+    const out = [];
+    for (const cl of clusters) {
+      // (under a mouth in a side panel: from the middle of the air there, where on average it leaves)
+      const mc = cl.filter((k) => mouthCell[k]),
+        mouth = mc.length ? ms[mouthCell[mc[0]] - 1] : null;
+      let seeds = cl;
+      if (mouth) {
+        const mid = mc.reduce((a, k) => [a[0] + cellXY(k)[0] / mc.length, a[1] + cellXY(k)[1] / mc.length], [0, 0]),
+          dd = (k) => Math.hypot(cellXY(k)[0] - mid[0], cellXY(k)[1] - mid[1]);
+        seeds = [mc.reduce((a, k) => (dd(k) < dd(a) ? k : a))];
+      }
+      const { cost, plen, par } = dijkstra(seeds);
+      // start: the farthest point along the channel that sits on the centre ridge
+      let best = -1,
+        bl = -1;
+      for (let k = 0; k < N; k++)
+        if (isFinite(cost[k]) && plen[k] > bl && ridge(k)) {
+          bl = plen[k];
+          best = k;
+        }
+      if (best < 0) continue;
+      const chain = [];
+      for (let k = best; k >= 0; k = par[k]) chain.push(k);
+      // (where it leaves a duct for a chamber, walking in from the opening: the duct is a port)
+      const cut = chamberCut(chain);
       const kept = chain.slice(cut);
       if (kept.length < 3) continue;
       let pts = kept.map((k) => {
@@ -1399,11 +1470,13 @@
         return { x: g.x0 + (i + 0.5) * c, y: g.y0 + (j + 0.5) * c };
       });
       pts = rdp(pts, Math.max(2 * c, 10));
-      // run the end a little past the opening so the mouth plane is found
+      // run the end a little past the opening so the mouth plane is found (not under a side panel's mouth: it ends
+      // in the middle of it)
       const a = pts[pts.length - 2],
         b = pts[pts.length - 1],
         L = len(b.x - a.x, b.y - a.y) || 1;
-      pts[pts.length - 1] = { x: b.x + ((b.x - a.x) / L) * (2 * c + 6), y: b.y + ((b.y - a.y) / L) * (2 * c + 6) };
+      if (!mouth)
+        pts[pts.length - 1] = { x: b.x + ((b.x - a.x) / L) * (2 * c + 6), y: b.y + ((b.y - a.y) / L) * (2 * c + 6) };
       pts = pts.map((q) => ({ x: Math.round(q.x * 10) / 10, y: Math.round(q.y * 10) / 10 }));
       const ok = cl.reduce(
         (acc, k) => {
@@ -1415,10 +1488,179 @@
         },
         { x: 0, y: 0 },
       );
-      out.push({ pts, opening: { x: ok.x / cl.length, y: ok.y / cl.length }, port: cut > 0 });
+      out.push({
+        pts,
+        opening: { x: ok.x / cl.length, y: ok.y / cl.length },
+        port: cut > 0,
+        ...(mouth ? { mouth: mouth.id } : {}),
+      });
     }
     out.sort((a, b) => a.opening.x - b.opening.x || b.opening.y - a.opening.y);
-    return out;
+    return branchPaths(design, out, { g, c, N, air, clr, isOpen, cellXY, cellAt, dijkstra, ridge, chamberCut });
+  }
+  /** Auto paths that run down the same channel (two mouths fed from one throat, two drivers into one trunk) split
+   *  where they meet and where they part: the shared stretch one path, each branch its own, every junction at the
+   *  paths' ends (analyse joins paths whose ends meet there). Then a driver whose front opens into a side duct no path
+   *  runs down (its own throat into the trunk) gets a path from that duct's dead end to where it joins, the path it
+   *  joins split there. Paths that share nothing come back as they were. */
+  function branchPaths(design, found, G) {
+    const { c, N, air, clr, isOpen, cellXY, cellAt, dijkstra, ridge, chamberCut } = G,
+      MIN = Math.max(60, 6 * c), // (a stretch shorter than this is no path of its own)
+      clrAt = (x, y) => {
+        const k = cellAt(x, y);
+        return k >= 0 ? clr[k] : 0;
+      },
+      sub = (pts, s0, s1) => {
+        const out = [pointAt(pts, s0)];
+        let acc = 0;
+        for (let i = 1; i < pts.length; i++) {
+          acc += len(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+          if (acc > s0 + 1e-6 && acc < s1 - 1e-6) out.push(pts[i]);
+        }
+        out.push(pointAt(pts, s1));
+        return out.map((q) => ({ x: q.x, y: q.y }));
+      },
+      // the longest stretch of chain q (from its start) that runs down the middle of seg s's channel, the same way
+      overlap = (q, s) => {
+        const L = polyLength(q),
+          step = Math.max(c, 4),
+          n = Math.ceil(L / step);
+        let best = null,
+          run = null;
+        for (let i = 0; i <= n; i++) {
+          const sq = Math.min(L, i * step),
+            p = pointAt(q, sq),
+            pr = project(s.pts, p.x, p.y),
+            inn = pr.d <= Math.max(3 * c, 0.35 * clrAt(p.x, p.y));
+          if (inn) {
+            if (!run) run = { a: sq, sa: pr.s };
+            run.b = sq;
+            run.sb = pr.s;
+          }
+          if (!inn || i === n) {
+            if (run && run.b - run.a >= MIN && run.sb - run.sa >= MIN / 2 && (!best || run.b - run.a > best.b - best.a))
+              best = run;
+            run = null;
+          }
+        }
+        return best;
+      };
+    const segs = []; // {pts (start -> end), m: what its end is: {opening, port, mouth}}
+    const add = (q, m) => {
+      if (polyLength(q) < MIN) return;
+      for (let si = 0; si < segs.length; si++) {
+        const s = segs[si],
+          o = overlap(q, s);
+        if (!o) continue;
+        const Ls = polyLength(s.pts),
+          Lq = polyLength(q),
+          sX = o.sa < MIN ? 0 : o.sa,
+          sJ = Ls - o.sb < MIN ? Ls : o.sb,
+          X = pointAt(s.pts, sX),
+          J = pointAt(s.pts, sJ);
+        // the seg in up to three: before the shared stretch, the stretch, after it
+        const parts = [];
+        if (sX > 0) parts.push({ pts: sub(s.pts, 0, sX), m: {} });
+        parts.push({ pts: sub(s.pts, sX, sJ), m: sJ >= Ls ? s.m : {} });
+        if (sJ < Ls) parts.push({ pts: sub(s.pts, sJ, Ls), m: s.m });
+        segs.splice(si, 1, ...parts);
+        // and the chain's own before and after it, from and to the stretch's ends
+        if (o.a >= MIN) {
+          const pre = sub(q, 0, o.a);
+          pre[pre.length - 1] = { x: X.x, y: X.y };
+          add(pre, {});
+        }
+        if (Lq - o.b >= MIN) {
+          const post = sub(q, o.b, Lq);
+          post[0] = { x: J.x, y: J.y };
+          add(post, m);
+        }
+        return;
+      }
+      segs.push({ pts: q, m });
+    };
+    for (const f of found) add(f.pts, { opening: f.opening, port: f.port, mouth: f.mouth });
+    // a driver firing into a side duct no path runs down
+    for (const d of segs.length ? design.drivers || [] : []) {
+      const L = Math.hypot(d.nx, d.ny) || 1,
+        nx = d.nx / L,
+        ny = d.ny / L,
+        t = design.t || 18;
+      let k = -1;
+      for (const o of [t / 2 + 15, t / 2 + 40, t / 2 + 80]) {
+        const kk = cellAt(d.x + nx * o, d.y + ny * o);
+        if (kk >= 0 && air(kk)) {
+          k = kk;
+          break;
+        }
+      }
+      if (k < 0) continue;
+      const [fx, fy] = cellXY(k);
+      if (segs.some((s) => project(s.pts, fx, fy).d <= Math.max(150, 2 * clr[k]))) continue;
+      // from every path's cells: the way in to the driver, and on past it to the duct's dead end
+      const seeds = new Set();
+      for (const s of segs)
+        for (let u = 0, Ls = polyLength(s.pts); u <= Ls; u += c / 2) {
+          const p = pointAt(s.pts, u),
+            kk = cellAt(p.x, p.y);
+          if (kk >= 0 && air(kk)) seeds.add(kk);
+        }
+      if (!seeds.size) continue;
+      const D = dijkstra([...seeds]);
+      if (!isFinite(D.cost[k])) continue;
+      const r0 = Math.max(4 * c, 2.5 * clr[k]), // (across the duct the driver fires into)
+        past = new Uint8Array(N); // (reached through the driver's front)
+      for (const q of D.order) {
+        const [qx, qy] = cellXY(q);
+        past[q] = Math.hypot(qx - fx, qy - fy) <= r0 || (D.par[q] >= 0 && past[D.par[q]]) ? 1 : 0;
+      }
+      // (a driver firing into open air, a mouth's or the room's, has no duct of its own)
+      if (D.order.some((q) => past[q] && isOpen[q])) continue;
+      let best = k,
+        bl = -1;
+      for (const q of D.order)
+        if (past[q] && D.plen[q] > bl && ridge(q)) {
+          bl = D.plen[q];
+          best = q;
+        }
+      const chain = [];
+      for (let q = best; q >= 0; q = D.par[q]) chain.push(q);
+      if (chain.length < 3 || chamberCut(chain) > 0) continue; // (it opens into a chamber, not a duct: no path)
+      const pts = rdp(
+        chain.map((q) => {
+          const [x, y] = cellXY(q);
+          return { x, y };
+        }),
+        Math.max(2 * c, 10),
+      );
+      // its end on the path it joins, that path split there
+      const e = pts[pts.length - 1];
+      let bs = null,
+        bi = -1;
+      segs.forEach((s, i) => {
+        const pr = project(s.pts, e.x, e.y);
+        if (!bs || pr.d < bs.d) ((bs = pr), (bi = i));
+      });
+      const s = segs[bi],
+        Ls = polyLength(s.pts),
+        sj = bs.s < MIN ? 0 : Ls - bs.s < MIN ? Ls : bs.s,
+        J = pointAt(s.pts, sj);
+      if (s.m.opening && Ls - sj < Math.max(MIN, 0.25 * Ls)) continue; // (into a path at its mouth: not a throat)
+      pts[pts.length - 1] = { x: J.x, y: J.y };
+      if (polyLength(pts) < MIN) continue;
+      if (sj > 0 && sj < Ls) segs.splice(bi, 1, { pts: sub(s.pts, 0, sj), m: {} }, { pts: sub(s.pts, sj, Ls), m: s.m });
+      segs.push({ pts, m: {} });
+    }
+    const r = (v) => Math.round(v * 10) / 10,
+      res = segs.map((s) => ({
+        pts: s.pts.map((q) => ({ x: r(q.x), y: r(q.y) })),
+        ...(s.m.opening ? { opening: s.m.opening, port: s.m.port } : {}),
+        ...(s.m.mouth != null ? { mouth: s.m.mouth } : {}),
+      }));
+    // (to an opening first, in the order they always came; then the rest, from the front)
+    const op = res.filter((q) => q.opening).sort((a, b) => a.opening.x - b.opening.x || b.opening.y - a.opening.y),
+      rest = res.filter((q) => !q.opening).sort((a, b) => a.pts[0].x - b.pts[0].x || b.pts[0].y - a.pts[0].y);
+    return [...op, ...rest];
   }
 
   // ---------------- a chamber's cross modes ----------------
@@ -2332,6 +2574,31 @@
         b = castRay(walls, x, y, -nx, -ny);
       return a < MAXRAY && b < MAXRAY ? a + b : Infinity;
     };
+    // ends that meet (within 12 mm) are a junction. The path whose end there is the odd one out (the trunk two
+    // branches leave, or the one two ducts run into; of two, the one starting there) owns the air there, its end left
+    // open to it; the others join it there, each with its end plane in its own channel
+    {
+      const ends = [];
+      for (const P of paths)
+        if (P.m.samples.length) {
+          const q = P.src.pts;
+          ends.push({ P, k: 0, x: q[0].x, y: q[0].y }, { P, k: 1, x: q[q.length - 1].x, y: q[q.length - 1].y });
+        }
+      const done = new Set();
+      for (const a of ends) {
+        if (done.has(a)) continue;
+        const grp = [a, ...ends.filter((b) => b.P !== a.P && !done.has(b) && len(b.x - a.x, b.y - a.y) <= 12)];
+        if (grp.length < 2) continue;
+        grp.forEach((b) => done.add(b));
+        const ns = grp.filter((b) => b.k === 0).length,
+          ne = grp.length - ns,
+          own =
+            ne === 1 && ns > 1
+              ? grp.find((b) => b.k === 1)
+              : grp.find((b) => b.k === 0 && (ns === 1 || ne < 2)) || grp[0];
+        for (const b of grp) (b.P.junc || (b.P.junc = []))[b.k] = b === own ? { own: true } : { to: own.P, k: own.k };
+      }
+    }
     for (const P of paths) {
       const S = P.m.samples;
       if (!S.length) continue;
@@ -2341,6 +2608,18 @@
         const dx = k === 0 ? -smp.tx : smp.tx,
           dy = k === 0 ? -smp.ty : smp.ty;
         const step = k === 0 ? 1 : -1;
+        // (the trunk's end at a junction: open to the air there, where the others join it)
+        const jn = P.junc && P.junc[k];
+        if (jn && jn.own) {
+          P.endInfo.push({ closed: true, smp, stub: 0, junction: true });
+          continue;
+        }
+        // (an end under a mouth in a side panel: open there, through the panel; its channel runs on, no plane across)
+        const um = mouthAt(design, smp.x, smp.y);
+        if (um) {
+          P.endInfo.push({ closed: true, smp, stub: 0, mouth: um });
+          continue;
+        }
         const fwd = castRay(walls, smp.x, smp.y, dx, dy);
         // the duct's own width near this end (a path may start inside the chamber it leaves)
         let duct = Infinity;
@@ -2349,7 +2628,7 @@
         // a horn's driver, say), not the duct running on to a closed end
         const pocket = acrossAt(smp.x + dx * fwd * 0.5, smp.y + dy * fwd * 0.5, smp.nx, smp.ny);
         const toChamber = isFinite(pocket) && pocket > 1.5 * duct;
-        if (fwd < Math.max(0.6 * smp.h, 25) && !toChamber) {
+        if (!jn && fwd < Math.max(0.6 * smp.h, 25) && !toChamber) {
           // a closed end: the duct runs on to the board. Within ~0.45 of its width of that board the fanned side
           // rays hit the end board instead of the sides, so those samples take the area of the first one clear of
           // it; the gap between the path's end and the board becomes a stub of the end's area (P.endInfo.stub)
@@ -2371,6 +2650,24 @@
           return S[jj].dL0 + S[jj].dR0 <= 1.6 * (q.dL0 + q.dR0);
         };
         while (j >= 0 && j < S.length && !(ok(S[j]) && settled(j))) j += step;
+        // (joining another path at a junction: on in until its own channel, no wider than 1.25 x its narrowest over
+        // the next 200 mm; right at the junction the open air there reads as the channel)
+        if (jn) {
+          const narrow = (jj) => {
+            let m = Infinity;
+            for (let i = jj; i >= 0 && i < S.length && Math.abs(S[i].s - S[jj].s) <= 200; i += step)
+              if (ok(S[i])) m = Math.min(m, across(S[i]));
+            return m;
+          };
+          while (
+            j >= 0 &&
+            j < S.length &&
+            Math.abs(S[j].s - smp.s) < P.m.L / 2 &&
+            !(ok(S[j]) && across(S[j]) <= 1.25 * narrow(j))
+          )
+            j += step;
+          if (j < 0 || j >= S.length) j = k === 0 ? 0 : S.length - 1;
+        }
         if (j < 0 || j >= S.length) j = k === 0 ? 0 : S.length - 1;
         const e = S[j];
         let dl = ok(e) ? e.dL0 : e.dL,
@@ -2442,7 +2739,9 @@
             at.b = b;
             bar = { x1: a.x + L.mx * 3, y1: a.y + L.my * 3, x2: b.x + R.mx * 3, y2: b.y + R.my * 3 };
           }
-          if (!(ext >= 0.5)) {
+          // (a junction's: square across its own channel at the sample; followed out into the open junction a wall
+          // can carry the plane anywhere)
+          if (!(ext >= 0.5) || jn) {
             ext = 0;
             at = e;
             w = 0;
@@ -2637,12 +2936,36 @@
           }
         }
         const ov = which === 'start' ? P.src.startMode : P.src.endMode;
+        if (P.junc && P.junc[which === 'start' ? 0 : 1] && P.junc[which === 'start' ? 0 : 1].to) {
+          const jn = P.junc[which === 'start' ? 0 : 1];
+          e = { kind: 'path', path: jn.to.src.id, s: jn.k === 0 ? jn.to.sA : jn.to.sB };
+        }
+        if (ei.mouth && ov !== 'closed') e = { kind: 'open', mouth: ei.mouth };
         if (ov === 'closed') e = { kind: 'closed' };
         e.h = smp.h * (ei.wr || 1); // at the end plane
         e.W = Wa(o.x, o.y);
         e.S = (e.h * e.W) / 1e6;
         e.x = o.x;
         e.y = o.y;
+        if (e.mouth) {
+          // the mouth's area over this channel's air (the boards under it left out), and its middle there
+          let n = 0,
+            sx = 0,
+            sy = 0;
+          for (let j = 0; j < g.ny; j++)
+            for (let i = 0; i < g.nx; i++) {
+              const x = g.x0 + (i + 0.5) * g.c,
+                y = g.y0 + (j + 0.5) * g.c;
+              if (g.lab[j * g.nx + i] !== P.label || !inPoly(e.mouth.pts, x, y)) continue;
+              n++;
+              sx += x;
+              sy += y;
+            }
+          const mm = mouthMid(e.mouth);
+          e.S = (n ? n * g.c * g.c : mm.A) / 1e6;
+          e.mx = n ? sx / n : mm.x;
+          e.my = n ? sy / n : mm.y;
+        }
         ends.push(e);
       }
       P.ends = ends;
@@ -2889,7 +3212,21 @@
         const nid = mk(`P${P.src.id}:${k === 0 ? 0 : list.length - 1}`);
         e.node = nid;
         if (e.kind === 'open') {
-          net.radiators.push({ node: nid, S: e.S, label: `path ${P.src.id} ${k ? 'end' : 'start'}` });
+          // (out through a side panel: the air turns and crosses the cabinet to it, on average half the width, through
+          // the mouth's own area: a duct that long before it radiates)
+          let rn = nid;
+          if (e.mouth) {
+            rn = mk(`${nid}:turn`);
+            const Lt = e.W / 2000;
+            net.ducts.push({ a: nid, b: rn, pieces: [{ L: Lt, S1: e.S, S2: e.S }], loss: lossMul, mouthTurn: true });
+          }
+          net.radiators.push({
+            node: rn,
+            S: e.S,
+            label: `path ${P.src.id} ${k ? 'end' : 'start'}`,
+            // (out through a side panel: its middle, and which side)
+            ...(e.mouth ? { mouth: { x: e.mx, y: e.my, side: e.mouth.side ? 1 : 0 } } : {}),
+          });
           used.add(nid);
         } else if (e.kind === 'chamber') {
           const reg = regions[e.label];
@@ -3651,6 +3988,9 @@
     holeOutline,
     holeCorners,
     holeArea,
+    mouthsOf,
+    mouthAt,
+    mouthMid,
     sideZ,
     widthAt,
     analyse,

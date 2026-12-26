@@ -78,7 +78,9 @@ window.roomChecks = async function (phase) {
     return o;
   };
   /** the reference: every image up to `order` reflections, each reflection the plane-wave coefficient (z cos - 1)/(z cos + 1)
-   *  of its surface at its own angle (exact, or at the middle of the app's 48 angle bins), 1/r and r/c delay */
+   *  of its surface at its own angle (exact, or at the middle of the app's angle bins), 1/r and r/c delay; an image with
+   *  a single reflection as a spherical wave, R + (1 - R) F(w), w = (cos + 1/z) sqrt(i k d / 2) (Weyl - van der Pol),
+   *  F from the app's table (checked against scipy's wofz) */
   const refP = (rm, src, mc, f, order, exact) => {
     const c = HC.AIR.c,
       w = 2 * Math.PI * f,
@@ -91,6 +93,13 @@ window.roomChecks = async function (phase) {
       const cc = exact ? cs : (Math.min(T.RNB - 1, Math.floor(cs * T.RNB)) + 0.5) / T.RNB,
         z = zs[sf];
       return (z * cc - 1) / (z * cc + 1);
+    };
+    const Qf = (sf, cs, d) => {
+      const cc = exact ? cs : (Math.min(T.RNB - 1, Math.floor(cs * T.RNB)) + 0.5) / T.RNB,
+        z = zs[sf],
+        R = (z * cc - 1) / (z * cc + 1),
+        F = T.gwF(((cc + 1 / z) * Math.sqrt((w / c) * d)) / 2);
+      return { r: R + (1 - R) * F.r, i: (1 - R) * F.i };
     };
     const xs = [[src.x, 0]];
     if (rm.wall) xs.push([2 * rm.xw - src.x, 1]);
@@ -107,14 +116,24 @@ window.roomChecks = async function (phase) {
             ez = a0 + z - mc.z,
             D = Math.hypot(ex, ey, ez),
             d = Math.max(0.05, D / 1000);
-          const g =
-            Math.pow(Rf('floor', Math.abs(ey) / D), nf) *
-            Math.pow(Rf('ceil', Math.abs(ey) / D), nc) *
-            Math.pow(Rf('wall', Math.abs(ex) / D), nw) *
-            Math.pow(Rf('sides', Math.abs(ez) / D), nl + nr);
+          const one = nw + nf + nc + nl + nr === 1,
+            g = one
+              ? nf || nc
+                ? Qf(nf ? 'floor' : 'ceil', Math.abs(ey) / D, d)
+                : nw
+                  ? Qf('wall', Math.abs(ex) / D, d)
+                  : Qf('sides', Math.abs(ez) / D, d)
+              : {
+                  r:
+                    Math.pow(Rf('floor', Math.abs(ey) / D), nf) *
+                    Math.pow(Rf('ceil', Math.abs(ey) / D), nc) *
+                    Math.pow(Rf('wall', Math.abs(ex) / D), nw) *
+                    Math.pow(Rf('sides', Math.abs(ez) / D), nl + nr),
+                  i: 0,
+                };
           const ph = (-w * (d - R0)) / c;
-          pr += (g * Math.cos(ph)) / d;
-          pi += (g * Math.sin(ph)) / d;
+          pr += (g.r * Math.cos(ph) - g.i * Math.sin(ph)) / d;
+          pi += (g.r * Math.sin(ph) + g.i * Math.cos(ph)) / d;
         }
     return { r: pr, i: pi };
   };
@@ -495,6 +514,39 @@ window.roomChecks = async function (phase) {
         rms: +Math.sqrt(v.reduce((s, x) => s + x * x, 0) / v.length).toFixed(2),
         worst: +Math.max(...v.map(Math.abs)).toFixed(2),
       });
+      // the box's forward gain in a room (dirOf against free air): the BEM's on-axis level over the same driver and box
+      // solved in free space (half space less 6 dB), below 300 Hz (above it the cone's own beaming and a box mode come in)
+      const fg = { now: [], before: [] };
+      {
+        const net = {
+            space: 1,
+            eg: 2.83,
+            dist: 10,
+            nodes: ['box'],
+            ducts: [],
+            chambers: [{ node: 'box', V: 0.294 * 0.294 * 0.252 }],
+            radiators: [],
+            drivers: [
+              {
+                front: 'air',
+                rear: 'box',
+                n: 1,
+                d: { Sd: 202.13, Bl: 7.9, Mmd: 39.7, Cms: 0.86e-3, Rms: 1.25, Le: 0.29, Re: 3.3 },
+              },
+            ],
+            lumped: [],
+            modal: [],
+          },
+          Pn = HC.prepare(net);
+        d.freqs.forEach((f, j) => {
+          if (f > 300) return;
+          const k = (2 * Math.PI * f) / c,
+            gain =
+              d.extra.spl_dB_10m_from_box_centre[0][j] - (db(HC.solveAt(Pn, f, {}).pff) - db({ r: 2e-5, i: 0 }) - 6.02);
+          fg.now.push(20 * Math.log10(T.dirOf(k * a, 1, k * R, true)) - gain);
+          fg.before.push(-gain);
+        });
+      }
       T.TEST.scat0 = true;
       const rm = setRoom({ floor: true, wall: true, mat: { floor: 'hardwood', wall: 'sheetrock' } }),
         P = inRoom(rm),
@@ -522,6 +574,7 @@ window.roomChecks = async function (phase) {
       }
       out.dir = {
         vsBEM_30to180deg_50to1600Hz: { sphereBox: st(er.sphere), oldRule: st(er.old), R: +R.toFixed(3) },
+        forwardGainVsBEM_50to300Hz: { now: st(fg.now), beforeNone: st(fg.before) },
         gpuVsCpu: rows,
       };
     }

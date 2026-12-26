@@ -1859,6 +1859,14 @@ function objectInsp() {
     );
     return;
   }
+  if (one && one.t === 'mouth') {
+    const m = (design.mouths || []).find((q) => q.id === one.id);
+    if (!m) {
+      sel = [];
+      return inspector();
+    }
+    return void mouthInspector(el, m);
+  }
   if (one && one.t === 'slat') {
     // a slat (parallel to the side panels): where it stands across the width, its thickness and its box from the side
     const s = (design.slats || []).find((q) => q.id === one.id);

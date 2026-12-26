@@ -547,6 +547,7 @@ function draw() {
     }
   }
   drawSlats(); // (boards parallel to the side panels: 32-flat-views.js)
+  drawMouths(); // (openings through the side panels: 40-mouths.js)
   drawBoundaries();
   // region labels
   // a chamber's volume and tuning show only while the pointer is inside it
@@ -2066,6 +2067,7 @@ function drawArcSel(g) {
 }
 function drawDraft() {
   const d = draft;
+  if (d.kind === 'mouth') return void drawMouthDraft(d);
   if (d.kind === 'arc') {
     const pts = d.stage === 1 ? [d.a, d.b] : arcPts({ a: d.a, m: d.m, b: d.b });
     drawArcBand(pts, rgba(C.birch, 0.7), C.accent);

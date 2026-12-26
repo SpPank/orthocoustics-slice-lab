@@ -637,6 +637,7 @@ function deleteSel() {
     }
     if (s.t === 'boundary') design.boundaries = design.boundaries.filter((p) => p.id !== s.id);
     if (s.t === 'hole') design.holes = (design.holes || []).filter((h) => h.id !== s.id);
+    if (s.t === 'mouth') design.mouths = (design.mouths || []).filter((m) => m.id !== s.id);
     if (s.t === 'slat') {
       design.slats = (design.slats || []).filter((q) => q.id !== s.id);
       design.holes = (design.holes || []).filter((h) => h.sid !== s.id);

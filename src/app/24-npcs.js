@@ -993,6 +993,7 @@ function shiftDesign(d, dx, dy) {
   for (const p of d.paths || []) p.pts = (p.pts || []).map((q) => ({ ...q, x: r(q.x + dx), y: r(q.y + dy) }));
   for (const p of d.paths || [])
     if (p.opening) p.opening = { ...p.opening, x: r(p.opening.x + dx), y: r(p.opening.y + dy) };
+  for (const m of d.mouths || []) m.pts = (m.pts || []).map((q) => ({ x: r(q.x + dx), y: r(q.y + dy) })); // (mouths in the side panels)
   for (const v of [...(d.drivers || []), ...(d.tubes || [])]) {
     v.x = r(v.x + dx);
     v.y = r(v.y + dy);

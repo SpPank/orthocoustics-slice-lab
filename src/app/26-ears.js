@@ -155,14 +155,16 @@ function sphMu(mu, cs) {
 }
 /** how a radiator of radius a (m) sends sound off at angle theta (cos ct) to where it faces, at ka: a piston in front
  *  (its pattern frozen past 90 degrees), times how the cabinet bends sound round it: a point on a rigid sphere of
- *  radius R (kR), against its own on-axis level. kR 0 (no box known): the old rule, the 90-degree level fading
- *  toward the back as the wavelength gets small next to the radiator. */
-function dirOf(ka, ct, kR) {
+ *  radius R (kR). In a room (free: its sources in free air) against free air, so the box's forward gain comes in, 1 in
+ *  the bass up to 2 (+6 dB) facing it once the box is big next to the wavelength (the baffle step); without one against
+ *  its own on-axis level, as the 1 m response already has it. kR 0 (no box known): the old rule, the 90-degree level
+ *  fading toward the back as the wavelength gets small next to the radiator. */
+function dirOf(ka, ct, kR, free) {
   if (ct == null) return 1;
   const sn = Math.sqrt(Math.max(0, 1 - ct * ct));
   if (kR > 0) {
     const d = ka > 0.05 ? PIST[Math.round(Math.min(40, ka * (ct >= 0 ? sn : 1)) * 100)] : 1;
-    return (d * sphMu(kR, ct)) / sphMu(kR, 1);
+    return free ? d * sphMu(kR, ct) : (d * sphMu(kR, ct)) / sphMu(kR, 1);
   }
   if (!(ka > 0.05)) return 1;
   const x = Math.min(40, ka * (ct >= 0 ? sn : 1)),
@@ -754,6 +756,15 @@ function roomT(geo, f, pt, ords, use, noHg) {
   const imgs = micImgs(geo, pt);
   const rt = rm ? surfTabs(rm, f) : null; // per surface: its reflection at each angle, to each power
   const airA = TEST.scat0 ? 0 : airNp(f); // the air's loss per metre (off for the exact image-source checks)
+  // (a path's only bounce: [surface, angle bin], or null)
+  const oneBounce = (im) => {
+    if (im.bb) return im.bb.length === 1 ? im.bb[0] : null;
+    const n = im.n,
+      b = im.cb;
+    if (!b || n[0] + n[1] + n[2] + n[3] + n[4] + (n[5] || 0) !== 1) return null;
+    const ix = n.findIndex((v) => v === 1);
+    return [ix, b[[0, 0, 1, 2, 2, 1][ix]]];
+  };
   const gainOf = (im) => {
     const n = im.n,
       b = im.cb;
@@ -815,8 +826,10 @@ function roomT(geo, f, pt, ords, use, noHg) {
         ph = (-w * (im.d - r0)) / c,
         cs = Math.cos(ph),
         sn = Math.sin(ph),
-        D = hz ? hg * hornDir(hz, w / c, im.ct, im.cv || 0) : dirOf(ka, im.ct, g && g.br ? (w / c) * g.br : 0);
-      let G = { r: gainOf(im), i: 0 }; // the bare surfaces it bounced off
+        D = hz ? hg * hornDir(hz, w / c, im.ct, im.cv || 0) : dirOf(ka, im.ct, g && g.br ? (w / c) * g.br : 0, !!rm);
+      // the bare surfaces it bounced off; one bounce, off a bare surface: as a spherical wave (bounceQ, 25)
+      const one = rt && !(im.ph && im.ph.length) ? oneBounce(im) : null;
+      let G = one ? bounceQ(rt.z[one[0]], one[1], w / c, im.d) : { r: gainOf(im), i: 0 };
       if (im.ph && pR) for (const p of im.ph) G = HC.mul(G, pR[p]); // and the panels it landed on
       if (im.blk) for (const b of im.blk) G = HC.mul(G, tOf(b)); // through an absorber
       const nb = n[0] + n[1] + n[2] + n[3] + n[4] + (n[5] || 0) + (im.ph ? im.ph.length : 0),

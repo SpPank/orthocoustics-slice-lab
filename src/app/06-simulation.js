@@ -969,6 +969,11 @@ function scaledCopy(k) {
     [b.x1, b.y1] = S(b.x1, b.y1);
     [b.x2, b.y2] = S(b.x2, b.y2);
   }
+  for (const m of d.mouths || [])
+    m.pts = m.pts.map((q) => {
+      const [x, y] = S(q.x, q.y);
+      return { x, y };
+    });
   for (const g of d.arcs || [])
     for (const k of ['a', 'm', 'b']) {
       const [x, y] = S(g[k].x, g[k].y);

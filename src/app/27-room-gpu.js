@@ -256,7 +256,7 @@ fn sphMu(mu: f32, cs: f32) -> f32 {   // the sphere table at mu = k R (see sphMu
 fn dirOf(ka: f32, ct: f32, kR: f32) -> f32 {   // a piston times the box (a sphere of radius R) it sits in; see dirOf in the app
   if (ct > 1.5) { return 1.0; }
   let sn = sqrt(max(0.0, 1.0 - ct * ct));
-  if (kR > 0.0) { var d = 1.0; if (ka > 0.05) { var x = ka; if (ct >= 0.0) { x = ka * sn; } d = pist[u32(floor(min(40.0, x) * 100.0 + 0.5))]; } return d * sphMu(kR, ct) / sphMu(kR, 1.0); }
+  if (kR > 0.0) { var d = 1.0; if (ka > 0.05) { var x = ka; if (ct >= 0.0) { x = ka * sn; } d = pist[u32(floor(min(40.0, x) * 100.0 + 0.5))]; } return d * sphMu(kR, ct); }   // (against free air: the box's forward gain in)
   if (ka <= 0.05) { return 1.0; }
   var x = ka; if (ct >= 0.0) { x = ka * sn; }
   x = min(40.0, x);
@@ -265,6 +265,18 @@ fn dirOf(ka: f32, ct: f32, kR: f32) -> f32 {   // a piston times the box (a sphe
   let w = ka * ka / (1.0 + ka * ka); return d * (1.0 + ct * w);
 }
 fn surfR(z: f32, b: u32) -> f32 { let cs = (f32(b) + 0.5) / f32(RNB); return (z * cs - 1.0) / (z * cs + 1.0); }
+// one bounce off a bare surface as a spherical wave: see bounceQ in the app (its F table after the outer ear's in pist)
+const GWOFF: u32 = ${PIST.length + HEAD.mag.length + HEAD.dif.length + PINNA.co.length}u; const GWN: u32 = ${GW_N}u;
+fn gwF(s: f32) -> vec2<f32> {
+  if (s >= ${(GW_DS * (GW_N - 1)).toFixed(3)}) { let s2 = s * s; return vec2<f32>(3.0 / (16.0 * s2 * s2), 1.0 / (4.0 * s2)); }
+  let x = s / ${GW_DS.toFixed(4)}; let i = min(GWN - 2u, u32(floor(x))); let a = x - f32(i); let p = GWOFF + 2u * i;
+  return mix(vec2<f32>(pist[p], pist[p + 1u]), vec2<f32>(pist[p + 2u], pist[p + 3u]), a);
+}
+fn bounceQ(z: f32, b: u32, k: f32, d: f32) -> vec2<f32> {
+  let cs = (f32(b) + 0.5) / f32(RNB); let R = (z * cs - 1.0) / (z * cs + 1.0);
+  let F = gwF((cs + 1.0 / z) * sqrt(k * d) * 0.5);
+  return vec2<f32>(R + (1.0 - R) * F.x, (1.0 - R) * F.y);
+}
 fn powi(R: f32, n: u32) -> f32 { if (n == 0u) { return 1.0; } let m = pow(abs(R), f32(n)); if (R < 0.0 && (n & 1u) == 1u) { return -m; } return m; }
 fn layerT(w: f32, d: f32, sigma: f32, bulk: f32) -> vec2<f32> {   // a free-standing fibrous slab (Miki, limp frame), relative to plain air
   if (!(d > 0.0)) { return vec2<f32>(1.0, 0.0); }
@@ -317,11 +329,17 @@ var<workgroup> red: array<vec4<f32>, 512>;
           let h = (recs[o + slot] >> ((q & 1u) * 16u)) & 65535u;
           G.x = G.x * surfR(fq[fo + 2u + (h & 7u)], h >> 3u);
         }
+        if (nbb == 1u && recs[o + 11u] == 0u) { let h = recs[o + 2u] & 65535u; G = bounceQ(fq[fo + 2u + (h & 7u)], h >> 3u, TAU * f / P.c, d); }
       } else {
         let b0 = recs[o + 2u]; let b1 = recs[o + 3u]; let b2 = recs[o + 4u];
         G.x = powi(surfR(fq[fo + 2u], b0), recs[o + 5u]) * powi(surfR(fq[fo + 3u], b0), recs[o + 6u])
           * powi(surfR(fq[fo + 4u], b1), recs[o + 7u]) * powi(surfR(fq[fo + 5u], b2), recs[o + 8u])
           * powi(surfR(fq[fo + 6u], b2), recs[o + 9u]) * powi(surfR(fq[fo + 7u], b1), recs[o + 56u]);
+        if (recs[o + 10u] == 1u && recs[o + 11u] == 0u) {   // its one bounce, off a bare surface: as a spherical wave
+          var cn = array<u32, 6>(recs[o + 5u], recs[o + 6u], recs[o + 7u], recs[o + 8u], recs[o + 9u], recs[o + 56u]);
+          var bn = array<u32, 6>(b0, b0, b1, b2, b2, b1);
+          for (var q = 0u; q < 6u; q = q + 1u) { if (cn[q] == 1u) { G = bounceQ(fq[fo + 2u + q], bn[q], TAU * f / P.c, d); } }
+        }
       }
       let nph = recs[o + 11u]; let nbk = recs[o + 12u];
       for (var q = 0u; q < nph; q = q + 1u) { G = cmul(G, cplx[fi * P.nPanel + recs[o + 14u + q]]); }
@@ -444,9 +462,11 @@ function roomCached(geo, f, pt) {
 }
 /** per surface at f: its reflection at each angle bin (cos), to each power (bounces) */
 function surfTabs(rm, f) {
-  return ['floor', 'ceil', 'wall', 'left', 'right', 'front'].map((sf) => {
+  const zs = [];
+  const tabs = ['floor', 'ceil', 'wall', 'left', 'right', 'front'].map((sf) => {
     const z = zOf(surfAlpha(rm, sf, f)),
       t = new Float64Array(RNB * RNP);
+    zs.push(z);
     for (let b = 0; b < RNB; b++) {
       const cs = (b + 0.5) / RNB,
         R = (z * cs - 1) / (z * cs + 1);
@@ -458,6 +478,8 @@ function surfTabs(rm, f) {
     }
     return t;
   });
+  tabs.z = zs; // (each surface's impedance, for a single bounce as a spherical wave: bounceQ)
+  return tabs;
 }
 const panelRs = (rm, f) =>
   rm.panels.map((q) =>
@@ -933,7 +955,7 @@ async function gpuRun(geo, freqs, ptsIn) {
       buf(sb),
       buf(scene),
       buf(cplx),
-      buf(PIST32 || (PIST32 = Float32Array.from([...PIST, ...HEAD.mag, ...HEAD.dif, ...PINNA.co]))),
+      buf(PIST32 || (PIST32 = Float32Array.from([...PIST, ...HEAD.mag, ...HEAD.dif, ...PINNA.co, ...GW]))),
     ]; // the piston's pattern, then the head's and outer ear's tables
     // as many mic points per pass as the traced paths fit in (about 100 MB of them)
     const perMic = nRec * GPU_RS * 4,

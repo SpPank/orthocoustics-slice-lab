@@ -189,6 +189,8 @@ window.SHL = {
     sKey,
     alphaOf,
     zOf,
+    gwF,
+    bounceQ,
     surfTabs,
     RNB,
     RNP,

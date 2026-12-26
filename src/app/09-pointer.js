@@ -261,6 +261,16 @@ cv.addEventListener('pointerdown', (e) => {
       draw();
       return;
     }
+    // a mouth in the side panel (40-mouths.js): by its outline, a selected one's corner, or inside a selected one
+    const mh = !h && !sh && !fb && mouthHit(wx, wy);
+    if (mh) {
+      sel = [{ t: 'mouth', id: mh.m.id }];
+      commit();
+      drag = { kind: 'mouth', m: mh.m, i: mh.i, pts0: mh.m.pts.map((q) => ({ ...q })), wx, wy, moved: false };
+      refreshSide();
+      draw();
+      return;
+    }
     if (!h) {
       if (RH())
         drag = {
@@ -462,6 +472,7 @@ cv.addEventListener('pointerdown', (e) => {
     draft = { kind: 'box', x1: s.x, y1: s.y, x2: s.x, y2: s.y };
     return;
   }
+  if (tool === 'mouth') return void mouthClick(wx, wy, e);
   if (tool === 'path') {
     const s = snap(wx, wy, { noObjects: true, from: draft && draft.pts[draft.pts.length - 1], free: e.shiftKey });
     if (!draft) draft = { kind: 'path', pts: [{ x: s.x, y: s.y }] };
@@ -684,6 +695,12 @@ cv.addEventListener('pointermove', (e) => {
     if (drag.kind === 'fillmove') {
       drag.f.x = r1(drag.x0 + wx - drag.wx);
       drag.f.y = r1(drag.y0 + wy - drag.wy);
+      drag.moved = true;
+      liveChanged();
+      return;
+    }
+    if (drag.kind === 'mouth') {
+      mouthDrag(drag, wx, wy);
       drag.moved = true;
       liveChanged();
       return;
@@ -1092,6 +1109,7 @@ cv.addEventListener('pointermove', (e) => {
       draw();
       return;
     }
+    if (draft.kind === 'mouth') return void draw();
   }
   if (tool === 'panel' || tool === 'boundary' || tool === 'fabric')
     snapInfo = draft ? snap(wx, wy) : alignStart(snap(wx, wy), { x: wx, y: wy });
@@ -1251,7 +1269,11 @@ cv.addEventListener('pointerup', (e) => {
     drag = { kind: 'pan', button: 2, click: true };
   if (
     drag &&
-    (drag.kind === 'shole' || drag.kind === 'slatmove' || drag.kind === 'fillmove' || drag.kind === 'linmove')
+    (drag.kind === 'shole' ||
+      drag.kind === 'slatmove' ||
+      drag.kind === 'fillmove' ||
+      drag.kind === 'linmove' ||
+      drag.kind === 'mouth')
   ) {
     const was = drag;
     drag = null;
@@ -1544,6 +1566,7 @@ cv.addEventListener('dblclick', (e) => {
     finishPath();
     return;
   }
+  if (tool === 'mouth' && draft) return void finishMouth();
   if (tool === 'select') {
     const h = hit(wx, wy);
     if (h && h.t === 'path') {

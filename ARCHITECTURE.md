@@ -37,7 +37,7 @@ use.
 | File | What it is |
 |---|---|
 | `src/core.js` | `HornCore`, the acoustic solver: a Hornresp-style 1-D network of two-ports (ducts, chambers, radiation impedances, drivers including the semi-inductance model), solved one frequency at a time; DSP filters. |
-| `src/geom.js` | `HornGeom`, geometry to acoustics: boards and joints, ray-cast cross-sections along each air path, chambers found by flood fill, automatic air paths; `analyse(design)` returns the network `core.js` solves. |
+| `src/geom.js` | `HornGeom`, geometry to acoustics: boards and joints, ray-cast cross-sections along each air path, chambers found by flood fill, automatic air paths (`autoPaths`, then `branchPaths`: paths sharing a channel split into a trunk and its branches, a driver's side duct added); `analyse(design)` returns the network `core.js` solves. Path ends that meet (12 mm) are a junction (`P.junc`): the odd one out owns the air there (its end left open, no plane), the others join it at that end, each with its end plane square across its own channel. |
 | `src/view3d.js` | `Horn3D`, a plain WebGL view of the cabinet, room and people. |
 | `src/app/` | Everything on screen: the editor, charts, room and mic, audio, import and export. See below. |
 | `src/style.css` | All the page's styles; colours are CSS variables on `:root`, which `05-view-theme-units.js` reads for the canvases. |
@@ -88,6 +88,7 @@ tour (`30-tour.js`) comes after it.
 | `33-outliner-properties.js` | The side panel under the graph, laid out like Blender's: the Outliner (the project as a tree: select, rename, fold, hide) and the Properties editor (tabs System, Mic, Cabinet, DSP, Object; fold-up panels). The sections are drawn elsewhere and parked in `#legend2` / `#foldHome`; `organizeProps()` moves the open tab's into its panels |
 | `34-system-flat.js` … `38-photo.js` | System mode's flat views, the GPU flat and acoustics kernels, the room's physics, the Photo display |
 | `39-feet.js` | Feet under a cabinet (`design.feet`, the toolbar's Feet button): sized from its outside volume (`feetOf`), drawn in every 2-D view (`drawFeet`) and in 3-D (`feet3d`); the floor, stacking and physics stand it on them (`feetH`, `feetPts`) |
+| `40-mouths.js` | Mouths cut through a side panel (`design.mouths`: `{id, side, pts}`, the outline in the side view): the Mouth tool, drawing (`drawMouths`, in the side and flat views), picking and dragging (`mouthHit`, `mouthDrag`), Properties (`mouthInspector`) and the outlines 3-D cuts out of the side panel (`mouthsOn`). `geom.js` treats an air path ending under one as open (`mouthsOf`, `mouthAt`, `mouthMid`; `autoPaths` starts from its middle), its radiator carrying `mouth: {x, y, side}`, which `radGeo` (25) places on the panel facing across |
 
 Each file starts with a header saying what it holds; inside, sections start with a `// ----` comment.
 
